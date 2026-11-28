@@ -8,7 +8,6 @@ import * as NodeURL from "node:url";
 import { EFFECT_HOST_PEER_RANGE } from "@t3tools/shared/pluginHostRuntime";
 import { canonicalJson, type JsonValue } from "@t3tools/shared/pluginSdkContract";
 import * as Effect from "effect/Effect";
-import * as Option from "effect/Option";
 import effectPackageJson from "effect/package.json" with { type: "json" };
 
 import type * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -17,18 +16,9 @@ import {
   loadProductionIntegrationsForTest,
   loadProductionPackageForTest,
   loadProductionPackagesForTest,
-  verifyProductionPackageForTest,
-  withProductionPackageSnapshotForTest,
 } from "./productionBuiltins.ts";
 import { validateIntegrationManifest } from "./manifest.ts";
 import { PluginSdkQuarantineError } from "./pluginSdk/adapter.ts";
-
-interface TestFile {
-  readonly path: string;
-  readonly sha256: string;
-  readonly size: number;
-  readonly contents: Uint8Array;
-}
 
 // Byte-for-byte from TritonAI-Plugins PR #20 commit 8fca1b7.
 const sdkGoldenRoot = NodePath.join(
@@ -42,47 +32,12 @@ function sha256(contents: Uint8Array): string {
   return NodeCrypto.createHash("sha256").update(contents).digest("hex");
 }
 
-function composition(files: ReadonlyArray<TestFile>, id = "future-provider") {
-  const hash = NodeCrypto.createHash("sha256");
-  for (const file of files) {
-    hash.update(file.path, "utf8");
-    hash.update("\0");
-    hash.update(String(file.size), "utf8");
-    hash.update("\0");
-    hash.update(file.contents);
-    hash.update("\0");
-  }
+function composition(id = "future-provider") {
   return {
     id,
     name: `@tritonai/plugin-${id}`,
     version: "1.0.0",
-    digest: hash.digest("hex"),
-    files: files.map(({ path, sha256, size }) => ({ path, sha256, size })),
   };
-}
-
-async function testFiles(root: string): Promise<ReadonlyArray<TestFile>> {
-  const files: Array<TestFile> = [];
-  async function walk(current: string, relative = ""): Promise<void> {
-    for (const entry of await NodeFSP.readdir(current, { withFileTypes: true })) {
-      const childRelative = relative ? `${relative}/${entry.name}` : entry.name;
-      const child = NodePath.join(current, entry.name);
-      if (entry.isDirectory()) await walk(child, childRelative);
-      else if (entry.isFile()) {
-        const contents = await NodeFSP.readFile(child);
-        files.push({
-          path: childRelative,
-          sha256: sha256(contents),
-          size: contents.byteLength,
-          contents,
-        });
-      } else throw new Error(`Unexpected test fixture entry: ${childRelative}`);
-    }
-  }
-  await walk(root);
-  return files.sort((left, right) =>
-    left.path < right.path ? -1 : left.path > right.path ? 1 : 0,
-  );
 }
 
 async function fixture(
@@ -176,15 +131,12 @@ async function fixture(
     entries.push(["dist/index.js", moduleSource]);
   }
   entries.push(...(options.extraFiles ?? []));
-  const files: Array<TestFile> = [];
   for (const [relative, value] of entries) {
     const contents = Buffer.from(value);
     await NodeFSP.mkdir(NodePath.dirname(NodePath.join(root, relative)), { recursive: true });
     await NodeFSP.writeFile(NodePath.join(root, relative), contents);
-    files.push({ path: relative, sha256: sha256(contents), size: contents.byteLength, contents });
   }
-  files.sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
-  return { root, files, plugin: composition(files, id) };
+  return { root, plugin: composition(id) };
 }
 
 function secretStore(names: string[] = []): ServerSecretStore.ServerSecretStore["Service"] {
@@ -302,13 +254,19 @@ describe("production built-in package verification", () => {
     }
   });
 
-  it("loads a skills-only package without a provider distribution", async () => {
+  it("loads a skills-only package without a provider distribution and rejects missing declared skills", async () => {
     const { root, plugin } = await fixture(
       null,
       {},
       {
         includeDistribution: false,
         manifest: skillsOnlyManifest(),
+        extraFiles: [
+          [
+            "skills/future-records/SKILL.md",
+            "---\nname: future-records\ndescription: Read bounded records.\n---\n",
+          ],
+        ],
       },
     );
     try {
@@ -318,7 +276,13 @@ describe("production built-in package verification", () => {
       expect(Object.keys(loaded.bundledFiles ?? {}).toSorted()).toEqual([
         ".tritonai-plugin/plugin.json",
         "package.json",
+        "skills/future-records/SKILL.md",
       ]);
+
+      await NodeFSP.rm(NodePath.join(root, "skills/future-records/SKILL.md"));
+      await expect(loadProductionPackageForTest(root, plugin, secretStore(), {})).rejects.toThrow(
+        "missing declared skill future-records",
+      );
     } finally {
       await NodeFSP.rm(root, { recursive: true, force: true });
     }
@@ -330,6 +294,12 @@ describe("production built-in package verification", () => {
       {},
       {
         manifest: skillsOnlyManifest(),
+        extraFiles: [
+          [
+            "skills/future-records/SKILL.md",
+            "---\nname: future-records\ndescription: Read bounded records.\n---\n",
+          ],
+        ],
         moduleSource:
           'export function createIntegrationProvider() { throw new Error("must not execute"); }',
       },
@@ -352,6 +322,12 @@ describe("production built-in package verification", () => {
       const { root, plugin } = await fixture(null, packageRuntime, {
         includeDistribution: false,
         manifest: skillsOnlyManifest(),
+        extraFiles: [
+          [
+            "skills/future-records/SKILL.md",
+            "---\nname: future-records\ndescription: Read bounded records.\n---\n",
+          ],
+        ],
       });
       try {
         await expect(loadProductionPackageForTest(root, plugin, secretStore(), {})).rejects.toThrow(
@@ -718,6 +694,12 @@ describe("production built-in package verification", () => {
         id: "healthy-skills",
         includeDistribution: false,
         manifest: { ...skillsOnlyManifest(), id: "healthy-skills" },
+        extraFiles: [
+          [
+            "skills/future-records/SKILL.md",
+            "---\nname: future-records\ndescription: Read bounded records.\n---\n",
+          ],
+        ],
       },
     );
     const broken = await fixture(
@@ -727,6 +709,12 @@ describe("production built-in package verification", () => {
         id: "broken-skills",
         includeDistribution: false,
         manifest: { ...skillsOnlyManifest(), id: "broken-skills" },
+        extraFiles: [
+          [
+            "skills/future-records/SKILL.md",
+            "---\nname: future-records\ndescription: Read bounded records.\n---\n",
+          ],
+        ],
       },
     );
     const stderrChunks: Array<string> = [];
@@ -742,11 +730,11 @@ describe("production built-in package verification", () => {
         recursive: true,
       });
       await NodeFSP.writeFile(
-        NodePath.join(packagesRoot, broken.plugin.id, "package.json"),
-        '{"tampered":true}',
+        NodePath.join(packagesRoot, broken.plugin.id, ".tritonai-plugin", "plugin.json"),
+        "{corrupted",
       );
       const validComposition = {
-        version: 1 as const,
+        version: 2 as const,
         kind: "tritonai-harness-plugin-composition" as const,
         source: {
           repository: "https://github.com/dbalders/TritonAI-Plugins.git" as const,
@@ -799,12 +787,13 @@ describe("production built-in package verification", () => {
   });
 
   it("keeps an admitted sealed plugin when later SDK descriptor and configuration admission fail", async () => {
-    const validFiles = await testFiles(sdkGoldenRoot);
-    const artifactDescriptor = validFiles.find(({ path }) => path === "artifact.json");
-    expect(artifactDescriptor?.sha256).toBe(
+    const artifactDescriptorBytes = await NodeFSP.readFile(
+      NodePath.join(sdkGoldenRoot, "artifact.json"),
+    );
+    expect(sha256(artifactDescriptorBytes)).toBe(
       "40944f4fda76fcd05dbb3ced7e035ba7a74dab9221906597df2971f44d38c86a",
     );
-    const validPlugin = composition(validFiles, "synthetic-api-key");
+    const validPlugin = composition("synthetic-api-key");
     const invalidRoot = await NodeFSP.mkdtemp(
       NodePath.join(NodeOS.tmpdir(), "tritonai-invalid-sdk-plugin-"),
     );
@@ -821,8 +810,7 @@ describe("production built-in package verification", () => {
       >;
       descriptor.format = "tritonai.plugin-artifact/unsupported";
       await NodeFSP.writeFile(descriptorPath, `${canonicalJson(descriptor as JsonValue)}\n`);
-      const invalidFiles = await testFiles(invalidRoot);
-      const invalidPlugin = composition(invalidFiles, "synthetic-api-key");
+      const invalidPlugin = composition("synthetic-api-key");
       await NodeFSP.cp(sdkGoldenRoot, configurationRoot, { recursive: true });
       const configurationManifestPath = NodePath.join(
         configurationRoot,
@@ -864,8 +852,7 @@ describe("production built-in package verification", () => {
         configurationDescriptorPath,
         `${canonicalJson(configurationDescriptor as unknown as JsonValue)}\n`,
       );
-      const configurationFiles = await testFiles(configurationRoot);
-      const configurationPlugin = composition(configurationFiles, "synthetic-api-key");
+      const configurationPlugin = composition("synthetic-api-key");
       const descriptorFailure = () =>
         loadProductionPackageForTest(invalidRoot, invalidPlugin, secretStore(), {}, "24.13.1");
       const configurationFailure = () =>
@@ -906,53 +893,6 @@ describe("production built-in package verification", () => {
     }
   });
 
-  it("loads and installs from a private snapshot of the verified bytes", async () => {
-    const { root, plugin } = await fixture();
-    let snapshotParent = "";
-    try {
-      await withProductionPackageSnapshotForTest(root, plugin, async (snapshotRoot) => {
-        snapshotParent = NodePath.dirname(snapshotRoot);
-        await NodeFSP.writeFile(NodePath.join(root, "dist", "index.js"), "tampered");
-        expect(
-          await NodeFSP.readFile(NodePath.join(snapshotRoot, "dist", "index.js"), "utf8"),
-        ).toContain('from "effect/Effect"');
-        await expect(
-          import(NodeURL.pathToFileURL(NodePath.join(snapshotRoot, "dist", "index.js")).href),
-        ).resolves.toHaveProperty("value");
-        expect(
-          (
-            await NodeFSP.lstat(NodePath.join(snapshotParent, "node_modules", "effect"))
-          ).isSymbolicLink(),
-        ).toBe(true);
-      });
-      await expect(NodeFSP.access(snapshotParent)).rejects.toMatchObject({ code: "ENOENT" });
-    } finally {
-      await NodeFSP.rm(root, { recursive: true, force: true });
-      if (snapshotParent) await NodeFSP.rm(snapshotParent, { recursive: true, force: true });
-    }
-  });
-
-  it("runs the released beta.78 provider with a host-created beta.102 secret-store Effect", async () => {
-    const { root, plugin } = await fixture("4.0.0-beta.78");
-    try {
-      await withProductionPackageSnapshotForTest(root, plugin, async (snapshotRoot) => {
-        const loaded = (await import(
-          NodeURL.pathToFileURL(NodePath.join(snapshotRoot, "dist", "index.js")).href
-        )) as {
-          readonly FixtureProvider: new (secrets: {
-            readonly get: (name: string) => Effect.Effect<Option.Option<Uint8Array>>;
-          }) => { readonly credential: () => Promise<string | null> };
-        };
-        const provider = new loaded.FixtureProvider({
-          get: () => Effect.succeedSome(new TextEncoder().encode("host-secret")),
-        });
-        await expect(provider.credential()).resolves.toBe("host-secret");
-      });
-    } finally {
-      await NodeFSP.rm(root, { recursive: true, force: true });
-    }
-  });
-
   it("rejects runtime declarations outside the narrow Effect 4 beta contract", async () => {
     for (const packageRuntime of [
       { dependencies: { effect: "4.0.0-beta.79" } },
@@ -962,54 +902,26 @@ describe("production built-in package verification", () => {
     ]) {
       const { root, plugin } = await fixture(null, packageRuntime);
       try {
-        await expect(
-          withProductionPackageSnapshotForTest(root, plugin, async () => undefined),
-        ).rejects.toThrow("host runtime contract is invalid");
+        await expect(loadProductionPackageForTest(root, plugin, secretStore(), {})).rejects.toThrow(
+          "host runtime contract is invalid",
+        );
       } finally {
         await NodeFSP.rm(root, { recursive: true, force: true });
       }
     }
   });
 
-  it("rejects package content omitted from the signed inventory", async () => {
+  it("rejects symbolic links inside a built-in plugin package", async () => {
     const { root, plugin } = await fixture();
-    try {
-      await NodeFSP.writeFile(NodePath.join(root, "dist", "unlisted.js"), "unexpected");
-      await expect(verifyProductionPackageForTest(root, plugin)).rejects.toThrow(
-        "file inventory does not match",
-      );
-    } finally {
-      await NodeFSP.rm(root, { recursive: true, force: true });
-    }
-  });
-
-  it("rejects symlinks and invalid inventory paths", async () => {
-    const { root, files, plugin } = await fixture();
     try {
       await NodeFSP.rm(NodePath.join(root, "dist", "index.js"));
       await NodeFSP.symlink(
         NodePath.join(root, "package.json"),
         NodePath.join(root, "dist", "index.js"),
       );
-      await expect(verifyProductionPackageForTest(root, plugin)).rejects.toThrow("symbolic link");
-
-      const unsafe = composition(files).files.map((file, index) =>
-        index === 0 ? { ...file, path: "../plugin.json" } : file,
+      await expect(loadProductionPackageForTest(root, plugin, secretStore(), {})).rejects.toThrow(
+        "symbolic link",
       );
-      await expect(
-        verifyProductionPackageForTest(root, { ...plugin, files: unsafe }),
-      ).rejects.toThrow("file inventory is invalid");
-    } finally {
-      await NodeFSP.rm(root, { recursive: true, force: true });
-    }
-  });
-
-  it("rejects a valid-looking but incorrect package digest", async () => {
-    const { root, plugin } = await fixture();
-    try {
-      await expect(
-        verifyProductionPackageForTest(root, { ...plugin, digest: "0".repeat(64) }),
-      ).rejects.toThrow("package digest verification failed");
     } finally {
       await NodeFSP.rm(root, { recursive: true, force: true });
     }

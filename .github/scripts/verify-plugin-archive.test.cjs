@@ -1,17 +1,9 @@
 const { test } = require("node:test");
-
 const assert = require("node:assert/strict");
-
 const fs = require("node:fs");
-
 const os = require("node:os");
-
 const path = require("node:path");
-
-const crypto = require("node:crypto");
-
 const { createRequire } = require("node:module");
-
 const {
   findPluginPackageRoots,
   verifyPluginArchive: verifyArchiveAtRoot,
@@ -25,46 +17,36 @@ const builderRequire = createRequire(
 );
 
 const asar = builderRequire("@electron/asar");
-
 const expectedRoot = "apps/server/dist/production-integrations/packages";
 
-const verifyPluginArchive = (archive, asar, composition) =>
-  verifyArchiveAtRoot(archive, asar, composition, expectedRoot);
+const verifyPluginArchive = (archive, asarModule, composition) =>
+  verifyArchiveAtRoot(archive, asarModule, composition, expectedRoot);
 
 async function fixture(t, modify = () => {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "release-payload-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const source = path.join(root, "source"),
-    plugins = path.join(source, "apps/server/dist/production-integrations");
-  fs.mkdirSync(path.join(plugins, "packages/github"), { recursive: true });
-  const bytes = Buffer.from("frozen plugin bytes");
-  const file = {
-    path: "index.js",
-    size: bytes.length,
-    sha256: crypto.createHash("sha256").update(bytes).digest("hex"),
-  };
-  const digest = crypto
-    .createHash("sha256")
-    .update(file.path)
-    .update("\0")
-    .update(String(file.size))
-    .update("\0")
-    .update(bytes)
-    .update("\0")
-    .digest("hex");
+  const source = path.join(root, "source");
+  const plugins = path.join(source, "apps/server/dist/production-integrations");
+  const pkgRoot = path.join(plugins, "packages/github");
+  fs.mkdirSync(path.join(pkgRoot, ".tritonai-plugin"), { recursive: true });
+  fs.writeFileSync(
+    path.join(pkgRoot, ".tritonai-plugin/plugin.json"),
+    JSON.stringify({ id: "github", version: "1.0.0" }),
+  );
+  fs.writeFileSync(
+    path.join(pkgRoot, "package.json"),
+    JSON.stringify({ name: "@tritonai/plugin-github", version: "1.0.0" }),
+  );
   const composition = {
-    version: 1,
+    version: 2,
     kind: "tritonai-harness-plugin-composition",
     source: {
       repository: "https://github.com/dbalders/TritonAI-Plugins.git",
       ref: "a".repeat(40),
       commit: "a".repeat(40),
     },
-    packages: [
-      { id: "github", name: "@tritonai/plugin-github", version: "1.0.0", digest, files: [file] },
-    ],
+    packages: [{ id: "github", name: "@tritonai/plugin-github", version: "1.0.0" }],
   };
-  fs.writeFileSync(path.join(plugins, "packages/github/index.js"), bytes);
   modify(plugins, source, composition);
   const archive = path.join(root, "payload.asar");
   await asar.createPackage(source, archive);
@@ -79,8 +61,29 @@ test("current Harness ASAR packages verify against the external manifest without
     "apps/server/dist/production-integrations/packages",
   ]);
   assert.deepEqual(verifyPluginArchive(archive, asar, composition), {
-    files: 1,
+    files: 2,
     pluginIds: ["github"],
+  });
+});
+
+test("verifies sealed SDK artifacts alongside legacy packages", async (t) => {
+  const { archive, composition } = await fixture(t, (plugins, _source, value) => {
+    const sdkRoot = path.join(plugins, "packages/lucid");
+    fs.mkdirSync(path.join(sdkRoot, ".tritonai-plugin"), { recursive: true });
+    fs.writeFileSync(
+      path.join(sdkRoot, ".tritonai-plugin/plugin.json"),
+      JSON.stringify({ id: "lucid", version: "1.0.0" }),
+    );
+    fs.writeFileSync(path.join(sdkRoot, "artifact.json"), JSON.stringify({ artifactVersion: 1 }));
+    fs.writeFileSync(
+      path.join(sdkRoot, "plugin.mjs"),
+      "export function createIntegrationProvider() {}",
+    );
+    value.packages.push({ id: "lucid", name: "@tritonai/plugin-lucid", version: "1.0.0" });
+  });
+  assert.deepEqual(verifyPluginArchive(archive, asar, composition), {
+    files: 5,
+    pluginIds: ["github", "lucid"],
   });
 });
 
@@ -110,7 +113,7 @@ test("optional embedded manifest is accepted only when it matches the frozen com
   const matching = await fixture(t, (plugins, _source, composition) =>
     fs.writeFileSync(path.join(plugins, "manifest.json"), JSON.stringify(composition)),
   );
-  assert.equal(verifyPluginArchive(matching.archive, asar, matching.composition).files, 1);
+  assert.equal(verifyPluginArchive(matching.archive, asar, matching.composition).files, 2);
   const mismatched = await fixture(t, (plugins) =>
     fs.writeFileSync(path.join(plugins, "manifest.json"), "{}"),
   );
@@ -124,46 +127,64 @@ test("optional embedded manifest is accepted only when it matches the frozen com
   });
   assert.throws(
     () => verifyPluginArchive(linked.archive, asar, linked.composition),
-    /manifest is not regular/,
+    /not regular|symbolic link/,
   );
 });
 
-test("actual ASAR rejects altered or additional plugin files", async (t) => {
-  const altered = await fixture(t, (plugins) =>
-    fs.writeFileSync(path.join(plugins, "packages/github/index.js"), "changed"),
+test("actual ASAR rejects manifest version drift, symlinks, missing markers, and extra packages", async (t) => {
+  const drifted = await fixture(t, (plugins) =>
+    fs.writeFileSync(
+      path.join(plugins, "packages/github/.tritonai-plugin/plugin.json"),
+      JSON.stringify({ id: "github", version: "9.9.9" }),
+    ),
   );
   assert.throws(
-    () => verifyPluginArchive(altered.archive, asar, altered.composition),
-    /file differs/,
+    () => verifyPluginArchive(drifted.archive, asar, drifted.composition),
+    /manifest differs/,
   );
-  const extra = await fixture(t, (plugins) =>
-    fs.writeFileSync(path.join(plugins, "packages/github/extra.js"), "extra"),
-  );
-  assert.throws(
-    () => verifyPluginArchive(extra.archive, asar, extra.composition),
-    /Unexpected packaged/,
-  );
-});
 
-test("actual ASAR rejects a symlink even when its target has the expected bytes", async (t) => {
-  const { archive, composition } = await fixture(t, (plugins) => {
-    const original = path.join(plugins, "packages/github/index.js"),
-      target = path.join(plugins, "shared.js");
+  const symlinked = await fixture(t, (plugins) => {
+    const original = path.join(plugins, "packages/github/package.json");
+    const target = path.join(plugins, "shared.json");
     fs.renameSync(original, target);
-    fs.symlinkSync("../../shared.js", original);
+    fs.symlinkSync("../../shared.json", original);
   });
-  assert.throws(() => verifyPluginArchive(archive, asar, composition), /not regular/);
-});
+  assert.throws(
+    () => verifyPluginArchive(symlinked.archive, asar, symlinked.composition),
+    /symbolic link|not regular/,
+  );
 
-test("actual ASAR rejects missing files and extra files, packages, and empty directories", async (t) => {
   const missing = await fixture(t, (plugins) =>
-    fs.rmSync(path.join(plugins, "packages/github/index.js")),
+    fs.rmSync(path.join(plugins, "packages/github/package.json")),
   );
   assert.throws(
     () => verifyPluginArchive(missing.archive, asar, missing.composition),
-    /Missing packaged plugin file/,
+    /Missing packaged plugin github package\.json/,
   );
-  for (const name of ["packages/github/empty", "packages/unselected", "unlisted"]) {
+
+  const missingEntrypoint = await fixture(t, (plugins) => {
+    fs.writeFileSync(
+      path.join(plugins, "packages/github/.tritonai-plugin/plugin.json"),
+      JSON.stringify({ id: "github", version: "1.0.0", tools: [{ name: "github.read" }] }),
+    );
+  });
+  assert.throws(
+    () => verifyPluginArchive(missingEntrypoint.archive, asar, missingEntrypoint.composition),
+    /Missing packaged plugin github entrypoint/,
+  );
+
+  const missingSkill = await fixture(t, (plugins) => {
+    fs.writeFileSync(
+      path.join(plugins, "packages/github/.tritonai-plugin/plugin.json"),
+      JSON.stringify({ id: "github", version: "1.0.0", skills: [{ name: "github-issues" }] }),
+    );
+  });
+  assert.throws(
+    () => verifyPluginArchive(missingSkill.archive, asar, missingSkill.composition),
+    /Missing packaged plugin github skill github-issues/,
+  );
+
+  for (const name of ["packages/unselected", "unlisted"]) {
     const extra = await fixture(t, (plugins) =>
       fs.mkdirSync(path.join(plugins, name), { recursive: true }),
     );
@@ -187,7 +208,7 @@ test("actual ASAR requires one complete package root and regular ancestor direct
   );
   assert.throws(
     () => verifyPluginArchive(misplaced.archive, asar, misplaced.composition),
-    /Missing packaged plugin directory/,
+    /Unexpected packaged|Missing packaged plugin directory/,
   );
   const linked = await fixture(t, (plugins, source) => {
     fs.renameSync(path.join(plugins, "packages"), path.join(source, "aliased-packages"));
@@ -195,7 +216,7 @@ test("actual ASAR requires one complete package root and regular ancestor direct
   });
   assert.throws(
     () => verifyPluginArchive(linked.archive, asar, linked.composition),
-    /not regular|Missing packaged plugin directory/,
+    /symbolic link|not regular|Missing packaged plugin directory/,
   );
   const noRoot = await fixture(t, (plugins) => fs.rmSync(plugins, { recursive: true }));
   assert.throws(
@@ -223,22 +244,11 @@ test("identical plugin bytes relocated outside the runtime path cannot pass veri
   );
 });
 
-test("frozen composition rejects unsafe paths, duplicate entries, and invalid package digests", async (t) => {
+test("frozen composition rejects duplicate packages and invalid metadata", async (t) => {
   const { archive, composition } = await fixture(t);
-  for (const unsafe of ["../outside", "/absolute", "C:drive", "nested\\file", "nested//file"]) {
-    const changed = structuredClone(composition);
-    changed.packages[0].files[0].path = unsafe;
-    assert.throws(() => verifyPluginArchive(archive, asar, changed), /unsafe.*files/);
-  }
   const duplicate = structuredClone(composition);
   duplicate.packages.push(duplicate.packages[0]);
   assert.throws(() => verifyPluginArchive(archive, asar, duplicate), /duplicate packages/);
-  const files = structuredClone(composition);
-  files.packages[0].files.push(files.packages[0].files[0]);
-  assert.throws(() => verifyPluginArchive(archive, asar, files), /duplicate.*files/);
-  const digest = structuredClone(composition);
-  digest.packages[0].digest = "b".repeat(64);
-  assert.throws(() => verifyPluginArchive(archive, asar, digest), /package digest differs/);
   assert.throws(
     () => verifyPluginArchive(archive, asar, { packages: composition.packages }),
     /Invalid frozen plugin/,

@@ -1,8 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off
-import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
-import * as NodeOS from "node:os";
 import * as NodeModule from "node:module";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import * as NodeUtil from "node:util";
@@ -30,13 +29,8 @@ import { importPluginModule } from "./importPluginModule.ts";
 declare const __TRITONAI_BUILD_PLUGIN_COMPOSITION__: unknown;
 declare const __TRITONAI_BUILD_PLUGIN_CONFIGURATION__: unknown;
 
-interface CompositionFile {
+interface PackageFile {
   readonly path: string;
-  readonly sha256: string;
-  readonly size: number;
-}
-
-interface DescribedCompositionFile extends CompositionFile {
   readonly contents: Uint8Array;
 }
 
@@ -44,8 +38,6 @@ interface CompositionPackage {
   readonly id: string;
   readonly name: string;
   readonly version: string;
-  readonly digest: string;
-  readonly files: ReadonlyArray<CompositionFile>;
 }
 
 // The Plugins repository is moving from dbalders to the UCSD organization; builds made on
@@ -56,7 +48,7 @@ const ACCEPTED_PLUGIN_REPOSITORIES = [
 ] as const;
 
 interface ProductionComposition {
-  readonly version: 1;
+  readonly version: 2;
   readonly kind: "tritonai-harness-plugin-composition";
   readonly source: {
     readonly repository: (typeof ACCEPTED_PLUGIN_REPOSITORIES)[number];
@@ -84,29 +76,20 @@ const buildConfiguration =
     ? null
     : (__TRITONAI_BUILD_PLUGIN_CONFIGURATION__ as Readonly<Record<string, unknown>> | null);
 
-function isSafeCompositionPath(value: string): boolean {
-  return (
-    value.length > 0 &&
-    !value.includes("\\") &&
-    !value.includes("\0") &&
-    !NodePath.posix.isAbsolute(value) &&
-    value
-      .split("/")
-      .every((segment) => segment.length > 0 && segment !== "." && segment !== "..") &&
-    NodePath.posix.normalize(value) === value
-  );
-}
-
-async function describePackageFiles(
+async function readPackageFiles(
   packageRoot: string,
   relative = "",
-): Promise<ReadonlyArray<DescribedCompositionFile>> {
-  const result: Array<DescribedCompositionFile> = [];
+): Promise<ReadonlyArray<PackageFile>> {
+  if (!relative) {
+    const rootStat = await NodeFSP.lstat(packageRoot);
+    if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) {
+      throw new Error("Built-in plugin package root is not a real directory.");
+    }
+  }
+  const result: Array<PackageFile> = [];
   const entries = await NodeFSP.readdir(
     NodePath.join(packageRoot, ...relative.split("/").filter(Boolean)),
-    {
-      withFileTypes: true,
-    },
+    { withFileTypes: true },
   );
   for (const entry of entries) {
     const childRelative = relative ? `${relative}/${entry.name}` : entry.name;
@@ -116,132 +99,25 @@ async function describePackageFiles(
       throw new Error(`Built-in plugin package contains a symbolic link: ${childRelative}.`);
     }
     if (stat.isDirectory()) {
-      result.push(...(await describePackageFiles(packageRoot, childRelative)));
+      result.push(...(await readPackageFiles(packageRoot, childRelative)));
       continue;
     }
     if (!stat.isFile()) {
       throw new Error(`Built-in plugin package contains a special file: ${childRelative}.`);
     }
     const contents = await NodeFSP.readFile(target);
-    if (contents.byteLength !== stat.size) {
-      throw new Error(
-        `Built-in plugin file changed while it was being verified: ${childRelative}.`,
-      );
-    }
-    result.push({
-      path: childRelative,
-      sha256: NodeCrypto.createHash("sha256").update(contents).digest("hex"),
-      size: stat.size,
-      contents,
-    });
+    result.push({ path: childRelative, contents });
   }
   return result.sort((left, right) =>
     left.path < right.path ? -1 : left.path > right.path ? 1 : 0,
   );
 }
 
-function packageDigest(files: ReadonlyArray<DescribedCompositionFile>): string {
-  const hash = NodeCrypto.createHash("sha256");
-  for (const file of files) {
-    hash.update(file.path, "utf8");
-    hash.update("\0");
-    hash.update(String(file.size), "utf8");
-    hash.update("\0");
-    hash.update(file.contents);
-    hash.update("\0");
-  }
-  return hash.digest("hex");
-}
-
-function verifyDescribedPackage(
+function packageRuntimeMetadata(
   plugin: CompositionPackage,
-  actualFiles: ReadonlyArray<DescribedCompositionFile>,
-): void {
-  if (actualFiles.length !== plugin.files.length) {
-    throw new Error(`Built-in plugin ${plugin.id} file inventory does not match its package.`);
-  }
-  for (let index = 0; index < actualFiles.length; index += 1) {
-    const actual = actualFiles[index]!;
-    const expected = plugin.files[index]!;
-    if (
-      actual.path !== expected.path ||
-      actual.size !== expected.size ||
-      actual.sha256 !== expected.sha256
-    ) {
-      throw new Error(`Built-in plugin ${plugin.id} file verification failed: ${actual.path}.`);
-    }
-  }
-  if (packageDigest(actualFiles) !== plugin.digest) {
-    throw new Error(`Built-in plugin ${plugin.id} package digest verification failed.`);
-  }
-}
-
-async function verifiedPackageFiles(
-  packageRoot: string,
-  plugin: CompositionPackage,
-): Promise<ReadonlyArray<DescribedCompositionFile>> {
-  const rootStat = await NodeFSP.lstat(packageRoot);
-  if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) {
-    throw new Error(`Built-in plugin ${plugin.id} package root is not a real directory.`);
-  }
-  if (!/^[0-9a-f]{64}$/.test(plugin.digest)) {
-    throw new Error(`Built-in plugin ${plugin.id} package digest is invalid.`);
-  }
-  for (let index = 0; index < plugin.files.length; index += 1) {
-    const file = plugin.files[index]!;
-    const previous = plugin.files[index - 1];
-    if (
-      !isSafeCompositionPath(file.path) ||
-      !/^[0-9a-f]{64}$/.test(file.sha256) ||
-      !Number.isSafeInteger(file.size) ||
-      file.size < 0 ||
-      (previous && previous.path >= file.path)
-    ) {
-      throw new Error(`Built-in plugin ${plugin.id} file inventory is invalid.`);
-    }
-  }
-
-  const actualFiles = await describePackageFiles(packageRoot);
-  verifyDescribedPackage(plugin, actualFiles);
-  return actualFiles;
-}
-
-export async function verifyProductionPackageForTest(
-  packageRoot: string,
-  plugin: CompositionPackage,
-): Promise<void> {
-  await verifiedPackageFiles(packageRoot, plugin);
-}
-
-async function sealSnapshotDirectory(directory: string): Promise<void> {
-  const entries = await NodeFSP.readdir(directory, { withFileTypes: true });
-  for (const entry of entries) {
-    const target = NodePath.join(directory, entry.name);
-    if (entry.isDirectory()) await sealSnapshotDirectory(target);
-    else await NodeFSP.chmod(target, 0o400);
-  }
-  await NodeFSP.chmod(directory, 0o500);
-}
-
-function runtimeDependencies(
-  plugin: CompositionPackage,
-  verifiedFiles: ReadonlyArray<DescribedCompositionFile>,
-): ReturnType<typeof resolvePluginHostRuntimeDependencies> {
-  const packageJson = verifiedPackageRuntimeMetadata(plugin, verifiedFiles);
-  try {
-    return resolvePluginHostRuntimeDependencies(packageJson, effectPackageJson.version);
-  } catch (error) {
-    throw new Error(`Built-in plugin ${plugin.id} host runtime contract is invalid.`, {
-      cause: error,
-    });
-  }
-}
-
-function verifiedPackageRuntimeMetadata(
-  plugin: CompositionPackage,
-  verifiedFiles: ReadonlyArray<DescribedCompositionFile>,
+  files: ReadonlyArray<PackageFile>,
 ): PluginPackageRuntimeMetadata {
-  const packageJsonFile = verifiedFiles.find(({ path }) => path === "package.json");
+  const packageJsonFile = files.find(({ path }) => path === "package.json");
   if (!packageJsonFile) {
     throw new Error(`Built-in plugin ${plugin.id} package.json is missing.`);
   }
@@ -252,11 +128,25 @@ function verifiedPackageRuntimeMetadata(
   return packageJson;
 }
 
+function runtimeDependencies(
+  plugin: CompositionPackage,
+  files: ReadonlyArray<PackageFile>,
+): ReturnType<typeof resolvePluginHostRuntimeDependencies> {
+  const packageJson = packageRuntimeMetadata(plugin, files);
+  try {
+    return resolvePluginHostRuntimeDependencies(packageJson, effectPackageJson.version);
+  } catch (error) {
+    throw new Error(`Built-in plugin ${plugin.id} host runtime contract is invalid.`, {
+      cause: error,
+    });
+  }
+}
+
 function validateProviderlessRuntimeMetadata(
   plugin: CompositionPackage,
-  verifiedFiles: ReadonlyArray<DescribedCompositionFile>,
+  files: ReadonlyArray<PackageFile>,
 ): void {
-  const packageJson = verifiedPackageRuntimeMetadata(plugin, verifiedFiles);
+  const packageJson = packageRuntimeMetadata(plugin, files);
   const dependencyMetadata = [
     packageJson.dependencies,
     packageJson.peerDependencies,
@@ -277,12 +167,12 @@ function validateProviderlessRuntimeMetadata(
   }
 }
 
-async function linkSnapshotRuntimeDependencies(
-  snapshotParent: string,
+async function linkRuntimeDependencies(
+  stageParent: string,
   plugin: CompositionPackage,
-  verifiedFiles: ReadonlyArray<DescribedCompositionFile>,
+  files: ReadonlyArray<PackageFile>,
 ): Promise<() => Promise<void>> {
-  const dependencies = runtimeDependencies(plugin, verifiedFiles);
+  const dependencies = runtimeDependencies(plugin, files);
   const leases: Array<ProductionRuntimeLease> = [];
   const release = async () => {
     const results = await Promise.allSettled(leases.map((lease) => lease.release()));
@@ -290,24 +180,18 @@ async function linkSnapshotRuntimeDependencies(
     if (failure?.status === "rejected") throw failure.reason;
   };
   if (dependencies.length === 0) return release;
-  const nodeModulesRoot = NodePath.join(snapshotParent, "node_modules");
-  await NodeFSP.mkdir(nodeModulesRoot, { mode: 0o700 });
-  const createdDirectories = new Set([nodeModulesRoot]);
+  const nodeModulesRoot = NodePath.join(stageParent, "node_modules");
+  await NodeFSP.mkdir(nodeModulesRoot, { recursive: true });
   try {
     for (const dependency of dependencies) {
       const linkPath = NodePath.join(nodeModulesRoot, ...dependency.name.split("/"));
-      const linkParent = NodePath.dirname(linkPath);
-      await NodeFSP.mkdir(linkParent, { recursive: true, mode: 0o700 });
-      createdDirectories.add(linkParent);
+      await NodeFSP.mkdir(NodePath.dirname(linkPath), { recursive: true });
       const lease = await acquireProductionRuntime(
         NodeModule.createRequire(import.meta.url).resolve(`${dependency.name}/package.json`),
         dependency,
       );
       leases.push(lease);
       await NodeFSP.symlink(lease.root, linkPath, "junction");
-    }
-    for (const directory of [...createdDirectories].toSorted().toReversed()) {
-      await NodeFSP.chmod(directory, 0o500);
     }
     return release;
   } catch (error) {
@@ -316,54 +200,36 @@ async function linkSnapshotRuntimeDependencies(
   }
 }
 
-async function makeSnapshotDirectoriesWritable(directory: string): Promise<void> {
-  await NodeFSP.chmod(directory, 0o700);
-  const entries = await NodeFSP.readdir(directory, { withFileTypes: true });
-  for (const entry of entries) {
-    if (entry.isDirectory()) {
-      await makeSnapshotDirectoriesWritable(NodePath.join(directory, entry.name));
-    }
-  }
-}
-
-async function removeProductionPackageSnapshot(snapshotRoot: string): Promise<void> {
-  const snapshotParent = NodePath.dirname(snapshotRoot);
-  await makeSnapshotDirectoriesWritable(snapshotParent);
-  await NodeFSP.rm(snapshotParent, { recursive: true, force: true });
-}
-
-interface ProductionPackageSnapshot {
+interface LegacyPluginStage {
   readonly root: string;
   readonly close: () => Promise<void>;
 }
 
-async function materializeProductionPackageSnapshot(
+// Legacy Effect v2 providers live inside Electron's .asar archive and import the host's
+// Effect peer via bare specifiers. Stage their files to a temporary directory beside a
+// symlinked node_modules tree so Node ESM can import them on macOS, Windows, and WSL.
+async function stageLegacyPluginForImport(
   plugin: CompositionPackage,
-  verifiedFiles: ReadonlyArray<DescribedCompositionFile>,
-): Promise<ProductionPackageSnapshot> {
-  const snapshotParent = await NodeFSP.mkdtemp(
+  files: ReadonlyArray<PackageFile>,
+): Promise<LegacyPluginStage> {
+  const stageParent = await NodeFSP.mkdtemp(
     NodePath.join(NodeOS.tmpdir(), "tritonai-production-plugin-"),
   );
-  const snapshotRoot = NodePath.join(snapshotParent, plugin.id);
+  const stageRoot = NodePath.join(stageParent, plugin.id);
   let releaseRuntime: (() => Promise<void>) | undefined;
   try {
-    await NodeFSP.mkdir(snapshotRoot, { mode: 0o700 });
-    for (const file of verifiedFiles) {
-      const target = NodePath.join(snapshotRoot, ...file.path.split("/"));
-      await NodeFSP.mkdir(NodePath.dirname(target), { recursive: true, mode: 0o700 });
-      await NodeFSP.writeFile(target, file.contents, { flag: "wx", mode: 0o400 });
+    await NodeFSP.mkdir(stageRoot, { recursive: true });
+    for (const file of files) {
+      const target = NodePath.join(stageRoot, ...file.path.split("/"));
+      await NodeFSP.mkdir(NodePath.dirname(target), { recursive: true });
+      await NodeFSP.writeFile(target, file.contents);
     }
-
-    const snapshotFiles = await describePackageFiles(snapshotRoot);
-    verifyDescribedPackage(plugin, snapshotFiles);
-    await sealSnapshotDirectory(snapshotRoot);
-    releaseRuntime = await linkSnapshotRuntimeDependencies(snapshotParent, plugin, verifiedFiles);
-    await NodeFSP.chmod(snapshotParent, 0o500);
+    releaseRuntime = await linkRuntimeDependencies(stageParent, plugin, files);
     return {
-      root: snapshotRoot,
+      root: stageRoot,
       close: async () => {
         try {
-          await removeProductionPackageSnapshot(snapshotRoot);
+          await NodeFSP.rm(stageParent, { recursive: true, force: true });
         } finally {
           await releaseRuntime?.();
         }
@@ -371,35 +237,12 @@ async function materializeProductionPackageSnapshot(
     };
   } catch (error) {
     try {
-      await makeSnapshotDirectoriesWritable(snapshotParent).catch(() => undefined);
-      await NodeFSP.rm(snapshotParent, { recursive: true, force: true });
+      await NodeFSP.rm(stageParent, { recursive: true, force: true });
     } finally {
       await releaseRuntime?.();
     }
     throw error;
   }
-}
-
-async function withProductionPackageSnapshot<T>(
-  composedPackageRoot: string,
-  plugin: CompositionPackage,
-  use: (snapshotRoot: string, verifiedFiles: ReadonlyArray<DescribedCompositionFile>) => Promise<T>,
-): Promise<T> {
-  const verifiedFiles = await verifiedPackageFiles(composedPackageRoot, plugin);
-  const snapshot = await materializeProductionPackageSnapshot(plugin, verifiedFiles);
-  try {
-    return await use(snapshot.root, verifiedFiles);
-  } finally {
-    await snapshot.close();
-  }
-}
-
-export async function withProductionPackageSnapshotForTest<T>(
-  composedPackageRoot: string,
-  plugin: CompositionPackage,
-  use: (snapshotRoot: string) => Promise<T>,
-): Promise<T> {
-  return withProductionPackageSnapshot(composedPackageRoot, plugin, use);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -414,9 +257,9 @@ function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
   );
 }
 
-function retainSnapshotUntilProviderClose(
+function retainStageUntilProviderClose(
   provider: IntegrationProvider,
-  snapshot: ProductionPackageSnapshot,
+  stage: LegacyPluginStage,
 ): IntegrationProvider {
   const originalClose =
     typeof provider.close === "function" ? provider.close.bind(provider) : undefined;
@@ -434,23 +277,23 @@ function retainSnapshotUntilProviderClose(
         providerCloseError = error;
       }
 
-      let snapshotCleanupFailed = false;
-      let snapshotCleanupError: unknown;
+      let stageCleanupFailed = false;
+      let stageCleanupError: unknown;
       try {
-        await snapshot.close();
+        await stage.close();
       } catch (error) {
-        snapshotCleanupFailed = true;
-        snapshotCleanupError = error;
+        stageCleanupFailed = true;
+        stageCleanupError = error;
       }
 
-      if (providerCloseFailed && snapshotCleanupFailed) {
+      if (providerCloseFailed && stageCleanupFailed) {
         throw new AggregateError(
-          [providerCloseError, snapshotCleanupError],
-          "Provider close and built-in plugin snapshot cleanup both failed.",
+          [providerCloseError, stageCleanupError],
+          "Provider close and built-in plugin stage cleanup both failed.",
         );
       }
       if (providerCloseFailed) throw providerCloseError;
-      if (snapshotCleanupFailed) throw snapshotCleanupError;
+      if (stageCleanupFailed) throw stageCleanupError;
     })();
     return closePromise;
   };
@@ -502,10 +345,10 @@ async function loadProductionPackage(
   sdkHostNodeVersion?: string | null,
   rejectedProviderCloseTimeoutMs = DEFAULT_REJECTED_PROVIDER_CLOSE_TIMEOUT_MS,
 ): Promise<IntegrationPackage> {
-  const verifiedFiles = await verifiedPackageFiles(composedPackageRoot, plugin);
-  if (hasPluginSdkArtifact(verifiedFiles)) {
+  const files = await readPackageFiles(composedPackageRoot);
+  if (hasPluginSdkArtifact(files)) {
     const sdkPackage = await loadPluginSdkIntegration({
-      files: verifiedFiles,
+      files,
       secrets,
       configuration,
       expected: plugin,
@@ -519,9 +362,7 @@ async function loadProductionPackage(
       throw error;
     }
   }
-  const packageManifestFile = verifiedFiles.find(
-    ({ path }) => path === ".tritonai-plugin/plugin.json",
-  );
+  const packageManifestFile = files.find(({ path }) => path === ".tritonai-plugin/plugin.json");
   if (!packageManifestFile) {
     throw new Error(`Built-in plugin ${plugin.id} manifest is missing.`);
   }
@@ -532,25 +373,30 @@ async function loadProductionPackage(
     throw new Error(`Built-in plugin ${plugin.id} manifest does not match its composition.`);
   }
   const bundledFiles = Object.fromEntries(
-    verifiedFiles.map((file) => [file.path, Uint8Array.from(file.contents)]),
+    files.map((file) => [file.path, Uint8Array.from(file.contents)]),
   );
+  for (const skill of packageManifest.skills) {
+    if (!Object.hasOwn(bundledFiles, `skills/${skill.name}/SKILL.md`)) {
+      throw new Error(`Built-in plugin ${plugin.id} is missing declared skill ${skill.name}.`);
+    }
+  }
 
   if (!packageManifest.provider) {
-    if (verifiedFiles.some(({ path }) => path.startsWith("dist/"))) {
+    if (files.some(({ path }) => path.startsWith("dist/"))) {
       throw new Error(
         `Built-in plugin ${plugin.id} includes provider distribution files without declaring a provider.`,
       );
     }
-    validateProviderlessRuntimeMetadata(plugin, verifiedFiles);
+    validateProviderlessRuntimeMetadata(plugin, files);
     const providerlessPackage: IntegrationPackage = { manifest: packageManifest, bundledFiles };
     validateIntegrationPackageContract(providerlessPackage);
     return providerlessPackage;
   }
 
-  const snapshot = await materializeProductionPackageSnapshot(plugin, verifiedFiles);
+  const stage = await stageLegacyPluginForImport(plugin, files);
   let created: unknown = undefined;
   try {
-    const moduleUrl = NodeURL.pathToFileURL(NodePath.join(snapshot.root, "dist", "index.js")).href;
+    const moduleUrl = NodeURL.pathToFileURL(NodePath.join(stage.root, "dist", "index.js")).href;
     const loaded = (await importPluginModule(moduleUrl)) as IntegrationPluginModule;
     const exportedManifest = validateIntegrationManifest(loaded.manifest);
     if (!NodeUtil.isDeepStrictEqual(exportedManifest, packageManifest)) {
@@ -578,9 +424,9 @@ async function loadProductionPackage(
         `Built-in plugin ${plugin.id} provider does not match its composed manifest.`,
       );
     }
-    const provider = retainSnapshotUntilProviderClose(
+    const provider = retainStageUntilProviderClose(
       created as unknown as IntegrationProvider,
-      snapshot,
+      stage,
     );
     const integrationPackage: IntegrationPackage = {
       manifest: packageManifest,
@@ -591,7 +437,7 @@ async function loadProductionPackage(
     return integrationPackage;
   } catch (error) {
     await closeRejectedProvider(created, rejectedProviderCloseTimeoutMs);
-    await snapshot.close().catch(() => undefined);
+    await stage.close().catch(() => undefined);
     throw error;
   }
 }
@@ -687,7 +533,7 @@ async function loadProductionIntegrationsFromBuild(
   if (!composition) return [];
   try {
     if (
-      composition.version !== 1 ||
+      composition.version !== 2 ||
       composition.kind !== "tritonai-harness-plugin-composition" ||
       !(ACCEPTED_PLUGIN_REPOSITORIES as ReadonlyArray<string>).includes(
         composition.source.repository,
@@ -744,8 +590,4 @@ export async function loadProductionIntegrations(
     secrets,
     process.env.TRITONAI_PLUGIN_BOOT_REPORT_PATH,
   );
-}
-
-export function productionIntegrationCompositionForTest(): ProductionComposition | null {
-  return buildComposition;
 }

@@ -132,11 +132,11 @@ jobs:
           node-version-file: package.json
           cache: true
           run-install: true
-      - name: Prepare pinned managed plugin composition
+      - name: Prepare Nightly managed plugin composition
         shell: bash
         run: |-
           set -euo pipefail
-          node .github/scripts/prepare-managed-plugins.cjs --production --nightly
+          node .github/scripts/prepare-managed-plugins.cjs --production --nightly --follow-ref
       - name: Upload exact pinned composition before provider execution
         uses: actions/upload-artifact@v7
         with:

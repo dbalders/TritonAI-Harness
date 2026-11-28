@@ -1,5 +1,4 @@
 "use strict";
-const { fileDigest } = require("./managed-plugins/file-digest.cjs");
 const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
@@ -19,9 +18,9 @@ const {
   readManagedPluginCatalog,
   validateManagedPluginCatalog,
 } = require("./managed-plugins/plugin-catalog.cjs");
+
 const root = path.resolve(__dirname, "..", "..");
 const vendorDir = path.join(root, ".release-input", "plugins");
-const requirementPath = path.join(root, "build", "managed-plugin-composition.generated.json");
 const managedPluginCatalogPath = path.join(root, "config", "managed-plugin-catalog.json");
 // Harness nightly builds read this catalog so plugins can be tested before stable approval.
 const nightlyPluginCatalogPath = path.join(root, "config", "managed-plugin-catalog.nightly.json");
@@ -30,6 +29,7 @@ const CONTRACT_ID = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/;
 const TOOL_NAME = /^[a-z][a-z0-9_.-]*$/;
 const COMMIT = /^[a-f0-9]{40}$/;
 const STABLE_SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+
 function main(env = process.env, args = process.argv.slice(2)) {
   const options = parseArguments(args);
   const selection = readPluginCatalogSelection(env, options);
@@ -37,14 +37,13 @@ function main(env = process.env, args = process.argv.slice(2)) {
   const input = selectPluginSourceInput(
     readPluginSourceEnvironment(env),
     { ...options, localCandidate: selection.localCandidate },
-    undefined,
     catalog,
   );
   const configured = Boolean(
     input.ref || input.commit || input.selectedIds.length || input.localSource,
   );
   if (!configured) {
-    stageEmptyPluginComposition(vendorDir, requirementPath);
+    fs.rmSync(vendorDir, { recursive: true, force: true });
     console.log("Managed Harness plugin composition is not selected for this Harness build.");
     return null;
   }
@@ -56,7 +55,7 @@ function main(env = process.env, args = process.argv.slice(2)) {
   try {
     const sourceRoot = input.localSource
       ? cloneValidatedLocalSource(input, path.join(tempRoot, "repo"))
-      : clonePinnedSource(input, path.join(tempRoot, "repo"));
+      : clonePinnedSource(input, path.join(tempRoot, "repo"), { followRef: options.followRef });
     const result = stagePluginsFromSource({
       sourceRoot,
       vendorDir,
@@ -67,22 +66,20 @@ function main(env = process.env, args = process.argv.slice(2)) {
         commit: input.commit,
       },
       assertComposition: options.production
-        ? (composition) => assertCatalogComposition(catalog, composition)
+        ? (composition) =>
+            assertCatalogComposition(catalog, composition, { followRef: options.followRef })
         : undefined,
-      compositionRequirementPath: requirementPath,
     });
     console.log(
       `Prepared ${result.packages.length} managed Harness plugin package${result.packages.length === 1 ? "" : "s"} ` +
         `from ${CANONICAL_PLUGIN_REPOSITORY_URL}#${input.ref} (${input.commit}).`,
-    );
-    console.log(
-      "Harness release composition must publish matching platform-specific composition proofs before Installer packaging can continue.",
     );
     return result;
   } finally {
     fs.rmSync(tempRoot, { recursive: true, force: true });
   }
 }
+
 function readPluginCatalogSelection(
   env = {},
   options = { production: false },
@@ -143,24 +140,25 @@ function readPluginCatalogSelection(
     catalogSha256: crypto.createHash("sha256").update(contents).digest("hex"),
   };
 }
+
 function createLocalCandidatePluginCatalog(composition) {
   const manifest = validateManagedPluginBundleManifest(
     composition,
     "Local candidate plugin composition",
   );
+  const source = {
+    repository: manifest.source.repository,
+    commit: manifest.source.commit,
+    ...(manifest.source.ref !== manifest.source.commit ? { ref: manifest.source.ref } : {}),
+  };
   return validateManagedPluginCatalog({
-    version: 1,
+    version: 2,
     kind: "tritonai-managed-plugin-catalog",
-    source: { ...manifest.source },
-    packages: manifest.packages.map((plugin) => ({
-      pluginId: plugin.id,
-      version: plugin.version,
-      digest: plugin.digest,
-      manifestDigest: plugin.files.find((file) => file.path === ".tritonai-plugin/plugin.json")
-        ?.sha256,
-    })),
+    source,
+    plugins: manifest.packages.map((plugin) => plugin.id),
   });
 }
+
 function markLocalReleaseCandidate(selection, candidateRoot = root) {
   if (!selection.localCandidate || !/^[a-f0-9]{64}$/.test(selection.catalogSha256 || "")) {
     throw new Error(
@@ -183,9 +181,10 @@ function markLocalReleaseCandidate(selection, candidateRoot = root) {
   );
   return markerPath;
 }
+
 function parseArguments(args) {
   const values = Array.from(args || [], (value) => String(value));
-  const supported = new Set(["--latest", "--production", "--nightly"]);
+  const supported = new Set(["--production", "--nightly", "--follow-ref"]);
   const unsupported = values.filter((value) => !supported.has(value));
   if (unsupported.length > 0) {
     throw new Error(`Unsupported managed plugin preparation argument: ${unsupported[0]}.`);
@@ -195,22 +194,54 @@ function parseArguments(args) {
       throw new Error(`Managed plugin preparation accepts ${option} only once.`);
     }
   }
-  const latest = values.includes("--latest");
   const production = values.includes("--production");
   const nightly = values.includes("--nightly");
-  if (latest && production) {
-    throw new Error("Managed plugin preparation accepts only one release selection mode.");
-  }
+  const followRef = values.includes("--follow-ref");
   if (nightly && !production) {
     throw new Error("--nightly selects the nightly plugin catalog and requires --production.");
   }
-  return { latest, production, nightly };
+  if (followRef && !nightly) {
+    throw new Error(
+      "--follow-ref tracks the nightly catalog branch and requires --production --nightly.",
+    );
+  }
+  return { production, nightly, followRef };
 }
+
+function resolveRemoteBranchHead(repository, ref) {
+  const effectiveRepository = getEffectiveRepositoryUrl(repository, root);
+  assertCanonicalPluginRepository(effectiveRepository, "TRITONAI_PLUGINS_REPO");
+  let output;
+  try {
+    output = execFileSync("git", ["ls-remote", "--heads", effectiveRepository, ref], {
+      cwd: root,
+      encoding: "utf8",
+      maxBuffer: 1024 * 1024,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  } catch (error) {
+    const status = Number.isInteger(error?.status) ? ` (git exited ${error.status})` : "";
+    throw new Error(
+      `Could not resolve managed plugin branch ${ref} from ${sanitizeRepositoryUrl(repository)}${status}.`,
+      { cause: error },
+    );
+  }
+  for (const line of String(output || "").split(/\r?\n/)) {
+    const [sha, name, extra] = line.trim().split(/\s+/);
+    if (COMMIT.test(sha || "") && name === ref && !extra) {
+      return sha;
+    }
+  }
+  throw new Error(
+    `Could not find managed plugin branch ${ref} on ${sanitizeRepositoryUrl(repository)}.`,
+  );
+}
+
 function selectPluginSourceInput(
   input,
   options,
-  resolveLatest = resolveLatestStablePluginRelease,
   catalog = null,
+  resolveBranchHead = resolveRemoteBranchHead,
 ) {
   if (options.production) {
     if (
@@ -225,120 +256,33 @@ function selectPluginSourceInput(
       );
     }
     if (!catalog) throw new Error("--production requires the reviewed Harness plugin catalog.");
+    if (options.followRef) {
+      const trackedRef = catalog.source.ref;
+      if (!trackedRef || !trackedRef.startsWith("refs/heads/")) {
+        throw new Error(
+          "--follow-ref requires the nightly plugin catalog to declare a refs/heads/* source.ref.",
+        );
+      }
+      const commit = resolveBranchHead(catalog.source.repository, trackedRef);
+      return {
+        ...input,
+        repository: catalog.source.repository,
+        ref: trackedRef,
+        commit,
+        selectedIds: [...catalog.plugins],
+      };
+    }
     return {
       ...input,
       repository: catalog.source.repository,
-      ref: catalog.source.ref,
+      ref: catalog.source.commit,
       commit: catalog.source.commit,
-      selectedIds: catalog.packages.map((plugin) => plugin.pluginId),
+      selectedIds: [...catalog.plugins],
     };
   }
-  const configured = Boolean(
-    input.ref || input.commit || input.selectedIds.length || input.localSource,
-  );
-  if (!options.latest) return input;
-  if (configured) {
-    try {
-      validateSourceInput(input);
-    } catch (error) {
-      throw new Error(`--latest does not complete partial managed plugin pins. ${error.message}`, {
-        cause: error,
-      });
-    }
-    return input;
-  }
-  if (!catalog) throw new Error("--latest requires the reviewed Harness plugin catalog.");
-  return {
-    ...input,
-    ...resolveLatest(input.repository),
-    selectedIds: catalog.packages.map((plugin) => plugin.pluginId),
-  };
+  return input;
 }
-function resolveLatestStablePluginRelease(repository) {
-  const effectiveRepository = getEffectiveRepositoryUrl(repository, root);
-  assertCanonicalPluginRepository(effectiveRepository, "TRITONAI_PLUGINS_REPO");
-  let output;
-  try {
-    output = execFileSync("git", ["ls-remote", "--tags", effectiveRepository, "refs/tags/v*"], {
-      cwd: root,
-      encoding: "utf8",
-      maxBuffer: 1024 * 1024,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-  } catch (error) {
-    const status = Number.isInteger(error?.status) ? ` (git exited ${error.status})` : "";
-    throw new Error(
-      `Could not resolve stable managed plugin releases from ${sanitizeRepositoryUrl(repository)}${status}.`,
-      { cause: error },
-    );
-  }
-  return {
-    repository: effectiveRepository,
-    ...parseLatestStablePluginRelease(output),
-  };
-}
-function parseLatestStablePluginRelease(output) {
-  const releases = new Map();
-  for (const line of String(output || "").split(/\r?\n/)) {
-    const [sha, ref, extra] = line.trim().split(/\s+/);
-    if (!COMMIT.test(sha || "") || !ref || extra) continue;
-    const match = ref.match(
-      /^refs\/tags\/v((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))(\^\{\})?$/,
-    );
-    if (!match) continue;
-    const [, version, peeledSuffix] = match;
-    const release = releases.get(version) || {
-      version,
-      ref: `refs/tags/v${version}`,
-      direct: "",
-      peeled: "",
-    };
-    const field = peeledSuffix ? "peeled" : "direct";
-    if (release[field] && release[field] !== sha) {
-      throw new Error(`Stable managed plugin tag v${version} resolves ambiguously.`);
-    }
-    release[field] = sha;
-    releases.set(version, release);
-  }
-  const candidates = [...releases.values()].filter((release) => release.direct || release.peeled);
-  if (candidates.length === 0) {
-    throw new Error(
-      "The canonical managed plugin repository has no stable vMAJOR.MINOR.PATCH release tag.",
-    );
-  }
-  candidates.sort((left, right) => compareStableVersions(left.version, right.version));
-  const latest = candidates[candidates.length - 1];
-  return { ref: latest.ref, commit: latest.peeled || latest.direct };
-}
-function compareStableVersions(left, right) {
-  const leftParts = left.split(".").map(BigInt);
-  const rightParts = right.split(".").map(BigInt);
-  for (let index = 0; index < 3; index += 1) {
-    if (leftParts[index] < rightParts[index]) return -1;
-    if (leftParts[index] > rightParts[index]) return 1;
-  }
-  return 0;
-}
-function writePluginCompositionRequirement(required, file = requirementPath) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `${JSON.stringify({ version: 1, required }, null, 2)}\n`);
-}
-function stageEmptyPluginComposition(targetDir, compositionRequirementPath) {
-  const requirementStagingRoot = createSiblingTempDir(
-    compositionRequirementPath,
-    ".managed-plugin-requirement-",
-  );
-  const stagedRequirementPath = path.join(requirementStagingRoot, "requirement.json");
-  try {
-    writePluginCompositionRequirement(false, stagedRequirementPath);
-    activateStagedVendor(undefined, targetDir, {
-      stagedPath: stagedRequirementPath,
-      targetPath: compositionRequirementPath,
-    });
-  } finally {
-    fs.rmSync(requirementStagingRoot, { recursive: true, force: true });
-  }
-}
+
 function readPluginSourceEnvironment(env = {}) {
   return {
     repository: env.TRITONAI_PLUGINS_REPO || CANONICAL_PLUGIN_REPOSITORY_URL,
@@ -348,6 +292,7 @@ function readPluginSourceEnvironment(env = {}) {
     localSource: env.TRITONAI_PLUGINS_SOURCE ? path.resolve(env.TRITONAI_PLUGINS_SOURCE) : "",
   };
 }
+
 function parseSelectedPluginIds(value) {
   const raw = String(value || "")
     .split(",")
@@ -358,11 +303,13 @@ function parseSelectedPluginIds(value) {
     throw new Error("TRITONAI_PLUGIN_IDS must not contain duplicate plugin ids.");
   }
   for (const id of selected) {
-    if (!PLUGIN_ID.test(id))
+    if (!PLUGIN_ID.test(id)) {
       throw new Error(`TRITONAI_PLUGIN_IDS contains an invalid plugin id: ${JSON.stringify(id)}.`);
+    }
   }
   return selected;
 }
+
 function validateSourceInput(input) {
   if (!input.ref || !isSafeGitRef(input.ref)) {
     throw new Error(
@@ -385,6 +332,7 @@ function validateSourceInput(input) {
   const effectiveRepository = getEffectiveRepositoryUrl(input.repository, root);
   assertCanonicalPluginRepository(effectiveRepository, "TRITONAI_PLUGINS_REPO");
 }
+
 function isSafeGitRef(ref) {
   if (COMMIT.test(ref)) return true;
   return (
@@ -397,6 +345,7 @@ function isSafeGitRef(ref) {
     !ref.endsWith(".lock")
   );
 }
+
 function cloneValidatedLocalSource(input, target) {
   const sourceRoot = input.localSource;
   if (!fs.existsSync(sourceRoot) || !fs.lstatSync(sourceRoot).isDirectory()) {
@@ -423,25 +372,28 @@ function cloneValidatedLocalSource(input, target) {
       cwd: root,
       stdio: ["ignore", "ignore", "pipe"],
     });
-  } catch (_error) {
-    throw new Error("Could not clone the pinned local plugin source.", { cause: _error });
+  } catch (error) {
+    throw new Error("Could not clone the pinned local plugin source.", { cause: error });
   }
   materializeSelectedPluginTrees(target, input.commit, input.selectedIds);
   return target;
 }
-function clonePinnedSource(input, target) {
+
+function clonePinnedSource(input, target, options = {}) {
   const effectiveRepository = getEffectiveRepositoryUrl(input.repository, root);
   assertCanonicalPluginRepository(effectiveRepository, "TRITONAI_PLUGINS_REPO");
-  assertRemoteRefResolvesToCommit(input.repository, input.ref, input.commit);
+  if (!options.followRef) {
+    assertRemoteRefResolvesToCommit(input.repository, input.ref, input.commit);
+  }
   try {
     execFileSync("git", ["clone", "--no-checkout", input.repository, target], {
       cwd: root,
       stdio: ["ignore", "ignore", "pipe"],
     });
-  } catch (_error) {
+  } catch (error) {
     throw new Error(
       `Could not clone pinned managed plugins source from ${sanitizeRepositoryUrl(input.repository)}.`,
-      { cause: _error },
+      { cause: error },
     );
   }
   const origin = git(target, ["remote", "get-url", "origin"]);
@@ -452,6 +404,7 @@ function clonePinnedSource(input, target) {
   materializeSelectedPluginTrees(target, input.commit, input.selectedIds);
   return target;
 }
+
 function materializeSelectedPluginTrees(repositoryRoot, commit, selectedIds) {
   const selectedPaths = selectedIds.flatMap((id) => [`plugins/${id}`, `artifacts/${id}`]);
   let output;
@@ -461,9 +414,9 @@ function materializeSelectedPluginTrees(repositoryRoot, commit, selectedIds) {
       ["ls-tree", "-r", "-z", "--full-tree", commit, "--", ...selectedPaths],
       { cwd: repositoryRoot, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
     );
-  } catch (_error) {
+  } catch (error) {
     throw new Error("Could not enumerate the pinned managed plugin Git objects.", {
-      cause: _error,
+      cause: error,
     });
   }
   const found = new Set();
@@ -493,8 +446,8 @@ function materializeSelectedPluginTrees(repositoryRoot, commit, selectedIds) {
         stdio: ["ignore", "pipe", "pipe"],
         maxBuffer: 64 * 1024 * 1024,
       });
-    } catch (_error) {
-      throw new Error(`Could not read pinned Git object for ${relative}.`, { cause: _error });
+    } catch (error) {
+      throw new Error(`Could not read pinned Git object for ${relative}.`, { cause: error });
     }
     fs.writeFileSync(target, contents, { mode: mode === "100755" ? 0o755 : 0o644 });
   }
@@ -505,11 +458,14 @@ function materializeSelectedPluginTrees(repositoryRoot, commit, selectedIds) {
     );
   }
 }
+
 function isSafeGitObjectPath(value) {
-  if (!/^(?:plugins|artifacts)\//.test(value) || value.includes("\\") || value.includes("\0"))
+  if (!/^(?:plugins|artifacts)\//.test(value) || value.includes("\\") || value.includes("\0")) {
     return false;
+  }
   return value.split("/").every((segment) => segment && segment !== "." && segment !== "..");
 }
+
 function assertRemoteRefResolvesToCommit(repository, ref, commit) {
   if (COMMIT.test(ref)) {
     if (ref !== commit) throw new Error("Managed plugin commit ref does not match pinned commit.");
@@ -525,10 +481,10 @@ function assertRemoteRefResolvesToCommit(repository, ref, commit) {
       if (git(verificationRoot, ["rev-parse", "FETCH_HEAD^{commit}"]) !== commit) {
         throw new Error("Fetched plugin commit does not match the pin.");
       }
-    } catch (_error) {
+    } catch (error) {
       throw new Error(
         `Could not verify managed plugin commit ${commit} from ${sanitizeRepositoryUrl(repository)}.`,
-        { cause: _error },
+        { cause: error },
       );
     } finally {
       fs.rmSync(verificationRoot, { recursive: true, force: true });
@@ -542,10 +498,10 @@ function assertRemoteRefResolvesToCommit(repository, ref, commit) {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     });
-  } catch (_error) {
+  } catch (error) {
     throw new Error(
       `Could not resolve managed plugin ref ${ref} from ${sanitizeRepositoryUrl(repository)}.`,
-      { cause: _error },
+      { cause: error },
     );
   }
   const resolved = new Map(
@@ -560,13 +516,14 @@ function assertRemoteRefResolvesToCommit(repository, ref, commit) {
     throw new Error(`TRITONAI_PLUGINS_REF ${ref} does not resolve to pinned commit ${commit}.`);
   }
 }
+
 function assertRefResolvesToCommit(sourceRoot, ref, commit) {
   let resolved = "";
   try {
     resolved = git(sourceRoot, ["rev-parse", `${ref}^{commit}`]).toLowerCase();
-  } catch (_error) {
+  } catch (error) {
     throw new Error(`TRITONAI_PLUGINS_REF ${ref} is not available in TRITONAI_PLUGINS_SOURCE.`, {
-      cause: _error,
+      cause: error,
     });
   }
   if (resolved !== commit) {
@@ -575,19 +532,19 @@ function assertRefResolvesToCommit(sourceRoot, ref, commit) {
     );
   }
 }
+
 function stagePluginsFromSource({
   sourceRoot,
-  vendorDir,
+  vendorDir: targetDir,
   selectedIds,
   source,
   assertComposition,
-  compositionRequirementPath,
 }) {
   assertCanonicalPluginRepository(source.repository, "Managed plugin source");
   const pluginsRoot = path.join(sourceRoot, "plugins");
   const artifactsRoot = path.join(sourceRoot, "artifacts");
   validatePluginsRoot(pluginsRoot);
-  const stagingDir = createSiblingTempDir(vendorDir, ".managed-plugins-vendor-");
+  const stagingDir = createSiblingTempDir(targetDir, ".managed-plugins-vendor-");
   try {
     const packages = selectedIds.map((id) =>
       stagePluginPackage(pluginsRoot, artifactsRoot, stagingDir, id),
@@ -597,47 +554,19 @@ function stagePluginsFromSource({
       path.join(stagingDir, "manifest.json"),
       `${JSON.stringify(manifest, null, 2)}\n`,
     );
-    validateStagedVendor(stagingDir, manifest);
     if (assertComposition !== undefined) {
       if (typeof assertComposition !== "function") {
         throw new Error("Managed plugin composition assertion must be a function.");
       }
       assertComposition(manifest);
     }
-    let requirementStagingRoot;
-    let stagedRequirementPath;
-    if (compositionRequirementPath !== undefined) {
-      if (
-        typeof compositionRequirementPath !== "string" ||
-        !path.isAbsolute(compositionRequirementPath)
-      ) {
-        throw new Error("Managed plugin composition requirement path must be absolute.");
-      }
-      requirementStagingRoot = createSiblingTempDir(
-        compositionRequirementPath,
-        ".managed-plugin-requirement-",
-      );
-      stagedRequirementPath = path.join(requirementStagingRoot, "requirement.json");
-      writePluginCompositionRequirement(true, stagedRequirementPath);
-    }
-    try {
-      activateStagedVendor(
-        stagingDir,
-        vendorDir,
-        stagedRequirementPath
-          ? { stagedPath: stagedRequirementPath, targetPath: compositionRequirementPath }
-          : undefined,
-      );
-    } finally {
-      if (requirementStagingRoot) {
-        fs.rmSync(requirementStagingRoot, { recursive: true, force: true });
-      }
-    }
+    activateStagedVendor(stagingDir, targetDir);
     return manifest;
   } finally {
     fs.rmSync(stagingDir, { recursive: true, force: true });
   }
 }
+
 function validatePluginsRoot(pluginsRoot) {
   const stat = safeLstat(pluginsRoot, "TritonAI plugin packages root");
   if (!stat.isDirectory() || stat.isSymbolicLink()) {
@@ -645,11 +574,13 @@ function validatePluginsRoot(pluginsRoot) {
   }
   for (const entry of fs.readdirSync(pluginsRoot, { withFileTypes: true })) {
     if (entry.name === "README.md" && entry.isFile()) continue;
-    if (entry.isSymbolicLink())
+    if (entry.isSymbolicLink()) {
       throw new Error(`Plugin package entries must not be symbolic links: ${entry.name}.`);
+    }
     if (!entry.isDirectory()) throw new Error(`Unexpected entry under plugins/: ${entry.name}.`);
   }
 }
+
 function stagePluginPackage(pluginsRoot, artifactsRoot, stagingDir, id) {
   const packageRoot = path.join(pluginsRoot, id);
   const packageStat = safeLstat(packageRoot, `Selected plugin ${id}`);
@@ -675,8 +606,9 @@ function stagePluginPackage(pluginsRoot, artifactsRoot, stagingDir, id) {
   copyRequiredFile(packageRoot, targetRoot, "package.json");
   copyRequiredFile(packageRoot, targetRoot, "README.md");
   copyRequiredFile(packageRoot, targetRoot, "SECURITY.md");
-  if (fs.existsSync(path.join(packageRoot, "LICENSE")))
+  if (fs.existsSync(path.join(packageRoot, "LICENSE"))) {
     copyRequiredFile(packageRoot, targetRoot, "LICENSE");
+  }
   copyRequiredFile(packageRoot, targetRoot, path.join(".tritonai-plugin", "plugin.json"));
   for (const skill of pluginManifest.skills) {
     const relative = path.join("skills", skill.name);
@@ -686,21 +618,14 @@ function stagePluginPackage(pluginsRoot, artifactsRoot, stagingDir, id) {
   if (pluginManifest.tools.length > 0) {
     copySafeTree(packageRoot, targetRoot, "dist", `Plugin ${id} provider distribution`);
   }
-  const files = describeFiles(targetRoot);
-  validatePackagedPaths(
-    files.map((file) => file.path),
-    pluginManifest,
-    id,
-  );
-  const digest = digestFileSet(targetRoot, files);
+  validatePackagedPaths(listPackageFiles(targetRoot), pluginManifest, id);
   return {
     id,
     name: packageJson.name,
     version: packageJson.version,
-    digest,
-    files,
   };
 }
+
 function stageSdkPluginArtifact(packageJson, artifactRoot, stagingDir, id) {
   const artifactStat = safeLstat(artifactRoot, `Selected plugin ${id} sealed artifact`);
   if (!artifactStat.isDirectory() || artifactStat.isSymbolicLink()) {
@@ -717,32 +642,33 @@ function stageSdkPluginArtifact(packageJson, artifactRoot, stagingDir, id) {
     force: false,
     errorOnExist: true,
   });
-  const files = describeFiles(targetRoot);
+  const paths = listPackageFiles(targetRoot);
   for (const required of ["artifact.json", ".tritonai-plugin/plugin.json", "plugin.mjs"]) {
-    if (!files.some(({ path: relative }) => relative === required)) {
+    if (!paths.includes(required)) {
       throw new Error(`${id}: sealed SDK artifact is missing ${required}.`);
     }
   }
-  if (files.some(({ path: relative }) => relative.split("/").includes("node_modules"))) {
+  if (paths.some((relative) => relative.split("/").includes("node_modules"))) {
     throw new Error(`${id}: sealed SDK artifact cannot contain node_modules content.`);
   }
   return {
     id,
     name: packageJson.name,
     version: packageJson.version,
-    digest: digestFileSet(targetRoot, files),
-    files,
   };
 }
+
 function validatePackageMetadata(packageJson, manifest, id) {
   if (packageJson.name !== `@tritonai/plugin-${id}`) throw new Error(`${id}: package name drift.`);
   if (typeof packageJson.version !== "string" || !STABLE_SEMVER.test(packageJson.version)) {
     throw new Error(`${id}: package version must use stable semantic versioning.`);
   }
-  if (packageJson.version !== manifest.version)
+  if (packageJson.version !== manifest.version) {
     throw new Error(`${id}: package/manifest version drift.`);
-  if (!Array.isArray(packageJson.files))
+  }
+  if (!Array.isArray(packageJson.files)) {
     throw new Error(`${id}: package files must be an explicit array.`);
+  }
   const required = [".tritonai-plugin", "skills", "README.md", "SECURITY.md"];
   const supported = new Set([...required, "dist", "LICENSE"]);
   if (new Set(packageJson.files).size !== packageJson.files.length) {
@@ -775,8 +701,9 @@ function validatePackageMetadata(packageJson, manifest, id) {
     }
   }
   if (manifest.tools.length > 0) {
-    if (!packageJson.files.includes("dist"))
+    if (!packageJson.files.includes("dist")) {
       throw new Error(`${id}: provider package files omit dist.`);
+    }
     if (
       packageJson.exports?.["."]?.types !== "./dist/index.d.ts" ||
       packageJson.exports?.["."]?.default !== "./dist/index.js"
@@ -785,6 +712,7 @@ function validatePackageMetadata(packageJson, manifest, id) {
     }
   }
 }
+
 function validatePluginMetadataDirectory(packageRoot, id) {
   const metadataRoot = path.join(packageRoot, ".tritonai-plugin");
   const entries = fs.readdirSync(metadataRoot, { withFileTypes: true });
@@ -792,6 +720,7 @@ function validatePluginMetadataDirectory(packageRoot, id) {
     throw new Error(`${id}: .tritonai-plugin must contain only plugin.json.`);
   }
 }
+
 function validateDeclaredSkillDirectories(packageRoot, manifest, id) {
   const skillsRoot = path.join(packageRoot, "skills");
   const actual = fs.readdirSync(skillsRoot, { withFileTypes: true });
@@ -807,6 +736,7 @@ function validateDeclaredSkillDirectories(packageRoot, manifest, id) {
     throw new Error(`${id}: package skills and manifest skill declarations drift.`);
   }
 }
+
 function validatePluginManifest(value, expectedId) {
   assertRecord(value, `${expectedId} plugin manifest`);
   const keys = new Set([
@@ -830,14 +760,17 @@ function validatePluginManifest(value, expectedId) {
   ) {
     throw new Error(`${expectedId}: unsupported Harness plugin manifest contract.`);
   }
-  if (value.id !== expectedId || !PLUGIN_ID.test(value.id))
+  if (value.id !== expectedId || !PLUGIN_ID.test(value.id)) {
     throw new Error(`${expectedId}: manifest id drift.`);
-  for (const field of ["name", "description", "version"]) {
-    if (typeof value[field] !== "string" || !value[field].trim())
-      throw new Error(`${expectedId}: manifest ${field} is required.`);
   }
-  if (!STABLE_SEMVER.test(value.version))
+  for (const field of ["name", "description", "version"]) {
+    if (typeof value[field] !== "string" || !value[field].trim()) {
+      throw new Error(`${expectedId}: manifest ${field} is required.`);
+    }
+  }
+  if (!STABLE_SEMVER.test(value.version)) {
     throw new Error(`${expectedId}: manifest version must be stable semver.`);
+  }
   if (
     !Array.isArray(value.capabilities) ||
     !Array.isArray(value.tools) ||
@@ -923,9 +856,11 @@ function validatePluginManifest(value, expectedId) {
   }
   return value;
 }
+
 function stringFields(value, fields) {
   return fields.every((field) => typeof value[field] === "string" && value[field].trim());
 }
+
 function validatePackagedPaths(paths, manifest, id) {
   const declaredSkills = new Set(manifest.skills.map((skill) => skill.name));
   const required = new Set([
@@ -937,8 +872,9 @@ function validatePackagedPaths(paths, manifest, id) {
     ...(manifest.tools.length > 0 ? ["dist/index.js", "dist/index.d.ts"] : []),
   ]);
   for (const requiredPath of required) {
-    if (!paths.includes(requiredPath))
+    if (!paths.includes(requiredPath)) {
       throw new Error(`${id}: composed package is missing ${requiredPath}.`);
+    }
   }
   for (const relative of paths) {
     if (relative.split("/").includes("node_modules")) {
@@ -952,8 +888,9 @@ function validatePackagedPaths(paths, manifest, id) {
         "package.json",
         ".tritonai-plugin/plugin.json",
       ].includes(relative)
-    )
+    ) {
       continue;
+    }
     if (relative.startsWith("skills/")) {
       const skill = relative.split("/")[1];
       if (declaredSkills.has(skill)) continue;
@@ -974,19 +911,23 @@ function validatePackagedPaths(paths, manifest, id) {
     throw new Error(`${id}: composed package contains an unsafe or undeclared path: ${relative}.`);
   }
 }
+
 function validateSkillFrontmatter(skillFile, declaration, pluginId) {
-  if (!fs.existsSync(skillFile))
+  if (!fs.existsSync(skillFile)) {
     throw new Error(`${pluginId}/${declaration.name}: skill is missing SKILL.md.`);
+  }
   const content = fs.readFileSync(skillFile, "utf8");
   const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
-  if (!match)
+  if (!match) {
     throw new Error(`${pluginId}/${declaration.name}: SKILL.md requires bounded YAML frontmatter.`);
+  }
   const values = {};
   for (const line of match[1].split(/\r?\n/)) {
     const field = line.match(/^([A-Za-z][A-Za-z0-9_-]*):\s*(.*?)\s*$/);
     if (!field || !["name", "description"].includes(field[1])) continue;
-    if (Object.hasOwn(values, field[1]))
+    if (Object.hasOwn(values, field[1])) {
       throw new Error(`${pluginId}/${declaration.name}: duplicate ${field[1]} frontmatter.`);
+    }
     values[field[1]] = unquoteYamlScalar(field[2]);
   }
   if (values.name !== declaration.name || values.description !== declaration.description) {
@@ -995,6 +936,7 @@ function validateSkillFrontmatter(skillFile, declaration, pluginId) {
     );
   }
 }
+
 function unquoteYamlScalar(value) {
   if (/^".*"$/.test(value)) {
     try {
@@ -1006,20 +948,24 @@ function unquoteYamlScalar(value) {
   if (/^'.*'$/.test(value)) return value.slice(1, -1).replace(/''/g, "'");
   return value;
 }
+
 function copyRequiredFile(sourceRoot, targetRoot, relative) {
   const source = path.join(sourceRoot, relative);
   const stat = safeLstat(source, `Required plugin file ${relative}`);
-  if (!stat.isFile() || stat.isSymbolicLink())
+  if (!stat.isFile() || stat.isSymbolicLink()) {
     throw new Error(`Required plugin file must be regular: ${relative}.`);
+  }
   const target = path.join(targetRoot, relative);
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.copyFileSync(source, target);
 }
+
 function copySafeTree(sourceRoot, targetRoot, relative, label) {
   const source = path.join(sourceRoot, relative);
   const stat = safeLstat(source, label);
-  if (!stat.isDirectory() || stat.isSymbolicLink())
+  if (!stat.isDirectory() || stat.isSymbolicLink()) {
     throw new Error(`${label} must be a real directory.`);
+  }
   validateRegularTree(source, label);
   fs.cpSync(source, path.join(targetRoot, relative), {
     recursive: true,
@@ -1027,159 +973,83 @@ function copySafeTree(sourceRoot, targetRoot, relative, label) {
     errorOnExist: true,
   });
 }
-function validateRegularTree(root, label, options = {}) {
-  for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+
+function validateRegularTree(treeRoot, label, options = {}) {
+  for (const entry of fs.readdirSync(treeRoot, { withFileTypes: true })) {
     if (options.skipNodeModules && entry.name === "node_modules") continue;
-    const child = path.join(root, entry.name);
+    const child = path.join(treeRoot, entry.name);
     const stat = fs.lstatSync(child);
-    if (stat.isSymbolicLink())
+    if (stat.isSymbolicLink()) {
       throw new Error(`${label} cannot contain symbolic links: ${entry.name}.`);
+    }
     if (stat.isDirectory()) validateRegularTree(child, label, options);
-    else if (!stat.isFile())
+    else if (!stat.isFile()) {
       throw new Error(`${label} can contain only regular files and directories: ${entry.name}.`);
-  }
-}
-function describeFiles(root) {
-  const files = [];
-  walkFiles(root, "", files);
-  return files.sort((left, right) =>
-    left.path < right.path ? -1 : left.path > right.path ? 1 : 0,
-  );
-}
-function walkFiles(root, relative, result) {
-  for (const entry of fs.readdirSync(path.join(root, relative), { withFileTypes: true })) {
-    const childRelative = relative ? `${relative}/${entry.name}` : entry.name;
-    const child = path.join(root, childRelative);
-    const stat = fs.lstatSync(child);
-    if (stat.isSymbolicLink())
-      throw new Error(`Composed plugin cannot contain symbolic links: ${childRelative}.`);
-    if (stat.isDirectory()) walkFiles(root, childRelative, result);
-    else if (stat.isFile())
-      result.push({ path: childRelative, sha256: sha256(child), size: stat.size });
-    else throw new Error(`Composed plugin contains a special file: ${childRelative}.`);
-  }
-}
-function digestFileSet(root, files) {
-  const hash = crypto.createHash("sha256");
-  for (const file of files) {
-    hash.update(file.path, "utf8");
-    hash.update("\0");
-    hash.update(String(file.size), "utf8");
-    hash.update("\0");
-    hash.update(fs.readFileSync(path.join(root, file.path)));
-    hash.update("\0");
-  }
-  return hash.digest("hex");
-}
-function sha256(file) {
-  return fileDigest(file, "sha256", "hex");
-}
-function validateStagedVendor(stagingDir, manifest) {
-  const entries = fs.readdirSync(stagingDir).sort();
-  if (JSON.stringify(entries) !== JSON.stringify(["manifest.json", "packages"])) {
-    throw new Error("Managed plugin vendor staging contains unexpected root entries.");
-  }
-  for (const plugin of manifest.packages) {
-    const packageRoot = path.join(stagingDir, "packages", plugin.id);
-    const files = describeFiles(packageRoot);
-    if (
-      JSON.stringify(files) !== JSON.stringify(plugin.files) ||
-      digestFileSet(packageRoot, files) !== plugin.digest
-    ) {
-      throw new Error(`Managed plugin vendor staging drifted after composing ${plugin.id}.`);
     }
   }
 }
-function activateStagedVendor(stagingDir, targetDir, requirement) {
+
+function listPackageFiles(treeRoot) {
+  const paths = [];
+  walkPaths(treeRoot, "", paths);
+  return paths.sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
+}
+
+function walkPaths(treeRoot, relative, result) {
+  for (const entry of fs.readdirSync(path.join(treeRoot, relative), { withFileTypes: true })) {
+    if (!/^[\x20-\x7e]+$/.test(entry.name) || /[\\:]/.test(entry.name)) {
+      throw new Error(`Composed plugin contains a non-portable path entry: ${entry.name}.`);
+    }
+    const childRelative = relative ? `${relative}/${entry.name}` : entry.name;
+    const child = path.join(treeRoot, childRelative);
+    const stat = fs.lstatSync(child);
+    if (stat.isSymbolicLink()) {
+      throw new Error(`Composed plugin cannot contain symbolic links: ${childRelative}.`);
+    }
+    if (stat.isDirectory()) walkPaths(treeRoot, childRelative, result);
+    else if (stat.isFile()) result.push(childRelative);
+    else throw new Error(`Composed plugin contains a special file: ${childRelative}.`);
+  }
+}
+
+function activateStagedVendor(stagingDir, targetDir) {
   const backupRoot = createSiblingTempDir(targetDir, ".managed-plugins-vendor-backup-");
   const previousVendor = path.join(backupRoot, "previous-vendor");
-  const previousRequirement = path.join(backupRoot, "previous-requirement.json");
-  const failedVendor = path.join(backupRoot, "failed-vendor");
-  const failedRequirement = path.join(backupRoot, "failed-requirement.json");
   let previousVendorMoved = false;
-  let previousRequirementMoved = false;
-  let vendorActivated = false;
-  let requirementActivated = false;
   try {
     if (fs.existsSync(targetDir)) {
       fs.renameSync(targetDir, previousVendor);
       previousVendorMoved = true;
     }
-    if (requirement && fs.existsSync(requirement.targetPath)) {
-      fs.renameSync(requirement.targetPath, previousRequirement);
-      previousRequirementMoved = true;
-    }
-    if (stagingDir) {
-      fs.renameSync(stagingDir, targetDir);
-      vendorActivated = true;
-    }
-    if (requirement) {
-      fs.renameSync(requirement.stagedPath, requirement.targetPath);
-      requirementActivated = true;
-    }
+    fs.renameSync(stagingDir, targetDir);
   } catch (error) {
-    const rollbackErrors = [];
-    let quarantineFailed = false;
-    if (requirementActivated && fs.existsSync(requirement.targetPath)) {
+    let rollbackFailure = "";
+    if (previousVendorMoved && !fs.existsSync(targetDir)) {
       try {
-        fs.renameSync(requirement.targetPath, failedRequirement);
-        requirementActivated = false;
-      } catch (rollbackError) {
-        quarantineFailed = true;
-        rollbackErrors.push(rollbackError.message);
-      }
-    }
-    if (vendorActivated && fs.existsSync(targetDir)) {
-      try {
-        fs.renameSync(targetDir, failedVendor);
-        vendorActivated = false;
-      } catch (rollbackError) {
-        quarantineFailed = true;
-        rollbackErrors.push(rollbackError.message);
-      }
-    }
-    let restoreFailed = quarantineFailed;
-    if (!restoreFailed && previousVendorMoved) {
-      try {
-        if (fs.existsSync(targetDir))
-          throw new Error("plugin vendor restore target is occupied", { cause: error });
         fs.renameSync(previousVendor, targetDir);
         previousVendorMoved = false;
       } catch (rollbackError) {
-        restoreFailed = true;
-        rollbackErrors.push(rollbackError.message);
+        rollbackFailure = `; rollback failed: ${rollbackError.message}; previous release state kept at ${backupRoot}`;
       }
     }
-    if (!restoreFailed && previousRequirementMoved) {
-      try {
-        if (fs.existsSync(requirement.targetPath)) {
-          throw new Error("composition requirement restore target is occupied", { cause: error });
-        }
-        fs.renameSync(previousRequirement, requirement.targetPath);
-        previousRequirementMoved = false;
-      } catch (rollbackError) {
-        rollbackErrors.push(rollbackError.message);
-      }
-    }
-    const rollbackFailure = rollbackErrors.length
-      ? `; rollback failed: ${rollbackErrors.join("; ")}; previous release state kept at ${backupRoot}`
-      : "";
     throw new Error(
-      `Could not atomically activate managed plugin release state: ${error.message}${rollbackFailure}`,
+      `Could not activate managed plugin staging directory: ${error.message}${rollbackFailure}`,
       { cause: error },
     );
   } finally {
-    if (!previousVendorMoved && !previousRequirementMoved) {
+    if (!previousVendorMoved) {
       fs.rmSync(backupRoot, { recursive: true, force: true });
     }
   }
   fs.rmSync(backupRoot, { recursive: true, force: true });
 }
+
 function createSiblingTempDir(target, prefix) {
   const parent = path.dirname(target);
   fs.mkdirSync(parent, { recursive: true });
   return fs.mkdtempSync(path.join(parent, prefix));
 }
+
 function readJson(file, label) {
   let value;
   try {
@@ -1189,6 +1059,7 @@ function readJson(file, label) {
   }
   return value;
 }
+
 function safeLstat(file, label) {
   try {
     return fs.lstatSync(file);
@@ -1196,15 +1067,20 @@ function safeLstat(file, label) {
     throw new Error(`${label} is missing: ${file}.`, { cause: error });
   }
 }
+
 function assertRecord(value, label) {
-  if (!value || typeof value !== "object" || Array.isArray(value))
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error(`${label} must be an object.`);
+  }
 }
+
 function assertOnlyKeys(value, allowed, label) {
   const unsupported = Object.keys(value).filter((key) => !allowed.has(key));
-  if (unsupported.length)
+  if (unsupported.length) {
     throw new Error(`${label} contains unsupported fields: ${unsupported.join(", ")}.`);
+  }
 }
+
 function getEffectiveRepositoryUrl(repository, cwd) {
   try {
     return execFileSync("git", ["ls-remote", "--get-url", repository], {
@@ -1212,13 +1088,14 @@ function getEffectiveRepositoryUrl(repository, cwd) {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     }).trim();
-  } catch (_error) {
+  } catch (error) {
     const safe = sanitizeRepositoryUrl(repository);
     throw new Error(`Could not resolve effective managed plugin Git URL ${safe}.`, {
-      cause: _error,
+      cause: error,
     });
   }
 }
+
 function git(cwd, args) {
   try {
     return execFileSync("git", args, {
@@ -1226,32 +1103,30 @@ function git(cwd, args) {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
     }).trim();
-  } catch (_error) {
-    throw new Error("Git could not validate the managed plugin source.", { cause: _error });
+  } catch (error) {
+    throw new Error("Git could not validate the managed plugin source.", { cause: error });
   }
 }
+
 if (require.main === module) main();
+
 module.exports = {
   activateStagedVendor,
   assertRemoteRefResolvesToCommit,
   cloneValidatedLocalSource,
-  compareStableVersions,
   createLocalCandidatePluginCatalog,
-  digestFileSet,
   isSafeGitRef,
   isSafeGitObjectPath,
   main,
   markLocalReleaseCandidate,
   materializeSelectedPluginTrees,
   parseArguments,
-  parseLatestStablePluginRelease,
   parseSelectedPluginIds,
   readPluginSourceEnvironment,
   readPluginCatalogSelection,
-  resolveLatestStablePluginRelease,
+  resolveRemoteBranchHead,
   selectPluginSourceInput,
   stagePluginsFromSource,
   validatePluginManifest,
   validateSourceInput,
-  writePluginCompositionRequirement,
 };

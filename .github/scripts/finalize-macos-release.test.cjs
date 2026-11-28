@@ -51,32 +51,15 @@ function fixture(t, version = "0.3.4") {
       build: { productName, mac: { target: ["zip"] } },
     }),
   );
-  const bytes = Buffer.from("plugin implementation");
-  const file = {
-    path: "index.js",
-    size: bytes.length,
-    sha256: crypto.createHash("sha256").update(bytes).digest("hex"),
-  };
-  const digest = crypto
-    .createHash("sha256")
-    .update(file.path)
-    .update("\0")
-    .update(String(file.size))
-    .update("\0")
-    .update(bytes)
-    .update("\0")
-    .digest("hex");
   const composition = {
-    version: 1,
+    version: 2,
     kind: "tritonai-harness-plugin-composition",
     source: {
       repository: "https://github.com/dbalders/TritonAI-Plugins.git",
       ref: "refs/tags/v0.1.0",
       commit: "a".repeat(40),
     },
-    packages: [
-      { id: "github", name: "@tritonai/plugin-github", version: "0.1.0", digest, files: [file] },
-    ],
+    packages: [{ id: "github", name: "@tritonai/plugin-github", version: "0.1.0" }],
   };
   const pluginsPath = "apps/server/dist/production-integrations";
   const entries = {
@@ -84,7 +67,12 @@ function fixture(t, version = "0.3.4") {
     "apps/server/dist/bin.mjs": Buffer.from(
       'export const plugins = "github production-integrations tritonai-harness-plugin-composition";',
     ),
-    [`${pluginsPath}/packages/github/index.js`]: bytes,
+    [`${pluginsPath}/packages/github/.tritonai-plugin/plugin.json`]: Buffer.from(
+      JSON.stringify({ id: "github", version: "0.1.0" }),
+    ),
+    [`${pluginsPath}/packages/github/package.json`]: Buffer.from(
+      JSON.stringify({ name: "@tritonai/plugin-github", version: "0.1.0" }),
+    ),
   };
   const archivePaths = () => {
     const names = new Set(Object.keys(entries));
@@ -149,12 +137,16 @@ test("selects only the unique exact candidate stage with matching version", (t) 
   assert.throws(() => findKeptStage(f.stageRoot, "0.3.4"), /found 2/);
 });
 
-test("checks ASAR plugin bytes against the external proof without requiring an embedded manifest", (t) => {
+test("checks ASAR plugin manifests against the external composition without requiring an embedded manifest", (t) => {
   const f = fixture(t);
-  assert.equal(verifyPluginPayload(f.app, f.composition, f.asar, "0.3.4").fileCount, 1);
-  const pluginFile = "apps/server/dist/production-integrations/packages/github/index.js";
-  f.entries[pluginFile] = Buffer.from("corrupted implementation");
-  assert.throws(() => verifyPluginPayload(f.app, f.composition, f.asar, "0.3.4"), /file differs/);
+  assert.equal(verifyPluginPayload(f.app, f.composition, f.asar, "0.3.4").fileCount, 2);
+  const pluginManifest =
+    "apps/server/dist/production-integrations/packages/github/.tritonai-plugin/plugin.json";
+  f.entries[pluginManifest] = Buffer.from(JSON.stringify({ id: "github", version: "9.9.9" }));
+  assert.throws(
+    () => verifyPluginPayload(f.app, f.composition, f.asar, "0.3.4"),
+    /manifest differs/,
+  );
 });
 
 test("verifies plugin markers through reachable lazy and re-exported backend chunks", (t) => {
@@ -167,7 +159,7 @@ test("verifies plugin markers through reachable lazy and re-exported backend chu
 const example = 'import("./missing.mjs")'; const cli = await import("./binCli-candidate.mjs"); cli.run();`);
   f.entries[cli] = Buffer.from('export { run } from "./production-builtins.mjs";');
   f.entries[builtins] = Buffer.from(`import "./binCli-candidate.mjs";\n${markers}`);
-  assert.equal(verifyPluginPayload(f.app, f.composition, f.asar, "0.3.4").fileCount, 1);
+  assert.equal(verifyPluginPayload(f.app, f.composition, f.asar, "0.3.4").fileCount, 2);
   delete f.entries[builtins];
   assert.throws(
     () => verifyPluginPayload(f.app, f.composition, f.asar, "0.3.4"),
@@ -205,19 +197,19 @@ test("rejects backend imports that escape the packaged server directory", (t) =>
   );
 });
 
-test("rejects unlisted packaged plugin files and different manifests", (t) => {
+test("rejects unlisted packaged plugins and different manifests", (t) => {
   const f = fixture(t);
-  f.entries["apps/server/dist/production-integrations/packages/github/unlisted.js"] =
+  f.entries["apps/server/dist/production-integrations/packages/unselected/index.js"] =
     Buffer.from("extra");
   assert.throws(
     () => verifyPluginPayload(f.app, f.composition, f.asar, "0.3.4"),
     /Unexpected packaged plugin entry/,
   );
-  delete f.entries["apps/server/dist/production-integrations/packages/github/unlisted.js"];
+  delete f.entries["apps/server/dist/production-integrations/packages/unselected/index.js"];
   f.entries["apps/server/dist/production-integrations/manifest.json"] = Buffer.from(
     JSON.stringify(f.composition),
   );
-  assert.equal(verifyPluginPayload(f.app, f.composition, f.asar, "0.3.4").fileCount, 1);
+  assert.equal(verifyPluginPayload(f.app, f.composition, f.asar, "0.3.4").fileCount, 2);
   f.entries["apps/server/dist/production-integrations/manifest.json"] = Buffer.from("{}");
   assert.throws(
     () => verifyPluginPayload(f.app, f.composition, f.asar, "0.3.4"),
