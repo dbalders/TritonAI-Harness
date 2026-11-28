@@ -46,10 +46,12 @@ import {
 import {
   decodeIntegrationToolInput,
   describeIntegrationToolInputIssues,
-  integrationToolJsonSchema,
-  prepareIntegrationToolInput,
   type IntegrationProviderTool,
 } from "./IntegrationTool.ts";
+import {
+  codexDynamicIntegrationToolName,
+  validateIntegrationPackageContract,
+} from "./packageContract.ts";
 
 import {
   makeDocumentTextExtractor,
@@ -58,6 +60,7 @@ import {
   type IntegrationDocumentTextExtractor,
 } from "./IntegrationDocumentText.ts";
 
+export { codexDynamicIntegrationToolName } from "./packageContract.ts";
 export type { IntegrationProviderTool } from "./IntegrationTool.ts";
 
 export interface IntegrationProviderStatus {
@@ -423,10 +426,10 @@ function withoutOwnKey<A>(
   return copy;
 }
 
-function hasOnlyKeys(value: Record<string, unknown>, keys: ReadonlySet<string>): boolean {
-  return Object.keys(value).every((key) => keys.has(key));
-}
-
+/**
+ * Unknown keys are ignored so older builds (such as Stable after Nightly) can still load v1 state;
+ * any future field that restricts access or changes existing semantics must bump `version` instead.
+ */
 function decodePersistedState(value: unknown): PersistedIntegrationState {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error("Integration state must be an object.");
@@ -434,7 +437,6 @@ function decodePersistedState(value: unknown): PersistedIntegrationState {
   const state = value as Record<string, unknown>;
   if (
     state.version !== 1 ||
-    !hasOnlyKeys(state, new Set(["version", "installed", "removing", "uninstalled"])) ||
     !state.installed ||
     typeof state.installed !== "object" ||
     Array.isArray(state.installed) ||
@@ -457,16 +459,6 @@ function decodePersistedState(value: unknown): PersistedIntegrationState {
     const enabledCapabilities = entry.enabledCapabilities;
     const serviceEnvironment = entry.serviceEnvironment;
     if (
-      !hasOnlyKeys(
-        entry,
-        new Set([
-          "version",
-          "enabled",
-          "enabledCapabilities",
-          "serviceEnvironment",
-          "disabledSkills",
-        ]),
-      ) ||
       (serviceEnvironment !== undefined &&
         !isIntegrationServiceEnvironmentId(serviceEnvironment)) ||
       !isIntegrationVersion(entry.version) ||
@@ -505,7 +497,6 @@ function decodePersistedState(value: unknown): PersistedIntegrationState {
     }
     const entry = raw as Record<string, unknown>;
     if (
-      !hasOnlyKeys(entry, new Set(["version", "tombstone"])) ||
       !isIntegrationVersion(entry.version) ||
       typeof entry.tombstone !== "string" ||
       NodePath.basename(entry.tombstone) !== entry.tombstone ||
@@ -662,10 +653,6 @@ function validateProviderStatus(value: unknown): IntegrationProviderStatus {
     ],
     message: message as string | null,
   };
-}
-
-export function codexDynamicIntegrationToolName(name: string): string {
-  return name.replace(/[^a-zA-Z0-9_-]/gu, "_");
 }
 
 function operationError(
@@ -1059,64 +1046,22 @@ export class RegistryRuntime {
 
   #register(integration: IntegrationPackage): void {
     if (this.#closing) throw new Error("Integration registry is closing.");
-    const manifest = validateIntegrationManifest(integration.manifest);
+    const manifest = validateIntegrationPackageContract(integration);
     if (this.#catalog.has(manifest.id)) {
       throw new Error(`Integration ${manifest.id} is already registered.`);
     }
-    if (integration.sourceRoot !== undefined && integration.bundledFiles !== undefined) {
-      throw new Error(`Integration ${manifest.id} cannot declare two package sources.`);
-    }
-    if (manifest.provider === undefined && integration.provider !== undefined) {
-      throw new Error(`Integration ${manifest.id} supplies an undeclared provider.`);
-    }
-    if (manifest.provider !== undefined && integration.provider === undefined) {
-      throw new Error(
-        `Integration ${manifest.id} declares provider ${manifest.provider} but none was supplied.`,
-      );
-    }
-    if (manifest.provider !== undefined && manifest.provider !== integration.provider?.id) {
-      throw new Error(
-        `Manifest provider ${manifest.provider} does not match ${integration.provider?.id}.`,
-      );
-    }
     const provider = integration.provider;
-    if (provider) {
-      const hasConnect = typeof provider.connect === "function";
-      const hasPoll = typeof provider.poll === "function";
-      const hasDisconnect = typeof provider.disconnect === "function";
-      if ((hasConnect || hasPoll || hasDisconnect) && (!hasConnect || !hasDisconnect)) {
-        throw new Error(
-          `Provider ${provider.id} must implement connect and disconnect together; polling is optional.`,
-        );
-      }
-      if (
-        manifest.tools.some(({ effect }) => effect === "write") &&
-        !hasConnectionLifecycle(provider)
-      ) {
-        throw new Error(
-          `Provider ${provider.id} must implement connect and disconnect to offer write tools.`,
-        );
-      }
-      if (
-        manifest.capabilities.some(({ access }) => access === "authorization") &&
-        !hasConnectionLifecycle(provider)
-      ) {
-        throw new Error(
-          `Provider ${provider.id} must implement connect and disconnect for provider-authorized capabilities.`,
-        );
-      }
-      if ([...this.#catalog.values()].some((entry) => entry.provider?.id === provider.id)) {
-        throw new Error(`Integration provider ${provider.id} is already registered.`);
-      }
+    if (
+      provider &&
+      [...this.#catalog.values()].some((entry) => entry.provider?.id === provider.id)
+    ) {
+      throw new Error(`Integration provider ${provider.id} is already registered.`);
     }
     const toolNames = new Set(manifest.tools.map(({ name }) => name));
     const skillNames = new Set(manifest.skills.map(({ name }) => name));
     const dynamicToolNames = new Map(
       manifest.tools.map(({ name }) => [codexDynamicIntegrationToolName(name), name] as const),
     );
-    if (dynamicToolNames.size !== manifest.tools.length) {
-      throw new Error("Integration " + manifest.id + " has colliding Codex function names.");
-    }
     for (const registered of this.#catalog.values()) {
       const toolCollision = registered.manifest.tools.find(({ name }) => toolNames.has(name));
       if (toolCollision) {
@@ -1152,40 +1097,7 @@ export class RegistryRuntime {
         }
       }
     }
-    const manifestToolNames = new Set(manifest.tools.map(({ name }) => name));
-    const providerTools = integration.provider?.tools ?? [];
-    const providerToolNames = new Set(providerTools.map(({ name }) => name));
-    if (
-      providerTools.length !== providerToolNames.size ||
-      manifestToolNames.size !== providerToolNames.size ||
-      [...manifestToolNames].some((name) => !providerToolNames.has(name))
-    ) {
-      throw new Error(
-        `Provider ${integration.provider?.id ?? "none"} tool definitions do not match its manifest.`,
-      );
-    }
-    for (const definition of providerTools) {
-      // Compile externally supplied schemas at registration so an incompatible host runtime
-      // fails before any plugin tool is advertised.
-      prepareIntegrationToolInput(definition);
-      const inputSchema = integrationToolJsonSchema(definition);
-      const manifestTool = manifest.tools.find(({ name }) => name === definition.name)!;
-      if (
-        typeof definition.description !== "string" ||
-        !definition.description.trim() ||
-        typeof definition.readOnly !== "boolean" ||
-        typeof definition.openWorld !== "boolean" ||
-        (definition.destructive !== undefined && typeof definition.destructive !== "boolean") ||
-        (definition.idempotent !== undefined && typeof definition.idempotent !== "boolean") ||
-        inputSchema.type !== "object"
-      ) {
-        throw new Error(`Integration tool ${definition.name} has an invalid provider contract.`);
-      }
-      if ((manifestTool.effect !== "write") !== definition.readOnly) {
-        throw new Error(
-          `Integration tool ${definition.name} effect does not match its provider safety contract.`,
-        );
-      }
+    for (const definition of provider?.tools ?? []) {
       for (const existing of this.#catalog.values()) {
         if (existing.provider?.tools.some(({ name }) => name === definition.name)) {
           throw new Error(`Integration tool ${definition.name} is already registered.`);
