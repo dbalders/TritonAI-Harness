@@ -932,6 +932,7 @@ const layerRuntimeDependencies = TritonAiCommonsAction.runtimeLayer.pipe(
   // Memory reads threads and calls text generation, so it sits above the core.
   Layer.provideMerge(DailyMemory.layer),
   Layer.provideMerge(layerRuntimeCoreDependencies),
+).pipe(
   // Misc.
   // Usage reads provider history through the ProviderHost, which needs the
   // background policy below it.
