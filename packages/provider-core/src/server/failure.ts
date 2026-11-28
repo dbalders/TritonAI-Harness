@@ -139,22 +139,21 @@ function curatedCauseMessages(cause: unknown): {
           };
         }
         case "CodexAppServerProcessExitedError": {
-          // Like the Codex error's own message, show its bounded stderr excerpt; callers redact it.
-          const stderr = stringField(cause, "stderr")?.replace(/\.+$/u, "") || undefined;
-          const outOfMemory =
-            stderr !== undefined && /^memory allocation of \d+ bytes failed$/u.test(stderr);
-          const status = processExitStatus(cause);
-          const exit = outOfMemory
-            ? `Codex ran out of memory and exited${status}`
-            : `Codex exited${status}${stderr === undefined ? "" : `: ${stderr}`}`;
+          // Its stderr is provider output; only Rust's fixed allocation-abort line is read.
+          const allocationFailed = /^memory allocation of \d+ bytes failed$/u.test(
+            stringField(cause, "stderr") ?? "",
+          );
+          const runtimeExit =
+            category === PROVIDER_FAILURE_CATEGORIES.ProviderAdapterEventStreamError;
+          // Other stages keep their own guidance; a start-up exit recurs on retry.
+          if (!allocationFailed && !runtimeExit) break;
+          const exit = `Codex exited${processExitStatus(cause)}${allocationFailed ? " after a memory allocation failed" : ""}`;
           const stage = category === undefined ? exit : `${category.summary}: ${exit}`;
-          const guidance = outOfMemory
-            ? "Close memory-heavy apps or tasks, then retry the turn"
-            : stderr === undefined
-              ? "Check the server logs for Codex's output, then retry the turn"
-              : "Retry the turn";
+          const guidance = allocationFailed
+            ? "If memory is low, close memory-heavy apps or tasks, then retry the turn"
+            : "Check the server logs for Codex's output, then retry the turn";
           return {
-            known: `${stage}. ${guidance}; a new Codex process starts automatically.`,
+            known: `${stage}. ${guidance}${runtimeExit ? "; a new Codex process starts automatically" : ""}.`,
             category: categoryMessage(),
           };
         }

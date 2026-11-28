@@ -112,6 +112,7 @@ it("names how the provider process exited and the stage it failed in, without it
   for (const [exit, status] of [
     [{ signal: "SIGILL" }, " after signal SIGILL"],
     [{ code: 134 }, " with code 134"],
+    [{ code: 3221226505 }, " with code 3221226505 (0xC0000409)"],
     [{}, ""],
     [{ signal: "SIGILL Bearer signal-secret" }, ""],
   ] as const) {
@@ -139,10 +140,15 @@ it("names how the provider process exited and the stage it failed in, without it
   );
 });
 
-it("names a Codex app-server exit and recognizes its out-of-memory abort", () => {
-  const streamFailure = (exited: Record<string, unknown>) => ({
+it("names a Codex app-server exit without its output and recognizes an allocation abort", () => {
+  const exited = (fields: Record<string, unknown>) => ({
+    _tag: "CodexAppServerProcessExitedError",
+    pid: 4242,
+    ...fields,
+  });
+  const streamFailure = (fields: Record<string, unknown>) => ({
     _tag: "ProviderAdapterEventStreamError",
-    cause: { _tag: "CodexAppServerProcessExitedError", pid: 4242, ...exited },
+    cause: exited(fields),
   });
   assert.equal(
     makeProviderFailure({
@@ -150,21 +156,26 @@ it("names a Codex app-server exit and recognizes its out-of-memory abort", () =>
         streamFailure({ code: 3221226505, stderr: "memory allocation of 1048576 bytes failed" }),
       ),
     }).message,
-    "The provider event stream closed unexpectedly: Codex ran out of memory and exited with code 3221226505 (0xC0000409). Close memory-heavy apps or tasks, then retry the turn; a new Codex process starts automatically.",
-  );
-  assert.equal(
-    makeProviderFailure({ cause: streamFailure({ code: 3221226505 }) }).message,
-    "The provider event stream closed unexpectedly: Codex exited with code 3221226505 (0xC0000409). Check the server logs for Codex's output, then retry the turn; a new Codex process starts automatically.",
+    "The provider event stream closed unexpectedly: Codex exited with code 3221226505 (0xC0000409) after a memory allocation failed. If memory is low, close memory-heavy apps or tasks, then retry the turn; a new Codex process starts automatically.",
   );
   assert.equal(
     makeProviderFailure({
-      cause: streamFailure({ code: 1, stderr: "Error: token=stderr-secret was rejected." }),
+      cause: streamFailure({ code: 3221226505, stderr: "WARN codex_core: --token ghp_secret" }),
     }).message,
-    "The provider event stream closed unexpectedly: Codex exited with code 1: Error: token=[REDACTED] was rejected. Retry the turn; a new Codex process starts automatically.",
+    "The provider event stream closed unexpectedly: Codex exited with code 3221226505 (0xC0000409). Check the server logs for Codex's output, then retry the turn; a new Codex process starts automatically.",
+  );
+  // A start-up exit recurs on retry, so it keeps the stage's own guidance.
+  assert.isUndefined(
+    knownProviderFailureMessage({
+      _tag: "ProviderAdapterOpenSessionError",
+      cause: exited({ code: 1, stderr: "Error: Missing optional dependency" }),
+    }),
   );
   assert.equal(
-    makeProviderFailure({ cause: { _tag: "CodexAppServerProcessExitedError", code: 1 } }).message,
-    "Codex exited with code 1. Check the server logs for Codex's output, then retry the turn; a new Codex process starts automatically.",
+    knownProviderFailureMessage(
+      exited({ code: 3221226505, stderr: "memory allocation of 64 bytes failed" }),
+    ),
+    "Codex exited with code 3221226505 (0xC0000409) after a memory allocation failed. If memory is low, close memory-heavy apps or tasks, then retry the turn.",
   );
 });
 
