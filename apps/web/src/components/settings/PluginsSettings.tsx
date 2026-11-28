@@ -12,7 +12,6 @@ import {
 import {
   BookOpenIcon,
   ChevronDownIcon,
-  EllipsisIcon,
   ExternalLinkIcon,
   LockKeyholeIcon,
   PlugIcon,
@@ -31,7 +30,6 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Input } from "../ui/input";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Switch } from "../ui/switch";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
@@ -391,7 +389,7 @@ function SignInPanel({
             <Button type="submit" size="sm" disabled={busy || apiKey.length === 0}>
               Connect
             </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
+            <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
               Cancel
             </Button>
           </div>
@@ -418,10 +416,12 @@ function AccessPanel({
   integration,
   busy,
   onCapabilityEnabled,
+  signIn,
 }: {
   readonly integration: IntegrationSummary;
   readonly busy: boolean;
   readonly onCapabilityEnabled: (capability: string, enabled: boolean) => void;
+  readonly signIn?: ReactNode;
 }) {
   const reads = integration.capabilities.filter(
     (capability) => !capabilityUsesWriteTool(integration, capability.id),
@@ -504,6 +504,7 @@ function AccessPanel({
         </section>
       ) : null}
       <PluginContents integration={integration} />
+      {signIn}
     </div>
   );
 }
@@ -604,6 +605,9 @@ function PluginRow({
     integration.installed &&
     integration.requiresConnection &&
     (integration.connectionState === "connected" || integration.connectionState === "error");
+  const isOff = !integration.installed || !integration.enabled;
+  // Connect already turns an off plugin on, so a switch beside it would be a second way to do half the job.
+  const showSwitch = !(isOff && status.action === "connect");
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Move focus to the plugin's next step when turning it on leaves a sign-in to do.
   useEffect(() => {
@@ -631,12 +635,8 @@ function PluginRow({
       aria-labelledby={titleId}
     >
       <div className="flex items-start gap-3">
-        <span className="relative mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border bg-muted/30">
+        <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border bg-muted/30">
           <PuzzleIcon className="size-4.5 text-muted-foreground" aria-hidden="true" />
-          <span
-            className={`absolute -right-0.5 -bottom-0.5 size-2.5 rounded-full ring-2 ring-background ${STATUS_DOT[status.tone]}`}
-            aria-hidden="true"
-          />
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
@@ -669,26 +669,31 @@ function PluginRow({
               {error}
             </p>
           ) : null}
-          <div className="-ml-2 mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-            <Button
-              size="xs"
-              variant="ghost"
-              aria-expanded={accessOpen}
-              aria-controls={accessOpen ? `${integration.id}-access` : undefined}
-              onClick={() => setAccessOpen((open) => !open)}
-            >
-              Access: {accessSummary(integration)}
-              <ChevronDownIcon
-                className={accessOpen ? "transition-transform" : "-rotate-90 transition-transform"}
-              />
-            </Button>
-          </div>
+          {isOff ? null : (
+            <div className="-ml-2 mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <Button
+                size="xs"
+                variant="ghost"
+                aria-expanded={accessOpen}
+                aria-controls={accessOpen ? `${integration.id}-access` : undefined}
+                onClick={() => setAccessOpen((open) => !open)}
+              >
+                {canDisconnect ? "Access & sign-in" : "Access"}: {accessSummary(integration)}
+                <ChevronDownIcon
+                  className={
+                    accessOpen ? "transition-transform" : "-rotate-90 transition-transform"
+                  }
+                />
+              </Button>
+            </div>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {status.action ? (
             <Button
               ref={actionButtonRef}
               size="sm"
+              variant={status.tone === "off" ? "outline" : "default"}
               disabled={busy}
               aria-label={`${NEXT_ACTION_LABEL[status.action]}: ${connectionTargetName(integration)}`}
               onClick={onConnect}
@@ -696,39 +701,15 @@ function PluginRow({
               <PlugIcon /> {NEXT_ACTION_LABEL[status.action]}
             </Button>
           ) : null}
-          {canDisconnect ? (
-            <Menu>
-              <MenuTrigger
-                render={
-                  <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    disabled={busy}
-                    aria-label={`More actions for ${integration.name}`}
-                  />
-                }
-              >
-                <EllipsisIcon />
-              </MenuTrigger>
-              <MenuPopup align="end">
-                {integration.connectionState === "connected" && integration.enabled ? (
-                  <MenuItem onClick={onConnect}>
-                    <RefreshCwIcon /> Sign in again
-                  </MenuItem>
-                ) : null}
-                <MenuItem onClick={onDisconnect}>
-                  <UnplugIcon /> Disconnect {connectionTargetName(integration)}
-                </MenuItem>
-              </MenuPopup>
-            </Menu>
+          {showSwitch ? (
+            <Switch
+              checked={integration.enabled}
+              disabled={busy}
+              aria-label={`${integration.name} enabled`}
+              title={integration.enabled ? "Turn off" : "Turn on"}
+              onCheckedChange={onEnabled}
+            />
           ) : null}
-          <Switch
-            checked={integration.enabled}
-            disabled={busy}
-            aria-label={`${integration.name} enabled`}
-            title={integration.enabled ? "Turn off" : "Turn on"}
-            onCheckedChange={onEnabled}
-          />
         </div>
       </div>
       <div className="sm:pl-12">
@@ -748,6 +729,28 @@ function PluginRow({
               integration={integration}
               busy={busy}
               onCapabilityEnabled={onCapabilityEnabled}
+              signIn={
+                canDisconnect ? (
+                  <section className="-mx-1 flex flex-wrap items-center gap-2 border-t border-border/50 pt-3">
+                    <h4 className="mr-auto px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Sign-in
+                    </h4>
+                    {integration.connectionState === "connected" && !status.action ? (
+                      <Button size="xs" variant="ghost" disabled={busy} onClick={onConnect}>
+                        <RefreshCwIcon /> Sign in again
+                      </Button>
+                    ) : null}
+                    <Button
+                      size="xs"
+                      variant="ghost-destructive"
+                      disabled={busy}
+                      onClick={onDisconnect}
+                    >
+                      <UnplugIcon /> Disconnect {connectionTargetName(integration)}
+                    </Button>
+                  </section>
+                ) : null
+              }
             />
           </div>
         ) : null}
@@ -773,9 +776,6 @@ function PluginsSummary({
   }>;
 }) {
   if (rows.length === 0) return null;
-  const needsYou = rows.filter(
-    ({ status }) => status.tone === "problem" || status.tone === "attention",
-  );
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs" aria-label="Plugin status">
       {SUMMARY_ORDER.map(({ tone, label }) => {
@@ -789,25 +789,6 @@ function PluginsSummary({
           </span>
         );
       })}
-      {needsYou.length > 0 ? (
-        <span className="inline-flex flex-wrap items-center gap-x-1 text-muted-foreground">
-          <span>Go to</span>
-          {needsYou.map(({ integration }) => (
-            <Button
-              key={integration.id}
-              size="xs"
-              variant="link"
-              onClick={() => {
-                const row = document.getElementById(`plugin-${integration.id}`);
-                row?.scrollIntoView({ block: "center" });
-                row?.focus({ preventScroll: true });
-              }}
-            >
-              {integration.name}
-            </Button>
-          ))}
-        </span>
-      ) : null}
     </div>
   );
 }
@@ -1052,8 +1033,8 @@ function EnvironmentPluginsSettingsPanel({
     if (flow.kind === "device_code" && (await copyDeviceCode(flow.userCode)) && stillMounted()) {
       setAutoCopiedFlowIds((current) => new Set(current).add(flow.flowId));
     }
-    // Cancelled while the code was being copied.
-    if (activeFlowIdsRef.current.get(integration.id) !== flow.flowId) return;
+    // Cancelled, or the page was left, while the code was being copied.
+    if (!stillMounted() || activeFlowIdsRef.current.get(integration.id) !== flow.flowId) return;
     openInBrowser(signInUrl(flow));
   };
 

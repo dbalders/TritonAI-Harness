@@ -61,6 +61,19 @@ function listNames(capabilities: ReadonlyArray<Capability>): string {
   return capabilities.map(({ displayName }) => displayName).join(", ");
 }
 
+function declinedAtSignIn(integration: IntegrationSummary, capability: Capability): boolean {
+  return (
+    capability.access === "authorization" &&
+    !capability.granted &&
+    integration.requiresConnection &&
+    integration.connectionState === "connected"
+  );
+}
+
+function capabilityInEffect(integration: IntegrationSummary, capability: Capability): boolean {
+  return capability.enabled && !declinedAtSignIn(integration, capability);
+}
+
 export type PluginSignInProgress = "none" | "starting" | "waiting" | "key";
 
 export function pluginStatus(
@@ -92,12 +105,12 @@ export function pluginStatus(
   }
   if (
     integration.capabilities.length > 0 &&
-    !integration.capabilities.some(({ enabled }) => enabled)
+    !integration.capabilities.some((capability) => capabilityInEffect(integration, capability))
   ) {
     // Abilities chosen at the service's sign-in have no switch here; only a new sign-in changes them.
     const chosenAtSignIn =
       integration.requiresConnection &&
-      integration.capabilities.every(({ access }) => access === "authorization");
+      integration.capabilities.some(({ access }) => access === "authorization");
     return chosenAtSignIn
       ? {
           tone: "attention",
@@ -189,7 +202,8 @@ export function accessSummary(integration: IntegrationSummary): string {
   }
   if (reads === 0 && writes === 0) {
     return integration.capabilities.some(
-      ({ enabled, access }) => enabled && access === "authorization",
+      (capability) =>
+        capability.access === "authorization" && capabilityInEffect(integration, capability),
     )
       ? "Chosen at sign-in"
       : "No access";

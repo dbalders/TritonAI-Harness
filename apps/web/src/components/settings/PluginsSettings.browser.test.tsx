@@ -158,7 +158,7 @@ describe("PluginsSettingsPanel", () => {
     });
     await using screen = await render(<PluginsSettingsPanel />);
 
-    await userEvent.click(screen.getByRole("button", { name: /^Access:/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Access/ }));
     // The narrow test frame leaves the switch outside the viewport; use the keyboard instead.
     (
       screen

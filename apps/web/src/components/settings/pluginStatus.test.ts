@@ -149,6 +149,16 @@ describe("pluginStatus", () => {
       expected: { tone: "attention", label: "Nothing allowed at sign-in", action: "reconnect" },
     },
     {
+      name: "abilities still selected but declined at the service's sign-in offer a new sign-in",
+      input: plugin({
+        capabilities: [
+          capability("read", { access: "authorization", granted: false, available: false }),
+          capability("write", { access: "opt-in", enabled: false, granted: false }),
+        ],
+      }),
+      expected: { tone: "attention", label: "Nothing allowed at sign-in", action: "reconnect" },
+    },
+    {
       name: "with nothing turned on there is nothing to sign in for",
       input: plugin({
         connectionState: "not_connected",
@@ -201,9 +211,16 @@ describe("accessSummary", () => {
         capability("read", { access: "authorization", granted: false }),
         capability("mail.draft", { access: "authorization", granted: false }),
       ],
+      connectionState: "not_connected" as const,
       expected: "Chosen at sign-in",
     },
-  ])("$expected", ({ capabilities, expected }) => {
-    expect(accessSummary(plugin({ capabilities }))).toBe(expected);
+    {
+      capabilities: [capability("read", { access: "authorization", granted: false })],
+      expected: "No access",
+    },
+  ])("$expected", ({ capabilities, connectionState, expected }) => {
+    expect(
+      accessSummary(plugin({ capabilities, ...(connectionState && { connectionState }) })),
+    ).toBe(expected);
   });
 });

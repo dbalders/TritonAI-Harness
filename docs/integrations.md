@@ -361,15 +361,16 @@ marketplace.
 Settings → Plugins renders one row per included package. Each row shows its status, account, and
 at most one next action, derived from the plugin summary in
 `apps/web/src/components/settings/pluginStatus.ts`, which onboarding shares, so nothing has to be
-expanded to see whether a plugin works. The switch remains the master control. Connect turns an off
-plugin on, starts its sign-in, copies a device code, and opens the provider's page, as onboarding
-does.
+expanded to see whether a plugin works. An off plugin that still needs a sign-in shows only Connect,
+which turns it on, starts its sign-in, copies a device code, and opens the provider's page, as
+onboarding does; the on/off switch appears once that step is not needed.
 
 Turning on a Harness-managed capability only records the choice. When the service must consent to
 it, the row offers one approval sign-in for every capability waiting, instead of starting a sign-in
 per switch, so a code the person is already entering is never replaced. Provider-authorized
-capabilities have no switch and follow the sign-in grant. The **Access** panel holds the capability
-switches and the derived tool and skill status; write abilities follow task access.
+capabilities have no switch and follow the sign-in grant. The **Access** panel, closed by default
+and shown only while the plugin is on, holds the capability switches, the derived tool and skill
+status, and Sign in again and Disconnect; write abilities follow task access.
 
 ## Deliberate follow-up work
 
