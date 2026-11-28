@@ -3264,7 +3264,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "no computador que abriu esta página"]
+      "c": [
+        " ",
+        "no computador que abriu esta página"
+      ]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3276,7 +3279,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "· quem executar recebe este acesso"]
+      "c": [
+        " ",
+        "· quem executar recebe este acesso"
+      ]
     }
   ],
   "c54cc9c75db9dc58": "Aprove apenas um login que você acabou de iniciar.",
@@ -5119,15 +5125,15 @@
   "3647d568e852c86d": "Clientes móveis",
   "943d150a9045394c": "Dispositivos móveis que recebem notificações dos seus ambientes.",
   "fe4e834cd36123fe": "Nenhum cliente móvel",
-  "2d10fa6718685db4": [
-    "Install TritonAI Harness on your phone and sign in to",
-    " ",
+  "b9a419436e98a0e7": [
+    "Install TritonAI Harness on your phone and sign in to ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    " to get push notifications and Live Activities."
+    " ",
+    "to get push notifications and Live Activities."
   ],
   "de111af2fe5653a6": "Não foi possível carregar os clientes móveis",
   "5d138bbbce733537": "Configurações do T3 Connect",

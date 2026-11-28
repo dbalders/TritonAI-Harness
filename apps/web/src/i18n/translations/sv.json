@@ -3264,7 +3264,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "på datorn som öppnade den här sidan"]
+      "c": [
+        " ",
+        "på datorn som öppnade den här sidan"
+      ]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3276,7 +3279,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "· den som kör den får den här åtkomsten"]
+      "c": [
+        " ",
+        "· den som kör den får den här åtkomsten"
+      ]
     }
   ],
   "c54cc9c75db9dc58": "Godkänn bara en inloggning som du själv precis har startat.",
@@ -5120,15 +5126,15 @@
   "3647d568e852c86d": "Mobilklienter",
   "943d150a9045394c": "Mobila enheter som får aviseringar från dina miljöer.",
   "fe4e834cd36123fe": "Inga mobilklienter",
-  "2d10fa6718685db4": [
-    "Install TritonAI Harness on your phone and sign in to",
-    " ",
+  "b9a419436e98a0e7": [
+    "Install TritonAI Harness on your phone and sign in to ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    " to get push notifications and Live Activities."
+    " ",
+    "to get push notifications and Live Activities."
   ],
   "de111af2fe5653a6": "Kunde inte läsa in mobilklienter",
   "5d138bbbce733537": "T3 Connect-inställningar",

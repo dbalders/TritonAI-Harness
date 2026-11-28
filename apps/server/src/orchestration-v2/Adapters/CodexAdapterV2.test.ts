@@ -8509,6 +8509,9 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         const orchestrator = yield* Orchestrator.OrchestratorV2;
         const worker = yield* EffectWorker.OrchestrationEffectWorkerV2;
         const threadId = ThreadId.make("thread:background-stop-untracked");
+        // The release interrupts only commands started before it; at the epoch TestClock the
+        // transcript's command starts in the future, and the note then races another writer.
+        yield* TestClock.setTime(1782622445000);
         yield* orchestrator.dispatch({
           type: "thread.create",
           commandId: CommandId.make("create-background-stop-untracked"),
@@ -8530,6 +8533,13 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           Stream.runHead,
           Effect.forkChild({ startImmediately: true }),
         );
+        // The session release notes the lost command after the run settles; wait for it so the
+        // drain below always sees the wake it queues.
+        const noted = yield* orchestrator.streamDomainEvents.pipe(
+          Stream.filter((event) => event.type === "run.background-work-cancelled"),
+          Stream.runHead,
+          Effect.forkChild({ startImmediately: true }),
+        );
         yield* orchestrator.dispatch({
           type: "message.dispatch",
           commandId: CommandId.make("start-background-stop-untracked"),
@@ -8543,6 +8553,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         });
         yield* worker.drain();
         yield* Fiber.join(settled);
+        yield* Fiber.join(noted);
         yield* worker.drain();
         // regression: #37290 the command stayed running, and the thread waiting, until Stop.
         const projection = yield* orchestrator.getThreadProjection(threadId);
@@ -8552,7 +8563,15 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           ),
           ["interrupted"],
         );
-        assert.equal(projection.runs.at(-1)?.status, "completed");
+        const [run, continuation, ...rest] = projection.runs;
+        assert.equal(run?.status, "completed");
+        assert.deepEqual(
+          run?.restartCancelledBackgroundWork?.map((work) => [work.kind, work.awaited]),
+          [["shell", true]],
+        );
+        // The settled run is woken once so the agent learns its awaited command was killed.
+        assert.equal(continuation?.restartContinuationOfRunId, run?.id);
+        assert.isEmpty(rest);
         assert.deepEqual(
           (yield* orchestrator.getThreadShell(threadId))?.pendingBackgroundTasks,
           [],

@@ -785,8 +785,10 @@ it.layer(
             supportedReasoningEfforts: [],
           }),
         });
+        // TritonAI lists only configured slugs, so the catalog models must be configured too.
+        const customModels = ["both", "daybreak-only", "plain", "my-model"];
         const defaultPrograms = (snapshot: Partial<CodexAppServerProviderSnapshot>) =>
-          checkCodexProviderStatus(decodeCodexSettings({ customModels: ["my-model"] }), () =>
+          checkCodexProviderStatus(decodeCodexSettings({ customModels }), () =>
             Effect.succeed(
               makeCodexProbeSnapshot({
                 models: [
@@ -1487,7 +1489,8 @@ it.layer(
 
     it("marks a ready catalog retained for one failed check", () => {
       const readyProvider = {
-        instanceId: ProviderInstanceId.make("codex"),
+        // TritonAI's managed `codex` and `codex_frontier` catalogs are authoritative and never retained.
+        instanceId: ProviderInstanceId.make("codex_personal"),
         driver: ProviderDriverKind.make("codex"),
         status: "ready",
         enabled: true,
@@ -1535,6 +1538,13 @@ it.layer(
           .modelsRetained,
         undefined,
       );
+      const managedInstanceId = ProviderInstanceId.make("codex");
+      const managedFailed = merge(
+        { ...readyProvider, instanceId: managedInstanceId },
+        { ...failedProvider, instanceId: managedInstanceId },
+      );
+      assert.deepStrictEqual(managedFailed.models, []);
+      assert.strictEqual(managedFailed.modelsRetained, undefined);
     });
 
     it.each(["kiro", "claudeAgent"] as const)(

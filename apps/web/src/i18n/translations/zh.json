@@ -3268,7 +3268,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "位于打开此页面的计算机上"]
+      "c": [
+        " ",
+        "位于打开此页面的计算机上"
+      ]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3280,7 +3283,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "· 运行它的任何人都会获得此访问权限"]
+      "c": [
+        " ",
+        "· 运行它的任何人都会获得此访问权限"
+      ]
     }
   ],
   "c54cc9c75db9dc58": "请只批准你刚刚发起的登录。",
@@ -5125,15 +5131,15 @@
   "3647d568e852c86d": "移动客户端",
   "943d150a9045394c": "从你的环境接收通知的移动设备。",
   "fe4e834cd36123fe": "没有移动客户端",
-  "2d10fa6718685db4": [
-    "Install TritonAI Harness on your phone and sign in to",
-    " ",
+  "b9a419436e98a0e7": [
+    "Install TritonAI Harness on your phone and sign in to ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    " to get push notifications and Live Activities."
+    " ",
+    "to get push notifications and Live Activities."
   ],
   "de111af2fe5653a6": "无法加载移动客户端",
   "5d138bbbce733537": "T3 Connect 设置",

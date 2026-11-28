@@ -23,6 +23,13 @@ it.live("keeps migration warnings out of JSON thread output", () =>
     const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-cli-json-" });
     const stateDir = `${root}/userdata`;
     yield* fs.makeDirectory(stateDir);
+    // TritonAI's encrypted secret store needs a keyring before the CLI can sign in.
+    const keyFile = `${root}/fixture-secret-key.json`;
+    yield* fs.writeFileString(
+      keyFile,
+      JSON.stringify({ version: 1, active: "WlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlpaWlo=" }),
+      { mode: 0o600 },
+    );
     yield* Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       yield* runMigrations();
@@ -105,7 +112,7 @@ it.live("keeps migration warnings out of JSON thread output", () =>
           "--base-dir",
           root,
         ],
-        { env: { T3CODE_HOME: root } },
+        { env: { T3CODE_HOME: root, TRITONAI_SECRET_STORE_KEY_FILE: keyFile } },
       ),
     );
     const { stdout, stderr, exitCode } = yield* Effect.all(

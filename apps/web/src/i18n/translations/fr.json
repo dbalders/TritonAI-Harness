@@ -3264,7 +3264,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "sur l’ordinateur qui a ouvert cette page"]
+      "c": [
+        " ",
+        "sur l’ordinateur qui a ouvert cette page"
+      ]
     }
   ],
   "b2d53b4d1d48fbef": [
@@ -3276,7 +3279,10 @@
     {
       "t": "span",
       "i": 2,
-      "c": [" ", "· quiconque l’exécute obtient cet accès"]
+      "c": [
+        " ",
+        "· quiconque l’exécute obtient cet accès"
+      ]
     }
   ],
   "c54cc9c75db9dc58": "N’approuvez qu’une connexion que vous venez de lancer.",
@@ -5120,15 +5126,15 @@
   "3647d568e852c86d": "Clients mobiles",
   "943d150a9045394c": "Appareils mobiles qui reçoivent les notifications de vos environnements.",
   "fe4e834cd36123fe": "Aucun client mobile",
-  "2d10fa6718685db4": [
-    "Install TritonAI Harness on your phone and sign in to",
-    " ",
+  "b9a419436e98a0e7": [
+    "Install TritonAI Harness on your phone and sign in to ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    " to get push notifications and Live Activities."
+    " ",
+    "to get push notifications and Live Activities."
   ],
   "de111af2fe5653a6": "Impossible de charger les clients mobiles",
   "5d138bbbce733537": "Paramètres T3 Connect",

@@ -67,6 +67,10 @@ const provider = {
   auth: { status: "authenticated" },
   models: [{ slug: modelSelection.model, name: modelSelection.model, isCustom: false }],
 } as unknown as ServerProvider;
+// TritonAI ships Claude disabled; a delegated child must be able to start on it.
+const layerSettings = ServerSettings.layerTest({
+  providerInstances: { [instanceId]: { driver, enabled: true } },
+});
 
 // Cancellation races with turn completion and checkpoint capture; "recorded" restarts before the Stop outbox runs.
 const cancelBackgroundOnlyTask = (
@@ -213,14 +217,14 @@ const cancelBackgroundOnlyTask = (
           Layer.provide(
             ThreadManagementService.layer.pipe(
               Layer.provide(layerOrchestrator),
-              Layer.provide(ServerSettings.layerTest()),
+              Layer.provide(layerSettings),
               Layer.provide(
                 CommandReceiptStore.layer.pipe(Layer.provide(SqlitePersistence.layerMemory)),
               ),
             ),
           ),
           Layer.provide(layerOrchestrator),
-          Layer.provide(ServerSettings.layerTest()),
+          Layer.provide(layerSettings),
           Layer.provide(
             CommandReceiptStore.layer.pipe(Layer.provide(SqlitePersistence.layerMemory)),
           ),
@@ -237,7 +241,7 @@ const cancelBackgroundOnlyTask = (
             Layer.mock(ProjectService.ProjectService)({}),
             Layer.mock(SecretRequests.SecretRequests)({}),
             Layer.mock(RemoteDelegation.RemoteDelegation)({}),
-            ServerSettings.layerTest(),
+            layerSettings,
             Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
             NodeServices.layer,
             NodeCrypto.layer,

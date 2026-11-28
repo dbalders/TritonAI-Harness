@@ -1076,7 +1076,17 @@ it.effect("arms durable title generation after accepting the first message", () 
 
 it.effect("a rejected initial message leaves no title change and no new thread", () =>
   Effect.gen(function* () {
-    const harness = makeHarness({ adapters: [adapter, claudeAdapter] });
+    // TritonAI ships Claude disabled; enable it so the goal command reaches the orchestrator.
+    const harness = makeHarness({
+      adapters: [adapter, claudeAdapter],
+      serverSettings: {
+        projectSettingsOverrides: {
+          [projectId]: {
+            providerInstances: { [claudeModelSelection.instanceId]: { enabled: true } },
+          },
+        },
+      },
+    });
     yield* Effect.gen(function* () {
       const launches = yield* ThreadLaunch.ThreadLaunchService;
       const threads = yield* ThreadManagement.ThreadManagementService;
