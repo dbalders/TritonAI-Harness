@@ -105,10 +105,13 @@ jobs:
           if-no-files-found: ignore
 
       # Release-only otherwise; build-exe rejects imports a single-executable cannot resolve.
+      # Harness always builds for an explicit target, so tsdown names the file t3-<platform>-<arch>.
+      # The executable reads the managed config beside it, as scripts/build-cli-archive.ts lays out.
       - name: Build and verify standalone server executable
         run: |
           VP_NODE_VERSION=26.13.1 node apps/server/scripts/cli.ts build-exe --verbose
-          apps/server/dist-exe/t3 --version
+          cp apps/server/dist/tritonai-managed-config.json apps/server/dist-exe/
+          apps/server/dist-exe/t3-linux-x64 --version
 
   # Everything except `t3` (apps/server). `--parallel` drops the package
   # dependency ordering that `vp run` applies by default: these `test` tasks
