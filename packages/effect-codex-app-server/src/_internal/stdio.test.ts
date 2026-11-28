@@ -162,6 +162,18 @@ describe("Codex App Server stderr excerpt", () => {
       excerpt: "ERROR: Missing dependency",
     },
     {
+      name: "Rust allocation failure before its backtrace hint",
+      stderr:
+        "memory allocation of 1048576 bytes failed\r\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\r\n",
+      excerpt: "memory allocation of 1048576 bytes failed",
+    },
+    {
+      name: "Rust panic message before its backtrace hint",
+      stderr:
+        "thread 'main' panicked at core/src/lib.rs:7:9:\nindex out of bounds\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n",
+      excerpt: "index out of bounds",
+    },
+    {
       name: "unlabelled message",
       stderr: "WARNING: proceeding without PATH aliases\nMissing OpenAI API key.\n",
       excerpt: "Missing OpenAI API key.",

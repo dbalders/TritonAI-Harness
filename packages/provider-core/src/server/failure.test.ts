@@ -139,6 +139,35 @@ it("names how the provider process exited and the stage it failed in, without it
   );
 });
 
+it("names a Codex app-server exit and recognizes its out-of-memory abort", () => {
+  const streamFailure = (exited: Record<string, unknown>) => ({
+    _tag: "ProviderAdapterEventStreamError",
+    cause: { _tag: "CodexAppServerProcessExitedError", pid: 4242, ...exited },
+  });
+  assert.equal(
+    makeProviderFailure({
+      cause: Cause.fail(
+        streamFailure({ code: 3221226505, stderr: "memory allocation of 1048576 bytes failed" }),
+      ),
+    }).message,
+    "The provider event stream closed unexpectedly: Codex ran out of memory and exited with code 3221226505 (0xC0000409). Close memory-heavy apps or tasks, then retry the turn; a new Codex process starts automatically.",
+  );
+  assert.equal(
+    makeProviderFailure({ cause: streamFailure({ code: 3221226505 }) }).message,
+    "The provider event stream closed unexpectedly: Codex exited with code 3221226505 (0xC0000409). Check the server logs for Codex's output, then retry the turn; a new Codex process starts automatically.",
+  );
+  assert.equal(
+    makeProviderFailure({
+      cause: streamFailure({ code: 1, stderr: "Error: token=stderr-secret was rejected." }),
+    }).message,
+    "The provider event stream closed unexpectedly: Codex exited with code 1: Error: token=[REDACTED] was rejected. Retry the turn; a new Codex process starts automatically.",
+  );
+  assert.equal(
+    makeProviderFailure({ cause: { _tag: "CodexAppServerProcessExitedError", code: 1 } }).message,
+    "Codex exited with code 1. Check the server logs for Codex's output, then retry the turn; a new Codex process starts automatically.",
+  );
+});
+
 it("keeps unrecognized reasons and provider text out of category messages", () => {
   for (const cause of [
     "Private launch command",

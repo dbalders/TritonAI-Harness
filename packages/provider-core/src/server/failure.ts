@@ -138,6 +138,26 @@ function curatedCauseMessages(cause: unknown): {
             category: categoryMessage(),
           };
         }
+        case "CodexAppServerProcessExitedError": {
+          // Like the Codex error's own message, show its bounded stderr excerpt; callers redact it.
+          const stderr = stringField(cause, "stderr")?.replace(/\.+$/u, "") || undefined;
+          const outOfMemory =
+            stderr !== undefined && /^memory allocation of \d+ bytes failed$/u.test(stderr);
+          const status = processExitStatus(cause);
+          const exit = outOfMemory
+            ? `Codex ran out of memory and exited${status}`
+            : `Codex exited${status}${stderr === undefined ? "" : `: ${stderr}`}`;
+          const stage = category === undefined ? exit : `${category.summary}: ${exit}`;
+          const guidance = outOfMemory
+            ? "Close memory-heavy apps or tasks, then retry the turn"
+            : stderr === undefined
+              ? "Check the server logs for Codex's output, then retry the turn"
+              : "Retry the turn";
+          return {
+            known: `${stage}. ${guidance}; a new Codex process starts automatically.`,
+            category: categoryMessage(),
+          };
+        }
         case "ContextHandoffDeliveryUncertainError":
           return {
             known:
@@ -174,7 +194,11 @@ function processExitStatus(exited: object): string {
   if (typeof signal === "string" && /^SIG[A-Z0-9]{1,16}$/u.test(signal)) {
     return ` after signal ${signal}`;
   }
-  return typeof code === "number" && Number.isSafeInteger(code) ? ` with code ${code}` : "";
+  if (typeof code !== "number" || !Number.isSafeInteger(code)) return "";
+  // Windows reports a crashed process's NTSTATUS, such as 0xC0000409 for a fail-fast abort.
+  return code >= 0xc0000000 && code <= 0xffffffff
+    ? ` with code ${code} (0x${code.toString(16).toUpperCase()})`
+    : ` with code ${code}`;
 }
 
 /**
@@ -186,7 +210,7 @@ export function knownProviderFailureMessage(cause: unknown): string | undefined 
   return curatedCauseMessages(cause).known;
 }
 
-function stringField(value: unknown, key: "message" | "code"): string | undefined {
+function stringField(value: unknown, key: "message" | "code" | "stderr"): string | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   try {
     const candidate = (value as Record<string, unknown>)[key];
