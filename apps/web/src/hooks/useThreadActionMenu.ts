@@ -228,9 +228,7 @@ export function useThreadActionMenu(input: {
           return;
         }
         case "settle":
-          await reportFailure(m(msg("Failed to mark thread done")), () =>
-            settleThread(threadRef),
-          );
+          await reportFailure(m(msg("Failed to mark thread done")), () => settleThread(threadRef));
           return;
         case "unsettle":
           await reportFailure(m(msg("Failed to reopen thread")), () => unsettleThread(threadRef));

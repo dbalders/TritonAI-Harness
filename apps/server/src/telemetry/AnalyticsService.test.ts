@@ -247,7 +247,12 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
       policyDisabled: false,
       environment: { T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1" },
     },
-    { name: "DO_NOT_TRACK", enabled: true, policyDisabled: false, environment: { DO_NOT_TRACK: "1" } },
+    {
+      name: "DO_NOT_TRACK",
+      enabled: true,
+      policyDisabled: false,
+      environment: { DO_NOT_TRACK: "1" },
+    },
     // A CI runner reports nothing unless the environment opts in explicitly.
     { name: "CI", enabled: undefined, policyDisabled: false, environment: { CI: "true" } },
   ])(
@@ -383,7 +388,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
           ),
         );
         yield* analytics.recordOwners([{ source: "device", ownerId: "a".repeat(64) }], "client");
-        assert.isTrue(yield* analytics.record("ideas.sent", { section: "tools" }, { anonymous: true }));
+        assert.isTrue(
+          yield* analytics.record("ideas.sent", { section: "tools" }, { anonymous: true }),
+        );
         yield* analytics.flush;
         assert.deepEqual(
           bodies.map((body) => body.name),

@@ -920,43 +920,47 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
   ),
 );
 
-const layerRuntimeDependencies = TritonAiCommonsAction.runtimeLayer.pipe(
-  Layer.provideMerge(
-    Help.layer.pipe(Layer.provide(Layer.mergeAll(layerHelpIntegrations, HelpDocumentation.layer))),
-  ),
-  // Memory sync takes the summarizer's lock while it touches the vault.
-  Layer.provideMerge(MemorySync.layer.pipe(Layer.provide(MicrosoftSignIn.layer))),
-  // Ideas read threads, memory notes, and plugins, and call text generation.
-  Layer.provideMerge(ProjectOverview.layer),
-  Layer.provideMerge(Ideas.layer),
-  // Memory reads threads and calls text generation, so it sits above the core.
-  Layer.provideMerge(DailyMemory.layer),
-  Layer.provideMerge(layerRuntimeCoreDependencies),
-).pipe(
-  // Misc.
-  // Usage reads provider history through the ProviderHost, which needs the
-  // background policy below it.
-  Layer.provideMerge(layerUsage),
-  Layer.provideMerge(layerBackground),
-  // The same layer the event sink uses; memoized, subscriptions and batch ranking share it.
-  Layer.provideMerge(ThreadViewers.layer),
-  Layer.provideMerge(layerResourceDiagnostics),
-  Layer.provideMerge(TraceDiagnostics.layer),
-  Layer.provideMerge(TriageService.layer.pipe(Layer.provide(GitVcsDriver.layer))),
-  // Layers memoize by reference, so this is the same policy the settings layer reads.
-  Layer.provideMerge(AnalyticsService.layer.pipe(Layer.provide(ManagedPolicy.layer))),
-  Layer.provideMerge(TritonAiRequestAnalytics.layer),
-  Layer.provideMerge(ExternalLauncher.layer),
-  Layer.provideMerge(RemoteOpenTargets.layer),
-  Layer.provideMerge(DirectEndpoints.layer.pipe(Layer.provide(layerServerEnvironment))),
-  Layer.provideMerge(ServerLifecycleEvents.layer),
-  Layer.provideMerge(SecureSkillsPollingLayerLive),
-  Layer.provideMerge(TritonAiFeedbackSkillSyncLayerLive),
-  // GitVcsDriver.layer is memoized and some of its build sites live outside this file, so the
-  // fetch interval goes in context here, before the first build captures it.
-  Layer.provideMerge(VcsAutomaticFetchInterval.layer.pipe(Layer.provide(layerServerSettings))),
-  Layer.provide(NetService.layer),
-);
+const layerRuntimeDependencies = TritonAiCommonsAction.runtimeLayer
+  .pipe(
+    Layer.provideMerge(
+      Help.layer.pipe(
+        Layer.provide(Layer.mergeAll(layerHelpIntegrations, HelpDocumentation.layer)),
+      ),
+    ),
+    // Memory sync takes the summarizer's lock while it touches the vault.
+    Layer.provideMerge(MemorySync.layer.pipe(Layer.provide(MicrosoftSignIn.layer))),
+    // Ideas read threads, memory notes, and plugins, and call text generation.
+    Layer.provideMerge(ProjectOverview.layer),
+    Layer.provideMerge(Ideas.layer),
+    // Memory reads threads and calls text generation, so it sits above the core.
+    Layer.provideMerge(DailyMemory.layer),
+    Layer.provideMerge(layerRuntimeCoreDependencies),
+  )
+  .pipe(
+    // Misc.
+    // Usage reads provider history through the ProviderHost, which needs the
+    // background policy below it.
+    Layer.provideMerge(layerUsage),
+    Layer.provideMerge(layerBackground),
+    // The same layer the event sink uses; memoized, subscriptions and batch ranking share it.
+    Layer.provideMerge(ThreadViewers.layer),
+    Layer.provideMerge(layerResourceDiagnostics),
+    Layer.provideMerge(TraceDiagnostics.layer),
+    Layer.provideMerge(TriageService.layer.pipe(Layer.provide(GitVcsDriver.layer))),
+    // Layers memoize by reference, so this is the same policy the settings layer reads.
+    Layer.provideMerge(AnalyticsService.layer.pipe(Layer.provide(ManagedPolicy.layer))),
+    Layer.provideMerge(TritonAiRequestAnalytics.layer),
+    Layer.provideMerge(ExternalLauncher.layer),
+    Layer.provideMerge(RemoteOpenTargets.layer),
+    Layer.provideMerge(DirectEndpoints.layer.pipe(Layer.provide(layerServerEnvironment))),
+    Layer.provideMerge(ServerLifecycleEvents.layer),
+    Layer.provideMerge(SecureSkillsPollingLayerLive),
+    Layer.provideMerge(TritonAiFeedbackSkillSyncLayerLive),
+    // GitVcsDriver.layer is memoized and some of its build sites live outside this file, so the
+    // fetch interval goes in context here, before the first build captures it.
+    Layer.provideMerge(VcsAutomaticFetchInterval.layer.pipe(Layer.provide(layerServerSettings))),
+    Layer.provide(NetService.layer),
+  );
 
 const layerCommandReadiness = HttpRouter.middleware(
   (httpEffect) =>

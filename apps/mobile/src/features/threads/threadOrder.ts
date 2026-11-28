@@ -304,9 +304,7 @@ export function threadDragAction(
 ) {
   if (destination === "snoozed") return null;
   if (destination === "settled")
-    return source === "settled"
-      ? null
-      : resolve(msg("Done", { $context: "verb, thread action" }));
+    return source === "settled" ? null : resolve(msg("Done", { $context: "verb, thread action" }));
   if (source === destination) return resolve(msg("Reorder", { $context: "verb, thread action" }));
   if (destination === "pinned") return resolve(msg("Pin", { $context: "verb, thread action" }));
   if (source === "pinned") return resolve(msg("Unpin", { $context: "verb, thread action" }));

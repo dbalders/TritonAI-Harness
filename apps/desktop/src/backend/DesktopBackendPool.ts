@@ -44,8 +44,7 @@ const {
   logInfo: logBackendPoolInfo,
   logWarning: logBackendPoolWarning,
   logError: logBackendPoolError,
-} =
-  DesktopObservability.makeComponentLogger("desktop-backend-pool");
+} = DesktopObservability.makeComponentLogger("desktop-backend-pool");
 
 const makeRecovery = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;

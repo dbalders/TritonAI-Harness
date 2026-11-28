@@ -1128,7 +1128,9 @@ function ConnectionsSettingsContent({
         {desktopWslState.enabled ? (
           <SettingsRow
             title={gt("WSL only")}
-            description={gt("Run only the WSL backend. TritonAI Harness restarts when this changes.")}
+            description={gt(
+              "Run only the WSL backend. TritonAI Harness restarts when this changes.",
+            )}
             className="bg-muted/20 pl-7 sm:pl-8"
             control={
               <Switch
@@ -1745,8 +1747,8 @@ function ConnectionsSettingsContent({
                 </DialogTitle>
                 <DialogDescription>
                   <T>
-                    TritonAI Harness will restart the local backend with Tailscale Serve enabled
-                    and ask Tailscale to proxy HTTPS traffic to this backend.
+                    TritonAI Harness will restart the local backend with Tailscale Serve enabled and
+                    ask Tailscale to proxy HTTPS traffic to this backend.
                   </T>
                 </DialogDescription>
               </DialogHeader>

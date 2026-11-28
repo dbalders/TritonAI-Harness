@@ -95,7 +95,9 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
       message:
         updateState.availableVersion === null
           ? m(msg("A new version of TritonAI Harness is available."))
-          : m(msg("TritonAI Harness {version} is available."), { version: updateState.availableVersion }),
+          : m(msg("TritonAI Harness {version} is available."), {
+              version: updateState.availableVersion,
+            }),
       detail: m(msg("You're running TritonAI Harness {version}."), {
         version: updateState.currentVersion,
       }),
@@ -128,7 +130,9 @@ const checkForUpdatesFromMenu = Effect.gen(function* () {
         version === null
           ? m(msg("A new version of TritonAI Harness is ready to install."))
           : m(msg("TritonAI Harness {version} is ready to install."), { version }),
-      detail: m(msg("TritonAI Harness will restart to install it. Any running tasks will be interrupted.")),
+      detail: m(
+        msg("TritonAI Harness will restart to install it. Any running tasks will be interrupted."),
+      ),
       buttons: [m(msg("Restart", { $context: "button, restarts the app" })), m(msg("Later"))],
       defaultId: 0,
       cancelId: 1,

@@ -146,10 +146,9 @@ export function useCloudLinkController(environmentId: EnvironmentId | null) {
         reportUpdateFailure(
           new Error(
             m(
-              msg(
-                "This connection needs permission to view and manage {connectName} settings.",
-                { connectName: TRITONAI_CONNECT_NAME },
-              ),
+              msg("This connection needs permission to view and manage {connectName} settings.", {
+                connectName: TRITONAI_CONNECT_NAME,
+              }),
             ),
           ),
         );

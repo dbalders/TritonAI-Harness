@@ -107,8 +107,8 @@ function EmptyMobileClients() {
         </EmptyTitle>
         <EmptyDescription>
           <T>
-            Install TritonAI Harness on your phone and sign in to{" "}
-            <Var>{TRITONAI_CONNECT_NAME}</Var> to get push notifications and Live Activities.
+            Install TritonAI Harness on your phone and sign in to <Var>{TRITONAI_CONNECT_NAME}</Var>{" "}
+            to get push notifications and Live Activities.
           </T>
         </EmptyDescription>
       </EmptyHeader>

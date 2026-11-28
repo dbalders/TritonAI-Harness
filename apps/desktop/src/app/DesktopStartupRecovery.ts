@@ -99,9 +99,12 @@ function describeOffer(offer: StartupRecoveryOffer): { text: string; action: str
       return {
         text:
           offer.percent === null
-            ? m(msg("Downloading {version}. TritonAI Harness restarts when the download is done."), {
-                version: offer.version,
-              })
+            ? m(
+                msg("Downloading {version}. TritonAI Harness restarts when the download is done."),
+                {
+                  version: offer.version,
+                },
+              )
             : m(
                 msg(
                   "Downloading {version} ({percent}%). TritonAI Harness restarts when the download is done.",

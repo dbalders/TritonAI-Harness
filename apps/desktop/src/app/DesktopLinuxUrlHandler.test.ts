@@ -653,9 +653,10 @@ it.layer(NodeServices.layer)("DesktopLinuxUrlHandler theme icons", (it) => {
 
       yield* registerWithRealFileSystem(run);
       const target = path.join(fixture.appsDir, "tritonai-harness.png");
-      assert.deepEqual([...(yield* fileSystem.readDirectory(fixture.appsDir))], [
-        "tritonai-harness.png",
-      ]);
+      assert.deepEqual(
+        [...(yield* fileSystem.readDirectory(fixture.appsDir))],
+        ["tritonai-harness.png"],
+      );
       assert.deepEqual([...(yield* fileSystem.readFile(target))], [...icon]);
       yield* fileSystem.utimes(target, fixture.pastSeconds, fixture.pastSeconds);
 

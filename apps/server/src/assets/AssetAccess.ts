@@ -838,7 +838,11 @@ export const issueAssetUrl = Effect.fn("AssetAccess.issueAssetUrl")(function* (i
       // A client-named type is kept only where it cannot make the bytes render as a document.
       const mimeType =
         inlinePreviewMimeType ??
-        (isVideo ? videoMimeType : disposition === "attachment" ? input.resource.mimeType : undefined);
+        (isVideo
+          ? videoMimeType
+          : disposition === "attachment"
+            ? input.resource.mimeType
+            : undefined);
       claims = {
         version: 2,
         kind: "attachment",

@@ -1688,10 +1688,7 @@ export function VoiceSettingsPanel() {
                         variant="ghost"
                         aria-label={manageLabel}
                         onClick={() => {
-                          if (
-                            destination.cloudProvider &&
-                            destination.cloudProvider !== "tritonai"
-                          )
+                          if (destination.cloudProvider && destination.cloudProvider !== "tritonai")
                             setPendingCloud({
                               provider: destination.cloudProvider,
                               environmentId: chosenEnvironment.environmentId,

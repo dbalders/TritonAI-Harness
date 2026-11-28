@@ -738,10 +738,14 @@ function ConfiguredCloudLinkRow({
                     "Sign in to make this environment available to your other devices through TritonAI Connect.",
                   )
                 : linkRevoked
-                  ? gt("This environment was removed from TritonAI Connect. Turn it on to link it again.")
+                  ? gt(
+                      "This environment was removed from TritonAI Connect. Turn it on to link it again.",
+                    )
                   : managedTunnelActive
                     ? reachability?.status === "unreachable"
-                      ? gt("TritonAI Connect is on, but other devices cannot reach this environment.")
+                      ? gt(
+                          "TritonAI Connect is on, but other devices cannot reach this environment.",
+                        )
                       : reachability?.status === "reachable"
                         ? gt(
                             "This environment is available to your other devices through TritonAI Connect.",
@@ -793,7 +797,9 @@ function ConfiguredCloudLinkRow({
           description={
             signedOut
               ? gt("Sign in to send activity to mobile notifications and Live Activities.")
-              : gt("Send activity to mobile notifications and Live Activities without TritonAI Connect.")
+              : gt(
+                  "Send activity to mobile notifications and Live Activities without TritonAI Connect.",
+                )
           }
           managed={connectDenial}
           control={

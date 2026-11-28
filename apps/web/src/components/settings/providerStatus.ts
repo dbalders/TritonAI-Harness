@@ -73,7 +73,9 @@ export function getProviderSummary(
       headline: resolve(msg("Disabled", { $context: "provider status" })),
       detail:
         provider.message ??
-        resolve(msg("This runtime is installed but disabled for new sessions in TritonAI Harness.")),
+        resolve(
+          msg("This runtime is installed but disabled for new sessions in TritonAI Harness."),
+        ),
     };
   }
   if (!provider.installed) {

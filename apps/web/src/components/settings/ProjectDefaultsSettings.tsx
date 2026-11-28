@@ -372,7 +372,9 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
             {...searchableSetting("default-permissions")}
             description={
               isProjectScope
-                ? gt("Permissions for new threads in this project until you choose a composer mode.")
+                ? gt(
+                    "Permissions for new threads in this project until you choose a composer mode.",
+                  )
                 : gt(
                     "Permissions for new threads until you choose a composer mode. Projects can override them.",
                   )

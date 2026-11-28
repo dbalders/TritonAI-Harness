@@ -994,7 +994,10 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
       }
       return yield* Effect.all(
         [
-          withCodexDiscoveryDeadline(client.request("skills/list", { cwds: [input.cwd] }), deadlineMs),
+          withCodexDiscoveryDeadline(
+            client.request("skills/list", { cwds: [input.cwd] }),
+            deadlineMs,
+          ),
           accountResponse.account?.type === "chatgpt"
             ? requestCodexChatGptModels({
                 client,
@@ -1009,7 +1012,9 @@ const probeCodexAppServerProvider = Effect.fn("probeCodexAppServerProvider")(fun
             deadlineMs,
             CODEX_CONFIG_PROBE_TIMEOUT_MS,
           ).pipe(
-            Effect.catch(() => Effect.logDebug("Codex config read failed.").pipe(Effect.as(undefined))),
+            Effect.catch(() =>
+              Effect.logDebug("Codex config read failed.").pipe(Effect.as(undefined)),
+            ),
             Effect.flatMap((config) => {
               // Only a confirmed native route may probe or publish the login's quota.
               const nativeUsage =
