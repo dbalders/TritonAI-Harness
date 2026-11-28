@@ -787,8 +787,35 @@ describe("assetResponseHeaders", () => {
       assetResponseHeaders("/attachments/upload.bin", { mimeType: "text/html" }),
     ).toMatchObject({
       "Content-Type": "text/html; charset=utf-8",
-      "Content-Security-Policy": "sandbox allow-scripts allow-forms allow-popups allow-downloads",
     });
+    const directives = new Map(
+      (
+        assetResponseHeaders("/attachments/upload.bin", { mimeType: "text/html" })[
+          "Content-Security-Policy"
+        ] ?? ""
+      )
+        .split("; ")
+        .map((directive) => {
+          const [name = "", ...sources] = directive.split(" ");
+          return [name, sources] as const;
+        }),
+    );
+    expect(directives.get("sandbox")).toEqual([
+      "allow-scripts",
+      "allow-forms",
+      "allow-popups",
+      "allow-downloads",
+    ]);
+    expect(directives.get("script-src")).toContain("'unsafe-inline'");
+    // A page may run its own scripts, but nothing it requests or submits can name another host.
+    for (const name of ["default-src", "img-src", "media-src", "connect-src", "form-action"]) {
+      expect(
+        (directives.get(name) ?? ["missing"]).filter(
+          (source) => !["'none'", "'self'", "data:", "blob:"].includes(source),
+        ),
+        name,
+      ).toEqual([]);
+    }
   });
 
   it("downloads uploaded documents without executing their content", () => {

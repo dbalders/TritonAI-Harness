@@ -53,6 +53,7 @@ import {
   browserApiCorsAllowedMethods,
   DESKTOP_RENDERER_ORIGINS,
 } from "./httpCors.ts";
+import { HTML_PAGE_RESOURCE_POLICY } from "./htmlRender/pagePolicy.ts";
 import { requestUrl } from "./requestUrl.ts";
 
 const OTLP_TRACES_PROXY_PATH = "/api/observability/v1/traces";
@@ -60,8 +61,8 @@ const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "::1", "localhost"]);
 const SVG_CONTENT_SECURITY_POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 // Opaque origin blocks cookies, storage and API access while allowing scripts.
 // Agent HTML can open without a click, so disallow blocking modals.
-const HTML_CONTENT_SECURITY_POLICY =
-  "sandbox allow-scripts allow-forms allow-popups allow-downloads";
+const HTML_SANDBOX_POLICY = "sandbox allow-scripts allow-forms allow-popups allow-downloads";
+const HTML_CONTENT_SECURITY_POLICY = `${HTML_PAGE_RESOURCE_POLICY}; ${HTML_SANDBOX_POLICY}`;
 
 // Proxies may strip disposition; force document-capable downloads to octet-stream.
 const DOWNLOAD_MIME_TYPE_PATTERN = /^[\w!#$&^.+-]+\/[\w!#$&^.+-]+$/;
@@ -177,6 +178,8 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
     !asset.download &&
     headers["Content-Type"] === "text/html; charset=utf-8"
   ) {
+    // An MCP app's document already carries a policy naming the hosts its server declared.
+    headers["Content-Security-Policy"] = HTML_SANDBOX_POLICY;
     const bytes = yield* readMcpAppHtml(asset.path);
     if (bytes === null) {
       return HttpServerResponse.text("MCP app is too large to preview.", { status: 413 });
@@ -464,6 +467,9 @@ export const layerAssetRoute = HttpRouter.add(
             : {}),
         ...(asset.mimeType !== undefined ? { mimeType: asset.mimeType } : {}),
         ...("file" in asset && asset.file !== undefined ? { file: asset.file } : {}),
+        ...("renderIntent" in asset && asset.renderIntent !== undefined
+          ? { renderIntent: asset.renderIntent }
+          : {}),
       },
       request.method === "GET" ? request.headers.range : undefined,
       request.headers["if-range"],

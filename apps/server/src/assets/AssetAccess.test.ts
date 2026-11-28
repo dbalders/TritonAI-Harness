@@ -1257,6 +1257,43 @@ describe("AssetAccess", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.effect("serves an MCP app through the route under its own declared-host policy", () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      yield* fs.makeDirectory(config.attachmentsDir, { recursive: true });
+      const attachmentId = "thread-1-00000000-0000-4000-8000-000000000032-html";
+      yield* fs.writeFileString(
+        path.join(config.attachmentsDir, `${attachmentId}.html`),
+        "<html><head></head><body>app</body></html>",
+      );
+      const services = yield* Layer.build(
+        HttpRouter.serve(layerAssetRoute, { disableListenLog: true }).pipe(
+          Layer.provideMerge(NodeHttpServer.layerTest),
+        ),
+      );
+      const client = Context.get(services, HttpClient.HttpClient);
+      const policies: Array<string | undefined> = [];
+      for (const renderIntent of ["mcp-app", undefined] as const) {
+        const result = yield* issueAssetUrl({
+          resource: {
+            _tag: "attachment",
+            attachmentId,
+            disposition: "inline",
+            ...(renderIntent ? { renderIntent } : {}),
+          },
+        });
+        const response = yield* client.get(result.relativeUrl);
+        expect(response.status).toBe(200);
+        policies.push(response.headers["content-security-policy"]);
+      }
+      // The header must not narrow the hosts an MCP app's own document policy declares.
+      expect(policies[0]).toBe("sandbox allow-scripts allow-forms allow-popups allow-downloads");
+      expect(policies[1]).toContain("default-src 'none'");
+    }).pipe(Effect.scoped, Effect.provide(layerTest)),
+  );
+
   it.effect("signs MCP render intent only for inline HTML attachments", () =>
     Effect.gen(function* () {
       const config = yield* ServerConfig.ServerConfig;
