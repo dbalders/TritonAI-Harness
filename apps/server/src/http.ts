@@ -62,8 +62,9 @@ const SVG_CONTENT_SECURITY_POLICY = "default-src 'none'; style-src 'unsafe-inlin
 // Agent HTML can open without a click, so disallow blocking modals.
 const HTML_SANDBOX_POLICY = "sandbox allow-scripts allow-forms allow-popups allow-downloads";
 // Agent pages open without a click, and an agent that read private content can be steered into
-// writing one. Page scripts and the previewed folder's own files load, but nothing may be requested
-// from or sent to a host the page picks. Library CDNs answer to their operator, not the page's author.
+// writing one. Page scripts and the previewed folder's own files load, but no web request or form
+// post may name another host. Library CDNs answer to their operator, not the page's author.
+// WebRTC is not covered: Chromium ignores the CSP webrtc directive.
 const HTML_LIBRARY_HOSTS = [
   "https://cdnjs.cloudflare.com",
   "https://cdn.jsdelivr.net",
@@ -82,7 +83,6 @@ const HTML_CONTENT_SECURITY_POLICY = [
   "worker-src blob:",
   "form-action 'none'",
   "base-uri 'none'",
-  "webrtc 'block'",
   HTML_SANDBOX_POLICY,
 ].join("; ");
 
@@ -489,6 +489,9 @@ export const layerAssetRoute = HttpRouter.add(
             : {}),
         ...(asset.mimeType !== undefined ? { mimeType: asset.mimeType } : {}),
         ...("file" in asset && asset.file !== undefined ? { file: asset.file } : {}),
+        ...("renderIntent" in asset && asset.renderIntent !== undefined
+          ? { renderIntent: asset.renderIntent }
+          : {}),
       },
       request.method === "GET" ? request.headers.range : undefined,
       request.headers["if-range"],

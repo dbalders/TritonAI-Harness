@@ -231,8 +231,8 @@ export function isSameOriginRendererNavigation(input: {
   }
 }
 
-// A preview's resource policy stops its requests, so navigating its own frame is the one way left
-// for a page to send data out. Only the app decides which asset a preview frame shows.
+// A preview's resource policy cannot stop the request made when a page navigates its own frame.
+// Only the app decides which asset a preview frame shows.
 function isPreviewFrameLeavingAssets(input: {
   readonly frameUrl: string;
   readonly navigationUrl: string;
