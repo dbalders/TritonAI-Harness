@@ -439,11 +439,9 @@ it.layer(NodeServices.layer)("migrate-dev-db", (it) => {
   );
 
   // The server imports V1 threads at boot, not in a migration, so a source can
-  // reach the V2 schema with its legacy threads still unimported.
-  it.effect.each([
-    { name: "a pre-V2 source", migrateToLatest: false },
-    { name: "a V2 source whose legacy threads were never imported", migrateToLatest: true },
-  ])("refuses $name", ({ migrateToLatest }) =>
+  // reach the V2 schema with its legacy threads still unimported. A pre-V2 source
+  // is imported instead (see "upgrades a source from before the V2 thread tables").
+  it.effect("refuses a V2 source whose legacy threads were never imported", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -466,7 +464,7 @@ it.layer(NodeServices.layer)("migrate-dev-db", (it) => {
             (thread_id, project_id, title, model_selection_json, runtime_mode, created_at, updated_at)
             VALUES ('thread-legacy', 'project-legacy', 'Legacy thread',
               '{"instanceId":"codex","model":"gpt-5.4"}', 'full-access', '2026-08-01', '2026-08-01')`;
-          if (migrateToLatest) yield* runMigrations();
+          yield* runMigrations();
         }),
       );
 
@@ -560,13 +558,14 @@ it.layer(NodeServices.layer)("migrate-dev-db", (it) => {
     }),
   );
 
-  it.effect("imports a dev seed whose ids after 67 came from the peer links branch", () =>
+  it.effect("imports a dev seed whose ids after 77 came from the peer links branch", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const sourceDir = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-peer-" });
       const destDir = yield* fs.makeTempDirectoryScoped({ prefix: "migrate-dev-db-peer-dest-" });
-      const source = yield* createFixtureSource(sourceDir, 67);
-      // Mirrors a real ~/.t3 seed written by a build whose 68-70 differ from main's.
+      // Harness 77 is upstream 67; the preview's upstream 68-70 are Harness 78-80.
+      const source = yield* createFixtureSource(sourceDir, 77);
+      // Mirrors a real ~/.t3 seed written by a build whose 78-80 differ from main's.
       yield* withDatabase(
         source,
         Effect.gen(function* () {
@@ -587,7 +586,7 @@ it.layer(NodeServices.layer)("migrate-dev-db", (it) => {
             WHERE type = 'link_request' AND status = 'waiting'`;
           yield* insertPeerLink(sql);
           yield* sql`INSERT INTO effect_sql_migrations (migration_id, name) VALUES
-            (68, 'PeerLinks'), (69, 'PeerLinkFence'), (70, 'WaitingLinkRequestIndex')`;
+            (78, 'PeerLinks'), (79, 'PeerLinkFence'), (80, 'WaitingLinkRequestIndex')`;
         }),
       );
 

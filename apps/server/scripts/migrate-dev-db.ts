@@ -277,21 +277,21 @@ const copySourceSlice = Effect.fn("copyDevDbSourceSlice")(function* (sourcePath:
         }
       }
 
-      if (tables.some((table) => table.name === "projection_threads")) {
+      // A pre-V2 source is copied whole and its V1 shells are imported after migrating, so only a
+      // V2 source, whose copy keeps just V2 families, can drop unimported legacy threads.
+      if (filtered && tables.some((table) => table.name === "projection_threads")) {
         // The V2 tables, application_event_version, and the partial index arrive in
         // the same migration. Without the hint SQLite scans each thread's stream.
-        const [pending] = filtered
-          ? yield* sql<{ count: number }>`
-              SELECT COUNT(*) AS count FROM src.projection_threads AS thread
-              WHERE NOT EXISTS (
-                SELECT 1
-                FROM src.orchestration_events AS event INDEXED BY orchestration_events_v2_created_threads_idx
-                WHERE event.application_event_version = 2
-                  AND event.aggregate_kind = 'thread'
-                  AND event.stream_id = thread.thread_id
-                  AND event.event_type = 'thread.created'
-              )`
-          : yield* sql<{ count: number }>`SELECT COUNT(*) AS count FROM src.projection_threads`;
+        const [pending] = yield* sql<{ count: number }>`
+          SELECT COUNT(*) AS count FROM src.projection_threads AS thread
+          WHERE NOT EXISTS (
+            SELECT 1
+            FROM src.orchestration_events AS event INDEXED BY orchestration_events_v2_created_threads_idx
+            WHERE event.application_event_version = 2
+              AND event.aggregate_kind = 'thread'
+              AND event.stream_id = thread.thread_id
+              AND event.event_type = 'thread.created'
+          )`;
         const legacyThreads = Number(pending?.count ?? 0);
         if (legacyThreads > 0) {
           return yield* new MigrateDevDbLegacySourceError({ sourcePath, legacyThreads });
@@ -593,12 +593,14 @@ const pruneSnapshot = Effect.fn("pruneDevDbSnapshot")(function* (input: RunMigra
   };
 });
 
-// Peer links preview builds recorded 68-70 before main took those slots for other migrations.
-// A snapshot with exactly that history drops the preview's schema so main's 68+ can run.
+// Peer links preview builds recorded upstream 68-70 before main took those slots for other
+// migrations; in Harness IDs (upstream +10) those slots are 78-80. A snapshot with exactly that
+// history drops the preview's schema so main's 78+ can run.
+const PEER_LINKS_PREVIEW_FIRST_ID = 78;
 const PEER_LINKS_PREVIEW_HISTORY = [
-  "68:PeerLinks",
-  "69:PeerLinkFence",
-  "70:WaitingLinkRequestIndex",
+  "78:PeerLinks",
+  "79:PeerLinkFence",
+  "80:WaitingLinkRequestIndex",
 ];
 
 const forgetPeerLinksPreviewHistory = Effect.fn("forgetPeerLinksPreviewHistory")(function* () {
@@ -607,7 +609,7 @@ const forgetPeerLinksPreviewHistory = Effect.fn("forgetPeerLinksPreviewHistory")
     SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'effect_sql_migrations'`;
   if (tables.length === 0) return;
   const tail = yield* sql<{ migration_id: number; name: string }>`
-    SELECT migration_id, name FROM effect_sql_migrations WHERE migration_id >= 68
+    SELECT migration_id, name FROM effect_sql_migrations WHERE migration_id >= ${PEER_LINKS_PREVIEW_FIRST_ID}
     ORDER BY migration_id`;
   const history = tail.map((row) => `${row.migration_id}:${row.name}`);
   if (history.join() !== PEER_LINKS_PREVIEW_HISTORY.join()) return;
@@ -615,7 +617,7 @@ const forgetPeerLinksPreviewHistory = Effect.fn("forgetPeerLinksPreviewHistory")
     Effect.gen(function* () {
       yield* sql`DROP INDEX IF EXISTS orchestration_v2_projection_turn_items_waiting_link_idx`;
       yield* sql`DROP TABLE IF EXISTS peer_environment_links`;
-      yield* sql`DELETE FROM effect_sql_migrations WHERE migration_id >= 68`;
+      yield* sql`DELETE FROM effect_sql_migrations WHERE migration_id >= ${PEER_LINKS_PREVIEW_FIRST_ID}`;
     }),
   );
 });

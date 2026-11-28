@@ -370,6 +370,11 @@ export function NewTaskFlowProvider(
 
   const linkedEnvironments = useLinkedEnvironments(selectedProject?.environmentId ?? null);
   const storedStickyModelSelection = useStickyComposerModelSelection();
+  const {
+    runtimeMode: stickyRuntimeMode,
+    loaded: composerPreferencesLoaded,
+    failed: composerPreferencesLoadFailed,
+  } = useStickyComposerRuntimeMode();
   const modelSelectionNow = useNowMinuteMs();
   const projectDefaults = useNewTaskProjectDefaults(selectedProject);
   const isScratchDraft = projectDefaults.isScratch;
@@ -455,11 +460,6 @@ export function NewTaskFlowProvider(
   );
   const startFromOrigin =
     isGitRepo && (draftStartFromOrigin ?? projectSettings.settings.newWorktreesStartFromOrigin);
-  const {
-    runtimeMode: stickyRuntimeMode,
-    loaded: composerPreferencesLoaded,
-    failed: composerPreferencesLoadFailed,
-  } = useStickyComposerRuntimeMode();
   const composerPermissionsReady =
     selectedProjectDraft.runtimeMode !== undefined ||
     composerPreferencesLoaded ||
