@@ -261,7 +261,8 @@ export function DeviceCodePrompt({
       </div>
       {copiedAutomatically && !isCopied ? (
         <p className="mt-2 text-xs text-muted-foreground">
-          The code is already on your clipboard. Paste it on the page that opened in your browser.
+          Harness copied this code when sign-in started. Paste it on the page that opened in your
+          browser.
         </p>
       ) : null}
       {footer}
