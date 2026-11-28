@@ -129,8 +129,8 @@ describe("PluginsSettingsPanel", () => {
         intervalSeconds: 600,
       }),
     );
-    using writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
     await using screen = await render(<PluginsSettingsPanel />);
+    using writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
 
     await userEvent.click(screen.getByRole("button", { name: "Connect: Microsoft 365" }));
 

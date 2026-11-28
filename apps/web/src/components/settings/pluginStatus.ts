@@ -90,13 +90,27 @@ export function pluginStatus(
           : null,
     };
   }
-  if (!integration.capabilities.some(({ enabled }) => enabled)) {
-    return {
-      tone: "attention",
-      label: "No access turned on",
-      detail: "Turn on at least one ability under Access.",
-      action: null,
-    };
+  if (
+    integration.capabilities.length > 0 &&
+    !integration.capabilities.some(({ enabled }) => enabled)
+  ) {
+    // Abilities chosen at the service's sign-in have no switch here; only a new sign-in changes them.
+    const chosenAtSignIn =
+      integration.requiresConnection &&
+      integration.capabilities.every(({ access }) => access === "authorization");
+    return chosenAtSignIn
+      ? {
+          tone: "attention",
+          label: "Nothing allowed at sign-in",
+          detail: "Sign in again and allow the access you want the agent to use.",
+          action: "reconnect",
+        }
+      : {
+          tone: "attention",
+          label: "No access turned on",
+          detail: "Turn on at least one ability under Access.",
+          action: null,
+        };
   }
   if (integration.requiresConnection) {
     switch (integration.connectionState) {
@@ -105,7 +119,7 @@ export function pluginStatus(
         return {
           tone: "attention",
           label: "Sign-in not finished",
-          detail: null,
+          detail: integration.statusMessage,
           action: "connect",
         };
       case "error":
@@ -121,7 +135,8 @@ export function pluginStatus(
         return {
           tone: "attention",
           label: `Not signed in${onEnvironment}`,
-          detail: environment ? environment.description : null,
+          // A failed sign-in leaves its reason here.
+          detail: integration.statusMessage ?? environment?.description ?? null,
           action: "connect",
         };
       case "connected":
@@ -149,7 +164,7 @@ export function pluginStatus(
   return {
     tone: "ready",
     label: integration.requiresConnection ? `Connected${onEnvironment}` : "Ready",
-    detail: integration.accountLabel,
+    detail: integration.accountLabel ?? integration.statusMessage,
     action: null,
   };
 }
@@ -160,8 +175,15 @@ export function accessSummary(integration: IntegrationSummary): string {
   let writes = 0;
   for (const capability of integration.capabilities) {
     if (!capability.enabled) continue;
-    // These are chosen at the service's sign-in; one the person declined is not in effect.
+    // Declined at the service's sign-in, or still waiting for approval: not in effect yet.
     if (capability.access === "authorization" && !capability.granted) continue;
+    if (
+      !capability.granted &&
+      integration.requiresConnection &&
+      integration.connectionState === "connected"
+    ) {
+      continue;
+    }
     if (capabilityUsesWriteTool(integration, capability.id)) writes += 1;
     else reads += 1;
   }

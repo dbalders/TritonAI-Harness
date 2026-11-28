@@ -129,6 +129,26 @@ describe("pluginStatus", () => {
       expected: { tone: "ready", label: "Connected", detail: "person@ucsd.edu", action: null },
     },
     {
+      name: "a failed sign-in keeps the service's reason",
+      input: plugin({ connectionState: "not_connected", statusMessage: "Consent was denied." }),
+      expected: { tone: "attention", detail: "Consent was denied.", action: "connect" },
+    },
+    {
+      name: "a plugin that asks for no service access is ready",
+      input: plugin({ requiresConnection: false, capabilities: [], accountLabel: null }),
+      expected: { tone: "ready", label: "Ready", action: null },
+    },
+    {
+      name: "declining every ability at the service's sign-in offers a new sign-in",
+      input: plugin({
+        capabilities: [
+          capability("read", { access: "authorization", enabled: false, granted: false }),
+          capability("write", { access: "authorization", enabled: false, granted: false }),
+        ],
+      }),
+      expected: { tone: "attention", label: "Nothing allowed at sign-in", action: "reconnect" },
+    },
+    {
       name: "with nothing turned on there is nothing to sign in for",
       input: plugin({
         connectionState: "not_connected",
@@ -168,8 +188,12 @@ describe("accessSummary", () => {
       expected: "Read + 1 change",
     },
     {
-      capabilities: [capability("mail.draft", { access: "opt-in", granted: false })],
+      capabilities: [capability("mail.draft", { access: "opt-in" })],
       expected: "1 change",
+    },
+    {
+      capabilities: [capability("mail.read"), capability("mail.draft", { granted: false })],
+      expected: "Read only",
     },
     { capabilities: [capability("mail.read", { enabled: false })], expected: "No access" },
     {

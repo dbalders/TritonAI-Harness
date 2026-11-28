@@ -627,7 +627,7 @@ function PluginRow({
           : undefined
       }
       data-plugin-tone={status.tone}
-      className="border-t border-border/60 px-4 py-4 outline-none first:border-t-0 sm:px-5"
+      className="border-t border-border/60 px-4 py-4 outline-none first:border-t-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
       aria-labelledby={titleId}
     >
       <div className="flex items-start gap-3">
@@ -660,7 +660,6 @@ function PluginRow({
                   ? "mt-1.5 text-xs text-destructive-foreground"
                   : "mt-1.5 text-xs text-foreground/80"
               }
-              role={status.tone === "problem" ? "alert" : undefined}
             >
               {status.detail}
             </p>
@@ -675,7 +674,7 @@ function PluginRow({
               size="xs"
               variant="ghost"
               aria-expanded={accessOpen}
-              aria-controls={`${integration.id}-access`}
+              aria-controls={accessOpen ? `${integration.id}-access` : undefined}
               onClick={() => setAccessOpen((open) => !open)}
             >
               Access: {accessSummary(integration)}
@@ -931,7 +930,7 @@ function EnvironmentPluginsSettingsPanel({
     if (!integrationFlowIsActive(flow, pollClock())) {
       if (activeFlowIdsRef.current.get(id) === flow.flowId) {
         activeFlowIdsRef.current.delete(id);
-        setError(id, "The sign-in expired. Press Connect to start again.");
+        setError(id, "The sign-in expired. Start it again from this plugin.");
         setFlows((current) => updateIntegrationFlowIfCurrent(current, id, flow.flowId, null));
       }
       return;
@@ -959,7 +958,10 @@ function EnvironmentPluginsSettingsPanel({
       if (result.state !== "pending") {
         activeFlowIdsRef.current.delete(id);
         if (result.state === "failed" || result.state === "expired") {
-          setError(id, result.message ?? "The sign-in did not finish. Press Connect to try again.");
+          setError(
+            id,
+            result.message ?? "The sign-in did not finish. Start it again from this plugin.",
+          );
         } else {
           setAnnouncement(`${result.integration.name} is connected.`);
         }
@@ -975,7 +977,7 @@ function EnvironmentPluginsSettingsPanel({
         );
       } else {
         activeFlowIdsRef.current.delete(id);
-        setError(id, "The sign-in expired. Press Connect to start again.");
+        setError(id, "The sign-in expired. Start it again from this plugin.");
         setFlows((current) => updateIntegrationFlowIfCurrent(current, id, flow.flowId, null));
       }
     } catch (cause) {
@@ -1050,6 +1052,8 @@ function EnvironmentPluginsSettingsPanel({
     if (flow.kind === "device_code" && (await copyDeviceCode(flow.userCode)) && stillMounted()) {
       setAutoCopiedFlowIds((current) => new Set(current).add(flow.flowId));
     }
+    // Cancelled while the code was being copied.
+    if (activeFlowIdsRef.current.get(integration.id) !== flow.flowId) return;
     openInBrowser(signInUrl(flow));
   };
 
