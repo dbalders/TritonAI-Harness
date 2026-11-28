@@ -232,8 +232,9 @@ cannot complete that sign-in; the resulting connection still serves every client
 
 Connecting requests the plugin's enabled Harness-managed capabilities plus every
 provider-authorized capability offered by its sign-in flow. Enabling an `opt-in` ability whose
-provider grant is missing starts the same explicit authorization flow; the ability remains
-unavailable until both selection persistence and provider authorization succeed. After an explicit
+provider grant is missing only records the selection; the person then starts the explicit
+authorization with **Sign in to approve**, and the ability remains unavailable until that
+authorization succeeds. After an explicit
 sign-in completes, each `authorization` ability becomes selected only when the provider reports
 that the user granted it. A declined optional grant does not create a persistent Harness
 action-required state. Device-code/native-browser polling and API-key
@@ -362,8 +363,9 @@ Settings → Plugins renders one row per included package. Each row shows its st
 at most one next action, derived from the plugin summary in
 `apps/web/src/components/settings/pluginStatus.ts`, which onboarding shares, so nothing has to be
 expanded to see whether a plugin works. An off plugin that still needs a sign-in shows only Connect,
-which turns it on, starts its sign-in, copies a device code, and opens the provider's page, as
-onboarding does; the on/off switch appears once that step is not needed.
+which turns it on and starts its sign-in, as onboarding does. Settings also tries to copy a device
+code before opening the provider's page; the code stays visible if the copy fails. The on/off
+switch appears once that step is not needed.
 
 Turning on a Harness-managed capability only records the choice. When the service must consent to
 it, the row offers one approval sign-in for every capability waiting, instead of starting a sign-in

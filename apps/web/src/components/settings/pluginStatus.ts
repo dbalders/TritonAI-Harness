@@ -105,6 +105,7 @@ export function pluginStatus(
   }
   if (
     integration.capabilities.length > 0 &&
+    integration.connectionState !== "error" &&
     !integration.capabilities.some((capability) => capabilityInEffect(integration, capability))
   ) {
     // Abilities chosen at the service's sign-in have no switch here; only a new sign-in changes them.

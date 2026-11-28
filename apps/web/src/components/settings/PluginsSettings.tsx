@@ -608,6 +608,7 @@ function PluginRow({
   const isOff = !integration.installed || !integration.enabled;
   // Connect already turns an off plugin on, so a switch beside it would be a second way to do half the job.
   const showSwitch = !(isOff && status.action === "connect");
+  const showAccess = !isOff || canDisconnect;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Move focus to the plugin's next step when turning it on leaves a sign-in to do.
   useEffect(() => {
@@ -669,7 +670,7 @@ function PluginRow({
               {error}
             </p>
           ) : null}
-          {isOff && !canDisconnect ? null : (
+          {showAccess ? (
             <div className="-ml-2 mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
               <Button
                 size="xs"
@@ -686,7 +687,7 @@ function PluginRow({
                 />
               </Button>
             </div>
-          )}
+          ) : null}
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {status.action ? (
@@ -723,7 +724,7 @@ function PluginRow({
             onCancel={onCancelFlow}
           />
         ) : null}
-        {accessOpen ? (
+        {accessOpen && showAccess ? (
           <div id={`${integration.id}-access`}>
             <AccessPanel
               integration={integration}
@@ -1033,7 +1034,8 @@ function EnvironmentPluginsSettingsPanel({
     );
     // Copy the code before the browser takes focus, then go straight to the provider's page.
     if (flow.kind === "device_code" && (await copyDeviceCode(flow.userCode)) && stillMounted()) {
-      setAutoCopiedFlowIds((current) => new Set(current).add(flow.flowId));
+      // Only the latest automatic copy is still on the clipboard.
+      setAutoCopiedFlowIds(new Set([flow.flowId]));
     }
     // Cancelled, or the page was left, while the code was being copied.
     if (!stillMounted() || activeFlowIdsRef.current.get(integration.id) !== flow.flowId) return;
@@ -1279,7 +1281,11 @@ function EnvironmentPluginsSettingsPanel({
           ))
         ) : (
           <p className="p-6 text-center text-xs text-muted-foreground">
-            {loading ? "Loading plugins…" : "No plugins are included in this Harness build."}
+            {loading
+              ? "Loading plugins…"
+              : errors[PANEL_ERROR]
+                ? "Plugins couldn't be loaded. Refresh to try again."
+                : "No plugins are included in this Harness build."}
           </p>
         )}
       </SettingsSection>

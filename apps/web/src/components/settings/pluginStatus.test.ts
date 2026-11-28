@@ -94,6 +94,15 @@ describe("pluginStatus", () => {
       expected: { tone: "problem", detail: "The token was revoked.", action: "reconnect" },
     },
     {
+      name: "a broken sign-in keeps its reason even with no ability turned on",
+      input: plugin({
+        connectionState: "error",
+        statusMessage: "The token was revoked.",
+        capabilities: [capability("mail.read", { enabled: false })],
+      }),
+      expected: { tone: "problem", detail: "The token was revoked.", action: "reconnect" },
+    },
+    {
       name: "a change ability turned on after sign-in waits for approval",
       input: plugin({
         capabilities: [
