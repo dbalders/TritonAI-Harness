@@ -18,7 +18,12 @@ import type * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import type { IntegrationPackage, IntegrationProvider } from "./IntegrationRegistry.ts";
 import { scopeIntegrationSecretStore } from "./IntegrationSecretStore.ts";
 import { validateIntegrationManifest } from "./manifest.ts";
-import { loadPluginSdkIntegration, PluginSdkQuarantineError } from "./pluginSdk/adapter.ts";
+import { validateIntegrationPackageContract } from "./packageContract.ts";
+import {
+  closeRejectedProvider,
+  loadPluginSdkIntegration,
+  PluginSdkQuarantineError,
+} from "./pluginSdk/adapter.ts";
 import { acquireProductionRuntime, type ProductionRuntimeLease } from "./productionRuntime.ts";
 import { importPluginModule } from "./importPluginModule.ts";
 
@@ -487,22 +492,32 @@ function validateBuildConfiguration(
   return value as Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 }
 
+const DEFAULT_REJECTED_PROVIDER_CLOSE_TIMEOUT_MS = 5_000;
+
 async function loadProductionPackage(
   composedPackageRoot: string,
   plugin: CompositionPackage,
   secrets: ServerSecretStore.ServerSecretStore["Service"],
   configuration: Readonly<Record<string, unknown>>,
   sdkHostNodeVersion?: string | null,
+  rejectedProviderCloseTimeoutMs = DEFAULT_REJECTED_PROVIDER_CLOSE_TIMEOUT_MS,
 ): Promise<IntegrationPackage> {
   const verifiedFiles = await verifiedPackageFiles(composedPackageRoot, plugin);
   if (hasPluginSdkArtifact(verifiedFiles)) {
-    return loadPluginSdkIntegration({
+    const sdkPackage = await loadPluginSdkIntegration({
       files: verifiedFiles,
       secrets,
       configuration,
       expected: plugin,
       ...(sdkHostNodeVersion === undefined ? {} : { hostNodeVersion: sdkHostNodeVersion }),
     });
+    try {
+      validateIntegrationPackageContract(sdkPackage);
+      return sdkPackage;
+    } catch (error) {
+      await closeRejectedProvider(sdkPackage.provider, rejectedProviderCloseTimeoutMs);
+      throw error;
+    }
   }
   const packageManifestFile = verifiedFiles.find(
     ({ path }) => path === ".tritonai-plugin/plugin.json",
@@ -527,11 +542,13 @@ async function loadProductionPackage(
       );
     }
     validateProviderlessRuntimeMetadata(plugin, verifiedFiles);
-    return { manifest: packageManifest, bundledFiles };
+    const providerlessPackage: IntegrationPackage = { manifest: packageManifest, bundledFiles };
+    validateIntegrationPackageContract(providerlessPackage);
+    return providerlessPackage;
   }
 
   const snapshot = await materializeProductionPackageSnapshot(plugin, verifiedFiles);
-  let retainSnapshot = false;
+  let created: unknown = undefined;
   try {
     const moduleUrl = NodeURL.pathToFileURL(NodePath.join(snapshot.root, "dist", "index.js")).href;
     const loaded = (await importPluginModule(moduleUrl)) as IntegrationPluginModule;
@@ -542,15 +559,18 @@ async function loadProductionPackage(
     if (typeof loaded.createIntegrationProvider !== "function") {
       throw new Error(`Built-in plugin ${plugin.id} does not export its provider factory.`);
     }
-    const created = loaded.createIntegrationProvider({
+    created = loaded.createIntegrationProvider({
       secrets: scopeIntegrationSecretStore(secrets, packageManifest.id),
       configuration,
     });
     if (isPromiseLike(created)) {
+      const pending = created;
+      created = undefined;
       // The factory contract is synchronous, but an async function has already started by the time
-      // its thenable result is observable. Consume a late rejection so a malformed plugin cannot
-      // turn this deterministic startup validation error into an unhandled process rejection.
-      void Promise.resolve(created).catch(() => undefined);
+      // its thenable result is observable. Consume a late rejection and close any late provider.
+      void Promise.resolve(pending)
+        .then((resolved) => closeRejectedProvider(resolved, rejectedProviderCloseTimeoutMs))
+        .catch(() => undefined);
       throw new Error(`Built-in plugin ${plugin.id} provider factory must be synchronous.`);
     }
     if (!isRecord(created) || created.id !== packageManifest.provider) {
@@ -562,10 +582,17 @@ async function loadProductionPackage(
       created as unknown as IntegrationProvider,
       snapshot,
     );
-    retainSnapshot = true;
-    return { manifest: packageManifest, bundledFiles, provider };
-  } finally {
-    if (!retainSnapshot) await snapshot.close();
+    const integrationPackage: IntegrationPackage = {
+      manifest: packageManifest,
+      bundledFiles,
+      provider,
+    };
+    validateIntegrationPackageContract(integrationPackage);
+    return integrationPackage;
+  } catch (error) {
+    await closeRejectedProvider(created, rejectedProviderCloseTimeoutMs);
+    await snapshot.close().catch(() => undefined);
+    throw error;
   }
 }
 
@@ -575,6 +602,7 @@ export async function loadProductionPackageForTest(
   secrets: ServerSecretStore.ServerSecretStore["Service"],
   configuration: Readonly<Record<string, unknown>>,
   sdkHostNodeVersion?: string | null,
+  rejectedProviderCloseTimeoutMs?: number,
 ): Promise<IntegrationPackage> {
   return loadProductionPackage(
     composedPackageRoot,
@@ -582,89 +610,140 @@ export async function loadProductionPackageForTest(
     secrets,
     configuration,
     sdkHostNodeVersion,
+    rejectedProviderCloseTimeoutMs,
   );
 }
 
-async function loadProductionPackages(
-  loaders: ReadonlyArray<() => Promise<IntegrationPackage>>,
-  bootReportPath?: string,
-): Promise<ReadonlyArray<IntegrationPackage>> {
-  const loaded: Array<IntegrationPackage> = [];
+interface ProductionPackageLoader {
+  readonly id: string;
+  readonly load: () => Promise<IntegrationPackage>;
+}
+
+function describePluginLoadFailure(error: unknown): string {
   try {
-    for (const load of loaders) {
-      try {
-        loaded.push(await load());
-      } catch (error) {
-        if (!(error instanceof PluginSdkQuarantineError)) throw error;
-      }
-    }
-    if (bootReportPath) {
-      // The desktop only persists child stderr on failure. The packaged-boot verifier
-      // requests a private receipt instead; reporting must never disable healthy providers.
-      await NodeFSP.writeFile(
-        bootReportPath,
-        JSON.stringify({
-          version: 1,
-          pid: process.pid,
-          pluginIds: loaded.map(({ manifest }) => manifest.id),
-        }),
-        { mode: 0o600 },
-      ).catch(() => undefined);
-    }
-    return loaded;
-  } catch (error) {
-    await Promise.allSettled(
-      loaded.map(({ provider }) => Promise.resolve().then(() => provider?.close?.())),
+    if (error instanceof PluginSdkQuarantineError) return "sdk_quarantined";
+    if (error instanceof SyntaxError) return "syntax_error";
+    if (error instanceof TypeError) return "type_error";
+    if (error instanceof Error) return "load_failed";
+  } catch {
+    // A hostile error object or proxy must never escape diagnostic formatting.
+  }
+  return "unknown_failure";
+}
+
+function writePluginLoadFailureDiagnostic(pluginId: string, error: unknown): void {
+  try {
+    const safeId = pluginId.replace(/[\r\n\u0000-\u001f\u007f]/gu, "?") || "unknown";
+    process.stderr.write(
+      `Managed built-in plugin ${safeId} failed to load and was disabled (${describePluginLoadFailure(error)}).\n`,
     );
-    throw error;
+  } catch {
+    // Diagnostic output must never abort sibling plugin loading.
   }
 }
 
+async function loadProductionPackages(
+  loaders: ReadonlyArray<ProductionPackageLoader>,
+  bootReportPath?: string,
+): Promise<ReadonlyArray<IntegrationPackage>> {
+  const loaded: Array<IntegrationPackage> = [];
+  for (const { id, load } of loaders) {
+    try {
+      loaded.push(await load());
+    } catch (error) {
+      writePluginLoadFailureDiagnostic(id, error);
+    }
+  }
+  if (bootReportPath) {
+    // The desktop only persists child stderr on failure. The packaged-boot verifier
+    // requests a private receipt instead; reporting must never disable healthy providers.
+    await NodeFSP.writeFile(
+      bootReportPath,
+      JSON.stringify({
+        version: 1,
+        pid: process.pid,
+        pluginIds: loaded.map(({ manifest }) => manifest.id),
+      }),
+      { mode: 0o600 },
+    ).catch(() => undefined);
+  }
+  return loaded;
+}
+
 export async function loadProductionPackagesForTest(
-  loaders: ReadonlyArray<() => Promise<IntegrationPackage>>,
+  loaders: ReadonlyArray<ProductionPackageLoader>,
   bootReportPath?: string,
 ): Promise<ReadonlyArray<IntegrationPackage>> {
   return loadProductionPackages(loaders, bootReportPath);
 }
 
-export async function loadProductionIntegrations(
+async function loadProductionIntegrationsFromBuild(
+  composition: ProductionComposition | null,
+  configurationInput: unknown,
+  packagesRoot: string,
   secrets: ServerSecretStore.ServerSecretStore["Service"],
+  bootReportPath?: string,
 ): Promise<ReadonlyArray<IntegrationPackage>> {
-  if (!buildComposition) return [];
+  if (!composition) return [];
   try {
     if (
-      buildComposition.version !== 1 ||
-      buildComposition.kind !== "tritonai-harness-plugin-composition" ||
+      composition.version !== 1 ||
+      composition.kind !== "tritonai-harness-plugin-composition" ||
       !(ACCEPTED_PLUGIN_REPOSITORIES as ReadonlyArray<string>).includes(
-        buildComposition.source.repository,
+        composition.source.repository,
       )
     ) {
       throw new Error("Built-in plugin composition has an unsupported contract or provenance.");
     }
-    const configuration = validateBuildConfiguration(buildComposition, buildConfiguration);
-    const packages = await loadProductionPackages(
-      buildComposition.packages.map((plugin) => {
-        const composedPackageRoot = NodePath.join(
-          import.meta.dirname,
-          "production-integrations",
-          "packages",
-          plugin.id,
-        );
-        return () =>
-          loadProductionPackage(composedPackageRoot, plugin, secrets, configuration[plugin.id]!);
+    const configuration = validateBuildConfiguration(composition, configurationInput);
+    return await loadProductionPackages(
+      composition.packages.map((plugin) => {
+        const composedPackageRoot = NodePath.join(packagesRoot, plugin.id);
+        return {
+          id: plugin.id,
+          load: () =>
+            loadProductionPackage(composedPackageRoot, plugin, secrets, configuration[plugin.id]!),
+        };
       }),
-      process.env.TRITONAI_PLUGIN_BOOT_REPORT_PATH,
+      bootReportPath,
     );
-    return packages;
   } catch {
-    // Build-time validation should make this unreachable. If signed resources are corrupted or a
-    // proof contract drifts, keep the core product available and disable the complete integration
-    // composition instead of executing a partially trusted set.
+    // Build-time validation should make this unreachable. If the top-level composition contract,
+    // provenance, or configuration is invalid, keep the core product available and disable all
+    // managed integrations instead of loading from an untrusted composition.
     process.stderr.write(
       "Managed plugin composition verification failed; integrations are disabled.\n",
     );
     return [];
   }
+}
+
+export async function loadProductionIntegrationsForTest(
+  composition: ProductionComposition | null,
+  configurationInput: unknown,
+  packagesRoot: string,
+  secrets: ServerSecretStore.ServerSecretStore["Service"],
+  bootReportPath?: string,
+): Promise<ReadonlyArray<IntegrationPackage>> {
+  return loadProductionIntegrationsFromBuild(
+    composition,
+    configurationInput,
+    packagesRoot,
+    secrets,
+    bootReportPath,
+  );
+}
+
+export async function loadProductionIntegrations(
+  secrets: ServerSecretStore.ServerSecretStore["Service"],
+): Promise<ReadonlyArray<IntegrationPackage>> {
+  return loadProductionIntegrationsFromBuild(
+    buildComposition,
+    buildConfiguration,
+    NodePath.join(import.meta.dirname, "production-integrations", "packages"),
+    secrets,
+    process.env.TRITONAI_PLUGIN_BOOT_REPORT_PATH,
+  );
 }
 
 export function productionIntegrationCompositionForTest(): ProductionComposition | null {
