@@ -14,6 +14,11 @@ declare module "vite-plus/test/browser" {
   }
 }
 
+// Files share their session's browser context, so a store one file persisted (unsent drafts)
+// would hydrate into the next file's. Cleared here, before the test file's modules load.
+localStorage.clear();
+sessionStorage.clear();
+
 // Playwright's mouse outlives each test and each file, so whatever the next test mounts
 // under its last position starts hovered. Registered here rather than in render() so tests
 // that mount without it are covered too. Before each test, not after: a timed-out test keeps
