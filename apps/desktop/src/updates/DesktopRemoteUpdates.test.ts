@@ -721,18 +721,17 @@ describe("DesktopRemoteUpdates", () => {
   it.effect("fails a prepared install when its background check stays blocked", () => {
     const backgroundCheckStarted = Deferred.makeUnsafe<void>();
     const releaseBackgroundCheck = Deferred.makeUnsafe<void>();
-    let checks = 0;
+    let blockCheck = false;
     // macOS preserves its already staged native installer by refusing another check.
     const harness = makeHarness({
       platform: "win32",
-      checkForUpdates: Effect.suspend(() => {
-        checks += 1;
-        return checks === 2
+      checkForUpdates: Effect.suspend(() =>
+        blockCheck
           ? Deferred.succeed(backgroundCheckStarted, undefined).pipe(
               Effect.andThen(Deferred.await(releaseBackgroundCheck)),
             )
-          : Effect.void;
-      }),
+          : Effect.void,
+      ),
     });
 
     return runRemoteUpdatesTest(harness, ({ reports, requests, commits }) =>
@@ -745,6 +744,7 @@ describe("DesktopRemoteUpdates", () => {
         harness.emit("update-downloaded", { version: "1.2.4" });
         yield* settle;
 
+        blockCheck = true;
         const backgroundCheck = yield* updates.check("poll").pipe(Effect.forkChild);
         yield* Deferred.await(backgroundCheckStarted);
         const commit = {

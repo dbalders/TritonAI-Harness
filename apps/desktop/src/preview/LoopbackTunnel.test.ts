@@ -599,8 +599,10 @@ it.effect.each([
 it.effect("closes connections beyond a forward's limit without tunnelling them", () =>
   Effect.gen(function* () {
     const endpoint = yield* listenEndpoint;
+    // No owner lookup: on macOS hosts it would run lsof once per connection.
     const tunnel = yield* makeTunnel(
       `ws://127.0.0.1:${addressPort(endpoint.server)}/api/preview/tunnel`,
+      Layer.succeed(HostProcess.Platform, "win32"),
     );
     const forward = yield* tunnel.forward({
       environmentId: EnvironmentId.make("remote"),

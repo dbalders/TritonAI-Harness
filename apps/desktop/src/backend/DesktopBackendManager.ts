@@ -230,7 +230,10 @@ interface RunBackendProcessOptions extends DesktopBackendStartConfig {
   readonly onStarted?: (pid: number) => Effect.Effect<void>;
   readonly onExitObserved?: () => Effect.Effect<void>;
   readonly onReady?: (pid: number) => Effect.Effect<void>;
-  readonly onReadinessFailure?: (error: BackendReadinessTimeoutError) => Effect.Effect<void>;
+  // "wait" keeps probing a live child; "terminate" ends it so the supervisor can restart.
+  readonly onReadinessFailure?: (
+    error: BackendReadinessTimeoutError,
+  ) => Effect.Effect<"wait" | "terminate">;
   readonly onOutput?: (
     streamName: BackendProcessOutputStream,
     chunk: Uint8Array,
@@ -680,15 +683,21 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
       Effect.as(true),
       Effect.catchTags({
         BackendReadinessTimeoutError: (error) =>
-          (options.onReadinessFailure?.(error) ?? Effect.void).pipe(
+          (options.onReadinessFailure?.(error) ?? Effect.succeed("terminate" as const)).pipe(
             // A live child that never serves readiness prevents the supervisor from reaching its
-            // bounded restart path. Terminate this exact child after recording the timeout.
-            Effect.ensuring(
-              handle
-                .kill({ killSignal: "SIGTERM", forceKillAfter: DEFAULT_BACKEND_TERMINATE_GRACE })
-                .pipe(Effect.ignore),
+            // bounded restart path. Terminate this exact child after recording the timeout
+            // unless its owner is still waiting for it, such as during a database migration.
+            Effect.onExit((exit) =>
+              Exit.isSuccess(exit) && exit.value === "wait"
+                ? Effect.void
+                : handle
+                    .kill({
+                      killSignal: "SIGTERM",
+                      forceKillAfter: DEFAULT_BACKEND_TERMINATE_GRACE,
+                    })
+                    .pipe(Effect.ignore),
             ),
-            Effect.as(true),
+            Effect.map((decision) => decision === "terminate"),
           ),
       }),
     ),
@@ -1108,7 +1117,7 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
                 yield* logInstanceWarning("backend is still migrating its database; waiting", {
                   error: error.message,
                 });
-                return;
+                return "wait" as const;
               }
               yield* logInstanceWarning("backend readiness check failed during bootstrap", {
                 error: error.message,
@@ -1117,6 +1126,7 @@ export const makeBackendInstance = Effect.fn("makeBackendInstance")(function* (
                 details: error.message,
               });
               yield* reportStartupFailure("The server started but did not become ready in time.");
+              return "terminate" as const;
             },
           ),
           onOutput: (streamName, chunk) =>

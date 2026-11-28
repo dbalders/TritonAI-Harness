@@ -352,9 +352,14 @@ describe("BrowserSession", () => {
 
       const requestAllows = (permission: string): boolean => {
         let granted: boolean | undefined;
-        requestHandler(null, permission, (value: boolean) => {
-          granted = value;
-        });
+        requestHandler(
+          null,
+          permission,
+          (value: boolean) => {
+            granted = value;
+          },
+          { requestingUrl: "https://preview.test/", isMainFrame: true },
+        );
         assert.isDefined(granted);
         return granted;
       };
@@ -372,7 +377,6 @@ describe("BrowserSession", () => {
       for (const permission of [
         "clipboard-sanitized-write",
         "clipboard-write",
-        "geolocation",
         "notifications",
         "midi",
         "local-network",

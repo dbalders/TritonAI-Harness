@@ -28,8 +28,8 @@ const PROFILE_PARTITION_MARKER = "profile-";
 export type BrowserSessionPartitionNamespace = "profile";
 
 // Harness keeps preview content off persistent, origin-sensitive permissions
-// (clipboard writes, geolocation, notifications): pages are project-controlled.
-// Clipboard reads go through an explicit per-origin prompt instead.
+// (clipboard writes, notifications): pages are project-controlled. Clipboard
+// reads, geolocation and media go through an explicit per-origin prompt instead.
 const ALLOWED_PREVIEW_PERMISSIONS: ReadonlySet<string> = new Set([
   // DesktopWindow confines HTML fullscreen to the guest's webview.
   "fullscreen",

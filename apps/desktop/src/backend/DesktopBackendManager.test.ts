@@ -541,11 +541,11 @@ describe("DesktopBackendManager", () => {
         );
 
         const run = yield* DesktopBackendManager.runBackendProcess({
-          ...baseConfig,
+          ...pollingConfig,
           readinessTimeout: Duration.millis(50),
           desktopTelemetryStream: Stream.empty,
           onReadinessFailure: (error) =>
-            Deferred.succeed(readinessFailed, error).pipe(Effect.asVoid),
+            Deferred.succeed(readinessFailed, error).pipe(Effect.as("terminate" as const)),
         }).pipe(Effect.forkChild, Effect.provide(Layer.merge(spawnerLayer, httpLayer)));
 
         yield* Deferred.await(requested);
