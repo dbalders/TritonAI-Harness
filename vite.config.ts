@@ -650,6 +650,7 @@ export default defineConfig({
           "apps/web/src/components/settings/ComputerUseSetting.tsx",
           "apps/web/src/components/settings/MemorySettings.tsx",
           "apps/web/src/components/settings/PluginsSettings.tsx",
+          "apps/web/src/components/settings/pluginStatus.ts",
           "apps/web/src/components/settings/RecordSkillButton.tsx",
           "apps/web/src/components/settings/SkillsSettings.tsx",
           "apps/web/src/components/settings/TritonAiRouteCredentialControl.tsx",
