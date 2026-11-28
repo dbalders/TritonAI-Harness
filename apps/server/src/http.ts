@@ -60,8 +60,31 @@ const LOOPBACK_HOSTNAMES = new Set(["127.0.0.1", "::1", "localhost"]);
 const SVG_CONTENT_SECURITY_POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 // Opaque origin blocks cookies, storage and API access while allowing scripts.
 // Agent HTML can open without a click, so disallow blocking modals.
-const HTML_CONTENT_SECURITY_POLICY =
-  "sandbox allow-scripts allow-forms allow-popups allow-downloads";
+const HTML_SANDBOX_POLICY = "sandbox allow-scripts allow-forms allow-popups allow-downloads";
+// Agent pages open without a click, and an agent that read private content can be steered into
+// writing one. Page scripts and the previewed folder's own files load, but nothing may be requested
+// from or sent to a host the page picks. Library CDNs answer to their operator, not the page's author.
+const HTML_LIBRARY_HOSTS = [
+  "https://cdnjs.cloudflare.com",
+  "https://cdn.jsdelivr.net",
+  "https://unpkg.com",
+  "https://cdn.tailwindcss.com",
+  "https://code.jquery.com",
+].join(" ");
+const HTML_CONTENT_SECURITY_POLICY = [
+  "default-src 'none'",
+  `script-src 'self' 'unsafe-inline' 'unsafe-eval' ${HTML_LIBRARY_HOSTS}`,
+  `style-src 'self' 'unsafe-inline' ${HTML_LIBRARY_HOSTS} https://fonts.googleapis.com`,
+  `font-src 'self' data: ${HTML_LIBRARY_HOSTS} https://fonts.gstatic.com`,
+  "img-src 'self' data: blob:",
+  "media-src 'self' data: blob:",
+  "connect-src data: blob:",
+  "worker-src blob:",
+  "form-action 'none'",
+  "base-uri 'none'",
+  "webrtc 'block'",
+  HTML_SANDBOX_POLICY,
+].join("; ");
 
 // Proxies may strip disposition; force document-capable downloads to octet-stream.
 const DOWNLOAD_MIME_TYPE_PATTERN = /^[\w!#$&^.+-]+\/[\w!#$&^.+-]+$/;
@@ -177,6 +200,8 @@ export const assetFileResponse = Effect.fn("assetFileResponse")(function* (
     !asset.download &&
     headers["Content-Type"] === "text/html; charset=utf-8"
   ) {
+    // An MCP app's document already carries a policy naming the hosts its server declared.
+    headers["Content-Security-Policy"] = HTML_SANDBOX_POLICY;
     const bytes = yield* readMcpAppHtml(asset.path);
     if (bytes === null) {
       return HttpServerResponse.text("MCP app is too large to preview.", { status: 413 });

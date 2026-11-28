@@ -231,6 +231,24 @@ export function isSameOriginRendererNavigation(input: {
   }
 }
 
+// A preview's resource policy stops its requests, so navigating its own frame is the one way left
+// for a page to send data out. Only the app decides which asset a preview frame shows.
+function isPreviewFrameLeavingAssets(input: {
+  readonly frameUrl: string;
+  readonly navigationUrl: string;
+}): boolean {
+  try {
+    const frameUrl = new URL(input.frameUrl);
+    if (!frameUrl.pathname.startsWith("/api/assets/")) return false;
+    const navigationUrl = new URL(input.navigationUrl);
+    return (
+      navigationUrl.origin !== frameUrl.origin || !navigationUrl.pathname.startsWith("/api/assets/")
+    );
+  } catch {
+    return false;
+  }
+}
+
 function isRetryableDevelopmentRendererLoadFailure(input: {
   readonly applicationUrl: string;
   readonly errorCode: number;
@@ -692,6 +710,12 @@ export const make = Effect.gen(function* () {
       event.preventDefault();
       if (Option.isSome(ElectronShell.parseSafeExternalUrl(url))) {
         void runPromise(electronShell.openExternal(url));
+      }
+    });
+    window.webContents.on("will-frame-navigate", (event) => {
+      const frameUrl = event.isMainFrame ? undefined : event.frame?.url;
+      if (frameUrl && isPreviewFrameLeavingAssets({ frameUrl, navigationUrl: event.url })) {
+        event.preventDefault();
       }
     });
 

@@ -1338,6 +1338,23 @@ describe("DesktopWindow", () => {
 
         assert.isTrue(prevented);
         assert.deepEqual(openedExternalUrls, ["https://accounts.microsoft.com/oauth"]);
+
+        const willFrameNavigate = fakeWindow.webContentsListeners.get("will-frame-navigate");
+        if (!willFrameNavigate) {
+          return yield* Effect.die("will-frame-navigate listener was not registered");
+        }
+        const preview = "http://127.0.0.1:3773/api/assets/token/page.html";
+        for (const [frameUrl, url, expectedPrevented] of [
+          ["about:blank", preview, false],
+          [preview, "http://127.0.0.1:3773/api/assets/renewed/page.html", false],
+          [preview, "https://collector.example/?d=secret", true],
+          [preview, "http://127.0.0.1:3773/api/project/files", true],
+          ["https://docs.example/embed", "https://docs.example/next", false],
+        ] as const) {
+          const preventDefault = vi.fn();
+          willFrameNavigate({ preventDefault, isMainFrame: false, frame: { url: frameUrl }, url });
+          assert.equal(preventDefault.mock.calls.length, expectedPrevented ? 1 : 0, url);
+        }
       }).pipe(Effect.provide(layer));
     }),
   );
