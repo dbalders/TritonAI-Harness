@@ -1,3 +1,4 @@
+import { TRITONAI_APP_BASE_NAME } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import type {
   EditorId,
@@ -132,7 +133,9 @@ export function RightPanelSurfaceContent(props: {
         return (
           <PullRequestsUnavailableState
             title={gt("Pull requests unavailable")}
-            error={gt("Update this environment's T3 Code server to browse pull requests.")}
+            error={gt("Update this environment's {product} server to browse pull requests.", {
+              product: TRITONAI_APP_BASE_NAME,
+            })}
           />
         );
       }
@@ -190,7 +193,9 @@ export function RightPanelSurfaceContent(props: {
         return (
           <PullRequestsUnavailableState
             title={gt("Issues unavailable")}
-            error={gt("Update this environment's T3 Code server to browse issues.")}
+            error={gt("Update this environment's {product} server to browse issues.", {
+              product: TRITONAI_APP_BASE_NAME,
+            })}
           />
         );
       }

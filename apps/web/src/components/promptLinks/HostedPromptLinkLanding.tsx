@@ -1,3 +1,4 @@
+import { TRITONAI_APP_BASE_NAME } from "@t3tools/contracts";
 import {
   type LinkedPrompt,
   promptLinkAppPath,
@@ -6,7 +7,7 @@ import {
 import { parseNewThreadLink, parseThreadLinkPrompt } from "@t3tools/shared/promptLinksCopy";
 import { useLocation } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { MessageResolver } from "../../i18n/messages";
@@ -50,7 +51,9 @@ function summarize(
           ? {
               title: resolve(msg("Open this thread")),
               description: resolve(
-                msg("It opens in T3 Code if you're connected to the machine it runs on."),
+                msg("It opens in {product} if you're connected to the machine it runs on.", {
+                  product: TRITONAI_APP_BASE_NAME,
+                }),
               ),
               prompt: null,
               details: [],
@@ -172,8 +175,8 @@ function HostedPromptLinkLanding({
           </AlertTitle>
           <AlertDescription>
             {gt(
-              "{count, plural, one {T3 Code removed {count} hidden character. Read the prompt before you send it.} other {T3 Code removed {count} hidden characters. Read the prompt before you send it.}}",
-              { count: prompt.hiddenCharacters },
+              "{count, plural, one {{product} removed {count} hidden character. Read the prompt before you send it.} other {{product} removed {count} hidden characters. Read the prompt before you send it.}}",
+              { product: TRITONAI_APP_BASE_NAME, count: prompt.hiddenCharacters },
             )}
           </AlertDescription>
         </Alert>
@@ -196,7 +199,9 @@ function HostedPromptLinkLanding({
           </Button>
         ) : null}
         <Button variant="ghost" render={<a href={DESKTOP_DOWNLOAD_URL} />}>
-          <T>Get T3 Code</T>
+          <T>
+            Get <Var>{TRITONAI_APP_BASE_NAME}</Var>
+          </T>
         </Button>
       </div>
       <label className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">

@@ -12,7 +12,7 @@ import { usePullRequestCloseBatch } from "~/components/pullRequest/usePullReques
 import { SidebarPointerSensor } from "~/components/Sidebar.pointer";
 import { resolveSidebarSweepKeys } from "~/components/Sidebar.logic";
 import { sortProjectsByGroupOrder } from "@t3tools/client-runtime/state/project-grouping";
-import { resolveEnvironmentMachineKind } from "@t3tools/contracts";
+import { resolveEnvironmentMachineKind, TRITONAI_APP_BASE_NAME } from "@t3tools/contracts";
 import type {
   EnvironmentId,
   ProjectId,
@@ -1261,7 +1261,9 @@ export function PullRequestsPage() {
       ) : !pullRequestsSupported ? (
         <PullRequestsUnavailableState
           title={gt("Pull requests unavailable")}
-          error={gt("Update your T3 Code servers to browse pull requests.")}
+          error={gt("Update your {product} servers to browse pull requests.", {
+            product: TRITONAI_APP_BASE_NAME,
+          })}
         />
       ) : firstLoad ? (
         <PullRequestListGhost rows={7} caption={gt("Loading pull requests…")} />

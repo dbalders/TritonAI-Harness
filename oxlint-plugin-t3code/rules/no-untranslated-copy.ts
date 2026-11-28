@@ -109,6 +109,8 @@ const WHOLE_TEXT_NAMES = new Set([
 
 // Names shown as-is in every language. Removed from the text before looking for words.
 const PROPER_NOUNS = [
+  "TritonAI Harness",
+  "TritonAI Connect",
   "T3 Code",
   "T3 Connect",
   "T3 Chat",

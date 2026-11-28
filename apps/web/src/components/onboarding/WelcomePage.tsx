@@ -26,6 +26,7 @@ import {
   isManagedDriverAllowed,
   ProviderDriverKind,
   ThreadId,
+  TRITONAI_CONNECT_NAME,
 } from "@t3tools/contracts";
 import { Link, useBlocker } from "@tanstack/react-router";
 import * as Schema from "effect/Schema";
@@ -1063,7 +1064,9 @@ function PhoneConnectLink({ environmentId }: { readonly environmentId: Environme
   if (isSignedIn && link === null && linkState.isPending) {
     return (
       <p className="text-sm text-muted-foreground">
-        <T>Checking T3 Connect…</T>
+        <T>
+          Checking <Var>{TRITONAI_CONNECT_NAME}</Var>…
+        </T>
       </p>
     );
   }
@@ -1071,9 +1074,11 @@ function PhoneConnectLink({ environmentId }: { readonly environmentId: Environme
     return (
       <>
         <p className="text-sm text-foreground">
-          <T>Could not check T3 Connect.</T>
+          <T>
+            Could not check <Var>{TRITONAI_CONNECT_NAME}</Var>.
+          </T>
         </p>
-        {settingsLink(gt("Check T3 Connect"))}
+        {settingsLink(gt("Check {connect}", { connect: TRITONAI_CONNECT_NAME }))}
       </>
     );
   }
@@ -1088,7 +1093,10 @@ function PhoneConnectLink({ environmentId }: { readonly environmentId: Environme
   if (isSignedIn && shared && reachability === undefined) {
     return (
       <p className="text-sm text-foreground">
-        <T>T3 Connect is on for this computer. Sign in to the app with the same account.</T>
+        <T>
+          <Var>{TRITONAI_CONNECT_NAME}</Var> is on for this computer. Sign in to the app with the
+          same account.
+        </T>
       </p>
     );
   }
@@ -1098,17 +1106,25 @@ function PhoneConnectLink({ environmentId }: { readonly environmentId: Environme
       <>
         <p className="text-sm text-foreground">
           {shared
-            ? gt("T3 Connect is on, but the app cannot reach this computer.")
+            ? gt("{connect} is on, but the app cannot reach this computer.", {
+                connect: TRITONAI_CONNECT_NAME,
+              })
             : gt("Signed in. Share this computer so the app can reach it.")}
         </p>
-        {settingsLink(shared ? gt("Check T3 Connect") : gt("Set up T3 Connect"))}
+        {settingsLink(
+          shared
+            ? gt("Check {connect}", { connect: TRITONAI_CONNECT_NAME })
+            : gt("Set up {connect}", { connect: TRITONAI_CONNECT_NAME }),
+        )}
       </>
     );
   }
   return (
     <>
       <p className="text-sm text-foreground">
-        <T>Sign in to T3 Connect here, then in the app with the same account.</T>
+        <T>
+          Sign in to <Var>{TRITONAI_CONNECT_NAME}</Var> here, then in the app with the same account.
+        </T>
       </p>
       {loadFailed ? (
         <Button variant="outline" size="xs" onClick={retryClerkLoad}>
@@ -1116,7 +1132,9 @@ function PhoneConnectLink({ environmentId }: { readonly environmentId: Environme
         </Button>
       ) : (
         <Button variant="outline" size="xs" disabled={!isLoaded} onClick={openAuthPrompt}>
-          <T>Sign in to T3 Connect</T>
+          <T>
+            Sign in to <Var>{TRITONAI_CONNECT_NAME}</Var>
+          </T>
         </Button>
       )}
     </>

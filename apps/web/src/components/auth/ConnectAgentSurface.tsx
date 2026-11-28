@@ -6,6 +6,7 @@ import {
   AuthMcpAuthorizationRequest,
   isRuntimeModeAbove,
   parseMcpApprovalCode,
+  TRITONAI_APP_BASE_NAME,
 } from "@t3tools/contracts";
 import { managedRuntimeModeCeilingMessage } from "@t3tools/client-runtime/contract-labels";
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
@@ -351,8 +352,8 @@ export function McpConsent({
             />
             <p className="text-xs text-muted-foreground">
               <T>
-                Get one from Use T3 Code in another app (MCP), Settings → Sharing & access, or{" "}
-                <code>t3 auth pairing create</code> on this machine.
+                Get one from Use <Var>{TRITONAI_APP_BASE_NAME}</Var> in another app (MCP), Settings
+                → Sharing & access, or <code>t3 auth pairing create</code> on this machine.
               </T>
             </p>
           </div>

@@ -21,6 +21,7 @@ import {
   type AuthMcpClientAccess,
   type EnvironmentId,
   type OrchestrationV2ProjectedTurnItem,
+  TRITONAI_CONNECT_NAME,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
@@ -506,7 +507,7 @@ function MachineRow(props: {
     : machine.connected
       ? null
       : machine.connectOnly
-        ? "T3 Connect"
+        ? TRITONAI_CONNECT_NAME
         : gt("Not connected");
   return (
     <Pressable

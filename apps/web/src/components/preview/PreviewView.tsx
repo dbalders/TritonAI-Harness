@@ -19,6 +19,7 @@ import {
   DEFAULT_PREVIEW_ZOOM_FACTOR,
   PREVIEW_ZOOM_LEVELS,
   type PreviewAdjustInput,
+  TRITONAI_APP_BASE_NAME,
 } from "@t3tools/contracts";
 import {
   normalizePreviewUrl,
@@ -27,7 +28,7 @@ import {
   previewPdfAssetUrl,
   resolveSearchUrlTemplate,
 } from "@t3tools/shared/preview";
-import { msg, T, useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import {
@@ -1174,7 +1175,9 @@ export function PreviewView({
           ) : (
             <div className="flex h-full items-center justify-center p-8 text-center">
               <p className="max-w-sm text-sm text-muted-foreground">
-                <T>This tab is open in the T3 Code desktop app.</T>
+                <T>
+                  This tab is open in the <Var>{TRITONAI_APP_BASE_NAME}</Var> desktop app.
+                </T>
               </p>
             </div>
           )

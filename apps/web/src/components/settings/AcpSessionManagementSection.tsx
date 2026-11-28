@@ -9,6 +9,7 @@ import {
   type ProjectId,
   type ProviderInstanceId,
   type ServerProvider,
+  TRITONAI_APP_BASE_NAME,
 } from "@t3tools/contracts";
 import { useEnvironmentScope, readEnvironmentScope } from "~/state/session";
 import {
@@ -413,7 +414,9 @@ function InstanceSessionManagement(
     <div className="grid gap-3">
       <SettingsRow
         title={gt("Native sessions")}
-        description={gt("Resume agent-owned conversations as T3 threads.")}
+        description={gt("Resume agent-owned conversations as {product} threads.", {
+          product: TRITONAI_APP_BASE_NAME,
+        })}
         status={
           canList && props.projects.length === 0
             ? gt("Add a project before importing sessions.")

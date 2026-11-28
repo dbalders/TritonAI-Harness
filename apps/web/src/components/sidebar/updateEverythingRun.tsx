@@ -6,7 +6,7 @@ import {
   nudgeReconnectDuringUpdateRestart,
   serverUpdateStateAtom,
 } from "@t3tools/client-runtime/state/server";
-import { EnvironmentId, type ServerConfig } from "@t3tools/contracts";
+import { EnvironmentId, type ServerConfig, TRITONAI_APP_BASE_NAME } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -444,10 +444,10 @@ export function startDesktopUpdateLaunchNotice(): () => void {
           type: "error",
           title: m(msg("Update did not apply")),
           description: m(
-            msg("T3 Code is still on {current}. Install {version} again from the update button.", {
-              current: APP_VERSION,
-              version: notAppliedVersion,
-            }),
+            msg(
+              "{product} is still on {current}. Install {version} again from the update button.",
+              { product: TRITONAI_APP_BASE_NAME, current: APP_VERSION, version: notAppliedVersion },
+            ),
           ),
         }),
       );

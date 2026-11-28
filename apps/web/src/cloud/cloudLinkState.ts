@@ -3,6 +3,7 @@ import {
   AuthRelayReadScope,
   type EnvironmentCloudLinkStateResult,
   type EnvironmentId,
+  TRITONAI_CONNECT_NAME,
 } from "@t3tools/contracts";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import * as Cause from "effect/Cause";
@@ -60,7 +61,7 @@ export function useCloudLinkState(environmentId: EnvironmentId | null) {
     const cause = Cause.squash(result.cause);
     error =
       (cause instanceof Error ? thrownErrorMessage(cause, resolve) : null) ??
-      gt("Could not read T3 Connect link state.");
+      gt("Could not read {connect} link state.", { connect: TRITONAI_CONNECT_NAME });
   }
 
   return {

@@ -1,3 +1,4 @@
+import { TRITONAI_APP_BASE_NAME } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import {
   continueIssuePage,
@@ -510,7 +511,9 @@ export function IssuesPage() {
   const listBody: ReactNode = !issuesSupported ? (
     <PullRequestsUnavailableState
       title={gt("Issues unavailable")}
-      error={gt("Update this environment's T3 Code server to browse issues.")}
+      error={gt("Update this environment's {product} server to browse issues.", {
+        product: TRITONAI_APP_BASE_NAME,
+      })}
     />
   ) : noneAnswered && list.isPending ? (
     <PullRequestListGhost />

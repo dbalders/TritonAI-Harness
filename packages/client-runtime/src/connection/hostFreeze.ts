@@ -1,3 +1,4 @@
+import { TRITONAI_APP_BASE_NAME } from "@t3tools/contracts";
 import type { ServerEventLoopStall } from "@t3tools/contracts";
 import { mFallback, msg } from "gt-i18n";
 import type { MFunctionType } from "gt-i18n/types";
@@ -33,6 +34,11 @@ export function hostFreezeNotice(
               cpuCount,
             }),
           )
-        : resolve(msg("T3 Code on {host} was too busy to answer.", { host: hostLabel })),
+        : resolve(
+            msg("{product} on {host} was too busy to answer.", {
+              product: TRITONAI_APP_BASE_NAME,
+              host: hostLabel,
+            }),
+          ),
   };
 }

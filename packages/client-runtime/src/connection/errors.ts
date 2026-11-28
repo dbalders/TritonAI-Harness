@@ -1,3 +1,4 @@
+import { TRITONAI_APP_BASE_NAME } from "@t3tools/contracts";
 import type { ClientConnectionMethod, EnvironmentId } from "@t3tools/contracts";
 import type { RelayProtectedError } from "@t3tools/contracts/relay";
 import type { ManagedRelayClientError } from "../relay/managedRelay.ts";
@@ -55,8 +56,8 @@ export function environmentMismatchError(input: {
     reason: "configuration",
     ...translatableDetail(
       msg(
-        "This address now runs a different T3 Code install ({actual}, not {expected}). Remove this connection and add it again.",
-        { actual: input.actual, expected: input.expected },
+        "This address now runs a different {product} install ({actual}, not {expected}). Remove this connection and add it again.",
+        { product: TRITONAI_APP_BASE_NAME, actual: input.actual, expected: input.expected },
       ),
     ),
   });

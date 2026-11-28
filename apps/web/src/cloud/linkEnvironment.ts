@@ -16,6 +16,7 @@ import {
   EnvironmentHttpUnauthorizedError,
   EnvironmentId,
   WS_METHODS,
+  TRITONAI_CONNECT_NAME,
 } from "@t3tools/contracts";
 import type {
   RelayEnvironmentLinkResponse,
@@ -171,7 +172,7 @@ const environmentApiError = (copy: EnvironmentFailureCopy) => (cause: unknown) =
   const environmentError = findEnvironmentCloudApiError(cause);
   return new CloudEnvironmentLinkError({
     message: environmentError
-      ? m(copy.withDetail, { detail: environmentError.message })
+      ? m(copy.withDetail, { detail: environmentError.message, connect: TRITONAI_CONNECT_NAME })
       : m(copy.message),
     cause,
   });
@@ -306,8 +307,8 @@ export const checkCloudReachability: (input: {
         request: ({ client, headers }) => client.checkReachability({ headers }),
       },
       {
-        message: msg("Could not check T3 Connect."),
-        withDetail: msg("Could not check T3 Connect: {detail}"),
+        message: msg("Could not check {connect}.", { connect: TRITONAI_CONNECT_NAME }),
+        withDetail: msg("Could not check {connect}: {detail}"),
       },
     );
   });
@@ -375,7 +376,8 @@ export const unlinkEnvironmentFromCloud: (input: {
           decodedRelayClientError(
             m(
               msg(
-                "Disconnected locally, but T3 Connect did not confirm it removed this environment",
+                "Disconnected locally, but {connect} did not confirm it removed this environment",
+                { connect: TRITONAI_CONNECT_NAME },
               ),
             ),
           ),

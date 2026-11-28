@@ -2,7 +2,12 @@ import { HOSTED_APP_CHANNEL, WELCOME_WIZARD_ENABLED } from "~/branding";
 import { isElectron } from "~/env";
 import { isFeatureAvailable } from "~/features";
 import { isMacPlatform, isWindowsPlatform, normalizeSearchText } from "~/lib/utils";
-import { STATIC_KEYBINDING_COMMANDS, type KeybindingCommand } from "@t3tools/contracts";
+import {
+  STATIC_KEYBINDING_COMMANDS,
+  type KeybindingCommand,
+  TRITONAI_APP_BASE_NAME,
+  TRITONAI_CONNECT_NAME,
+} from "@t3tools/contracts";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import {
@@ -1288,7 +1293,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "pull-request-links-open-in-app",
-    title: msg("Open pull requests in T3 Code"),
+    title: msg("Open pull requests in {product}", { product: TRITONAI_APP_BASE_NAME }),
     to: "/settings/diffs",
     searchTerms: [
       `pr commit links ${SOURCE_CONTROL_HOST_LABELS} browser external click default pull request view panel`,
@@ -1475,7 +1480,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   {
     id: "t3-connect",
     localEnvironmentOnly: true,
-    title: msg("T3 Connect"),
+    title: msg("{connect}", { connect: TRITONAI_CONNECT_NAME }),
     to: "/settings/access",
     targetId: "connections-environment",
     searchTerms: [msg("managed tunnel cloud other devices remote tunnels limit t3 chat")],

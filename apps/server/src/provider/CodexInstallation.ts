@@ -3,6 +3,7 @@ import {
   ProviderDriverKind,
   type ProviderInstallState,
   type ServerProviderCompatibilityAdvisory,
+  TRITONAI_APP_BASE_NAME,
 } from "@t3tools/contracts";
 import { cliArchiveTarCommand, parseChecksums } from "@t3tools/shared/cliRelease";
 import { compareSemverVersions } from "@t3tools/shared/semver";
@@ -388,7 +389,10 @@ export const makeCodexInstallation = Effect.fn("makeCodexInstallation")(function
       return executable;
     },
     Effect.mapError(
-      wrapFailure("resolve", "Codex is not installed in T3 Code. Install it to continue."),
+      wrapFailure(
+        "resolve",
+        `Codex is not installed in ${TRITONAI_APP_BASE_NAME}. Install it to continue.`,
+      ),
     ),
   );
   const acquire = Effect.fn("CodexInstallation.acquire")(function* () {

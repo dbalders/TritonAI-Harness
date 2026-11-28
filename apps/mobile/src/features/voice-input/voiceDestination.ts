@@ -8,6 +8,7 @@ import {
   type EnvironmentId,
   DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
   type VoiceTranscriptionDestination,
+  TRITONAI_APP_BASE_NAME,
 } from "@t3tools/contracts";
 import {
   getEnvironmentSpeechModels,
@@ -178,7 +179,11 @@ function environmentTranscriber(
       if (!native?.decodeRecording)
         throw new VoiceTranscriptionError({
           code: "unavailable",
-          message: m(msg("Update T3 Code to transcribe on an environment.")),
+          message: m(
+            msg("Update {product} to transcribe on an environment.", {
+              product: TRITONAI_APP_BASE_NAME,
+            }),
+          ),
         });
       return native.decodeRecording(uri);
     },

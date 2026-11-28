@@ -14,6 +14,7 @@ import {
   type ResourceTelemetrySourceHealth,
   type ResourceTelemetrySourceStatus,
   type ServerProcessSignal,
+  TRITONAI_APP_BASE_NAME,
 } from "@t3tools/contracts";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import {
@@ -114,7 +115,7 @@ function categoryLabel(
     case "resource-monitor":
       return resolve(msg("Monitor"));
     case "unknown-t3":
-      return resolve(msg("T3 process"));
+      return resolve(msg("{product} process", { product: TRITONAI_APP_BASE_NAME }));
   }
 }
 
@@ -1091,7 +1092,9 @@ function ResourceTelemetryDiagnosticsBody({
           <div className="flex flex-col gap-3 border-b border-border/60 bg-linear-to-r from-muted/45 via-muted/20 to-transparent px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <div>
               <div className="text-3xs font-semibold uppercase tracking-widest text-muted-foreground/70">
-                <T>T3 system footprint</T>
+                <T>
+                  <Var>{TRITONAI_APP_BASE_NAME}</Var> system footprint
+                </T>
               </div>
               <p className="mt-1 max-w-xl text-xs leading-relaxed text-muted-foreground">
                 <T>
@@ -1429,8 +1432,8 @@ function ResourceTelemetryDiagnosticsBody({
           <div className="bg-muted/15 px-4 py-3 text-2xs leading-relaxed text-muted-foreground sm:px-5">
             <T>
               Native counters identify which process is reading or writing. These application-level
-              counters identify known T3 operations so process spikes can be correlated with
-              specific persistence and logging paths.
+              counters identify known <Var>{TRITONAI_APP_BASE_NAME}</Var> operations so process
+              spikes can be correlated with specific persistence and logging paths.
             </T>
           </div>
           <AttributionTable entries={snapshot?.attribution.entries ?? []} />

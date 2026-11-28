@@ -1,6 +1,8 @@
 import {
   t3ConnectTroubleshootingUrl,
   type T3ConnectTroubleshootingSection,
+  TRITONAI_APP_BASE_NAME,
+  TRITONAI_CONNECT_NAME,
 } from "@t3tools/contracts";
 import type { RelayEnvironmentStatusResponse } from "@t3tools/contracts/relay";
 import * as DateTime from "effect/DateTime";
@@ -107,28 +109,51 @@ function headline(
     case "offline":
       return resolve(msg("This device is offline"));
     case "session_pending":
-      return resolve(msg("This device is still loading its T3 Connect sign-in"));
+      return resolve(
+        msg("This device is still loading its {connect} sign-in", {
+          connect: TRITONAI_CONNECT_NAME,
+        }),
+      );
     case "approval_pending":
       return resolve(msg("{host} is waiting for someone to approve this device", { host }));
     case "outdated":
-      return resolve(msg("{host} runs an older T3 Code", { host }));
+      return resolve(
+        msg("{host} runs an older {product}", { product: TRITONAI_APP_BASE_NAME, host }),
+      );
     case "clock_skew":
       return resolve(msg("This device's clock is off"));
     case "not_linked":
-      return resolve(msg("{host} is not linked to your T3 Connect account", { host }));
+      return resolve(
+        msg("{host} is not linked to your {connect} account", {
+          connect: TRITONAI_CONNECT_NAME,
+          host,
+        }),
+      );
     case "relay_error":
-      return resolve(msg("T3 Connect returned an error"));
+      return resolve(msg("{connect} returned an error", { connect: TRITONAI_CONNECT_NAME }));
     case "tunnel_pending":
       return resolve(msg("{host}'s tunnel is still being set up", { host }));
     case "tunnel_not_enabled":
-      return resolve(msg("T3 Connect is not turned on for {host}", { host }));
+      return resolve(
+        msg("{connect} is not turned on for {host}", { connect: TRITONAI_CONNECT_NAME, host }),
+      );
     case "released":
     case "tunnel_down":
       return resolve(msg("{host}'s tunnel is offline", { host }));
     case "origin_unreachable":
-      return resolve(msg("Tunnel works, but T3 Code on {host} did not answer", { host }));
+      return resolve(
+        msg("Tunnel works, but {product} on {host} did not answer", {
+          product: TRITONAI_APP_BASE_NAME,
+          host,
+        }),
+      );
     case "invalid_response":
-      return resolve(msg("T3 Code on {host} sent an unexpected answer", { host }));
+      return resolve(
+        msg("{product} on {host} sent an unexpected answer", {
+          product: TRITONAI_APP_BASE_NAME,
+          host,
+        }),
+      );
     case "dns":
       return resolve(msg("{host}'s tunnel address did not resolve", { host }));
     case "tls":
@@ -146,19 +171,35 @@ function headline(
       return resolve(msg("This device could not prepare the connection"));
     case "relay":
       return failure?.reason === "authentication"
-        ? resolve(msg("T3 Connect did not accept this device's sign-in"))
-        : resolve(msg("This device can't reach T3 Connect"));
+        ? resolve(
+            msg("{connect} did not accept this device's sign-in", {
+              connect: TRITONAI_CONNECT_NAME,
+            }),
+          )
+        : resolve(msg("This device can't reach {connect}", { connect: TRITONAI_CONNECT_NAME }));
     case "tunnel":
       // The relay already reached the host when this device fails on its own.
       return failure?.reason === "network" ||
         failure?.reason === "transport" ||
         failure?.reason === "timeout"
         ? resolve(msg("This device can't reach {host}'s tunnel", { host }))
-        : resolve(msg("T3 Connect could not reach {host}'s tunnel", { host }));
+        : resolve(
+            msg("{connect} could not reach {host}'s tunnel", {
+              connect: TRITONAI_CONNECT_NAME,
+              host,
+            }),
+          );
     case "server":
       return failure?.reason === "authentication" || failure?.reason === "permission"
-        ? resolve(msg("T3 Code on {host} did not accept this device", { host }))
-        : resolve(msg("T3 Code on {host} did not answer", { host }));
+        ? resolve(
+            msg("{product} on {host} did not accept this device", {
+              product: TRITONAI_APP_BASE_NAME,
+              host,
+            }),
+          )
+        : resolve(
+            msg("{product} on {host} did not answer", { product: TRITONAI_APP_BASE_NAME, host }),
+          );
   }
 }
 
@@ -173,11 +214,23 @@ function steps(
   );
   switch (located.cause) {
     case "offline":
-      return [resolve(msg("Connect this device to the internet. T3 Code reconnects on its own."))];
+      return [
+        resolve(
+          msg("Connect this device to the internet. {product} reconnects on its own.", {
+            product: TRITONAI_APP_BASE_NAME,
+          }),
+        ),
+      ];
     case "session_pending":
       return [
-        resolve(msg("Wait a moment. T3 Code retries on its own.")),
-        resolve(msg("If it keeps waiting, reload or restart T3 Code on this device.")),
+        resolve(
+          msg("Wait a moment. {product} retries on its own.", { product: TRITONAI_APP_BASE_NAME }),
+        ),
+        resolve(
+          msg("If it keeps waiting, reload or restart {product} on this device.", {
+            product: TRITONAI_APP_BASE_NAME,
+          }),
+        ),
       ];
     case "approval_pending": {
       const code =
@@ -205,7 +258,9 @@ function steps(
       ];
     }
     case "outdated":
-      return [resolve(msg("Update T3 Code on {host}.", { host }))];
+      return [
+        resolve(msg("Update {product} on {host}.", { product: TRITONAI_APP_BASE_NAME, host })),
+      ];
     case "clock_skew":
       return [
         resolve(
@@ -217,29 +272,51 @@ function steps(
     case "not_linked":
       return [
         resolve(
-          msg("Check that this device is signed in to the same T3 Connect account as the host."),
+          msg("Check that this device is signed in to the same {connect} account as the host.", {
+            connect: TRITONAI_CONNECT_NAME,
+          }),
         ),
         resolve(
-          msg("On {host}, open Settings > Sharing & access and turn T3 Connect on.", { host }),
+          msg("On {host}, open Settings > Sharing & access and turn {connect} on.", {
+            connect: TRITONAI_CONNECT_NAME,
+            host,
+          }),
         ),
       ];
     case "tunnel_pending":
-      return [resolve(msg("Wait a minute. T3 Code retries on its own.")), checkHost];
+      return [
+        resolve(
+          msg("Wait a minute. {product} retries on its own.", { product: TRITONAI_APP_BASE_NAME }),
+        ),
+        checkHost,
+      ];
     case "relay_error":
       return [
-        resolve(msg("Wait a few minutes. T3 Code retries on its own.")),
+        resolve(
+          msg("Wait a few minutes. {product} retries on its own.", {
+            product: TRITONAI_APP_BASE_NAME,
+          }),
+        ),
         resolve(msg("If it keeps failing, copy the diagnostics and report it.")),
       ];
     case "tunnel_not_enabled":
       return [
         resolve(
-          msg("On {host}, open Settings > Sharing & access and turn T3 Connect on.", { host }),
+          msg("On {host}, open Settings > Sharing & access and turn {connect} on.", {
+            connect: TRITONAI_CONNECT_NAME,
+            host,
+          }),
         ),
       ];
     case "released":
     case "tunnel_down":
       return [
-        resolve(msg("Make sure {host} is awake and T3 Code is running on it.", { host })),
+        resolve(
+          msg("Make sure {host} is awake and {product} is running on it.", {
+            product: TRITONAI_APP_BASE_NAME,
+            host,
+          }),
+        ),
         checkHost,
         resolve(
           msg(
@@ -250,7 +327,12 @@ function steps(
       ];
     case "origin_unreachable":
     case "invalid_response":
-      return [resolve(msg("Open or restart T3 Code on {host}.", { host })), checkHost];
+      return [
+        resolve(
+          msg("Open or restart {product} on {host}.", { product: TRITONAI_APP_BASE_NAME, host }),
+        ),
+        checkHost,
+      ];
     // The relay saw these on its way to the host, so the fix is on the host.
     case "dns":
     case "tls":
@@ -264,17 +346,25 @@ function steps(
   switch (located.hop) {
     case "device":
       return [
-        resolve(msg("Restart T3 Code on this device.")),
+        resolve(msg("Restart {product} on this device.", { product: TRITONAI_APP_BASE_NAME })),
         resolve(
           msg("If it keeps failing, remove {host} from this device and add it again.", { host }),
         ),
       ];
     case "relay":
       return failure?.reason === "authentication"
-        ? [resolve(msg("Sign out of T3 Connect and sign in again."))]
+        ? [
+            resolve(
+              msg("Sign out of {connect} and sign in again.", { connect: TRITONAI_CONNECT_NAME }),
+            ),
+          ]
         : [
             resolve(msg("Check this device's internet connection.")),
-            resolve(msg("A VPN, firewall, or ad blocker on this device can block T3 Connect.")),
+            resolve(
+              msg("A VPN, firewall, or ad blocker on this device can block {connect}.", {
+                connect: TRITONAI_CONNECT_NAME,
+              }),
+            ),
           ];
     case "tunnel":
       return failure?.reason === "network" ||
@@ -296,7 +386,12 @@ function steps(
             ),
           ]
         : [
-            resolve(msg("Make sure T3 Code is running on {host}.", { host })),
+            resolve(
+              msg("Make sure {product} is running on {host}.", {
+                product: TRITONAI_APP_BASE_NAME,
+                host,
+              }),
+            ),
             resolve(msg("Retry. If it keeps failing, copy the diagnostics.")),
           ];
   }
@@ -356,8 +451,6 @@ function helpSection(
   }
 }
 
-const T3_CONNECT_NAME = "T3 Connect";
-
 const HOP_ORDER = {
   relay: ["device", "relay", "tunnel", "server"],
   direct: ["device", "server"],
@@ -368,11 +461,11 @@ function hopLabel(hop: ConnectionHop, host: string, resolve: MFunctionType): str
     case "device":
       return resolve(msg("This device"));
     case "relay":
-      return T3_CONNECT_NAME;
+      return TRITONAI_CONNECT_NAME;
     case "tunnel":
       return resolve(msg("{host} tunnel", { host }));
     case "server":
-      return resolve(msg("T3 Code on {host}", { host }));
+      return resolve(msg("{product} on {host}", { product: TRITONAI_APP_BASE_NAME, host }));
   }
 }
 
@@ -429,7 +522,7 @@ export function presentConnectionDiagnosis(
   );
   add(
     resolve(msg("Route", { $context: "diagnostics field label" })),
-    relayPath ? "T3 Connect" : resolve(msg("Direct", { $context: "connection route" })),
+    relayPath ? TRITONAI_CONNECT_NAME : resolve(msg("Direct", { $context: "connection route" })),
   );
   add(resolve(msg("App version")), input.clientVersion);
   add(resolve(msg("Host version")), input.serverVersion);
@@ -453,7 +546,7 @@ const HOP_MARK = { ok: "ok", failed: "FAILED", unchecked: "not checked" } as con
 /** One plain-text block for bug reports. */
 export function connectionDiagnosisText(hostLabel: string, diagnosis: ConnectionDiagnosis): string {
   return [
-    `T3 Code connection to ${hostLabel}: ${diagnosis.headline}`,
+    `${TRITONAI_APP_BASE_NAME} connection to ${hostLabel}: ${diagnosis.headline}`,
     "",
     ...diagnosis.hops.map((hop) => `${hop.label}: ${HOP_MARK[hop.result]}`),
     "",

@@ -25,7 +25,7 @@
   "04ac2410d2cc0666": "Die Claude-Einstellungen dieses Projekts schalten den Auto-Modus ab.",
   "7e27789f5d58960e": "Die Claude-Einstellungen schalten den Auto-Modus ab.",
   "9bf017edd3847eb1": "Die Richtlinie von {organization} erlaubt keine Verbindungen von anderen Geräten.",
-  "ef9533bcc048f17b": "Die Richtlinie von {organization} erlaubt T3 Connect nicht.",
+  "c0364fa5dc7143a4": "Die Richtlinie von {organization} erlaubt {connect} nicht.",
   "986b0873f913a840": "Die Richtlinie von {organization} erlaubt keine Webhook-Aufgaben.",
   "eebc538e25b09fe2": "Die Richtlinie von {organization} erlaubt keinen Import von Browser-Cookies.",
   "7642a133db05f164": "Die Richtlinie von {organization} erlaubt nicht, die lokalen Server dieses Rechners auf anderen Geräten zu öffnen.",
@@ -37,7 +37,7 @@
   "a78eb961f5618e7f": "Auf diesem Rechner nicht installiert.",
   "4c34e647dc74b279": "Benötigt Zugriff auf den Schlüsselbund, um die Cookies zu lesen.",
   "a613ba1b6f32fc2c": "Kein Verschlüsselungsschlüssel in deinem Schlüsselbund. Melde dich einmal in diesem Browser an und versuche es dann erneut.",
-  "322d9662c37ead48": "Gib T3 Code in Systemeinstellungen → Datenschutz & Sicherheit den Festplattenvollzugriff und versuche es dann erneut.",
+  "4c2be1ae68a19c29": "Gib {product} in Systemeinstellungen → Datenschutz & Sicherheit den Festplattenvollzugriff und versuche es dann erneut.",
   "24fdd54c2321912a": "Beende zuerst den Browser, damit seine Cookie-Datenbank gelesen werden kann.",
   "1e3857bfd41528f6": "Der Import aus diesem Browser ist auf dieser Plattform nicht möglich.",
   "2bfa3f72b8bb8657": "Auf den System-Schlüsselbund konnte nicht zugegriffen werden. Stelle sicher, dass der Schlüsselbund deines Desktops läuft und entsperrt ist, und versuche es dann erneut.",
@@ -399,9 +399,9 @@
   "071ab90b0e0f5e76": "Wird komprimiert…",
   "2fb1845862c9a087": "Vor Ablauf des Caches automatisch komprimiert",
   "552d31d19f1df851": "Kontext vor dem Senden komprimiert",
-  "476ca970255eaea4": "Verknüpfe diese Umgebung mit T3 Connect, um eine öffentliche URL zu erhalten.",
-  "6b80f5b38a8f9950": "Nur dieser Computer kann diese Adresse aufrufen. Verknüpfe T3 Connect für eine öffentliche URL.",
-  "c5a7b1d3891dd0b8": "Funktioniert überall, wo die Adresse dieser Umgebung erreichbar ist, zum Beispiel über Tailscale oder deinen eigenen Proxy. Verknüpfe T3 Connect für eine öffentliche URL.",
+  "a0aa0102ea7cbc58": "Verknüpfe diese Umgebung mit {connect}, um eine öffentliche URL zu erhalten.",
+  "56db790265305284": "Nur dieser Computer kann diese Adresse aufrufen. Verknüpfe {connect} für eine öffentliche URL.",
+  "367387bee0d45974": "Funktioniert überall, wo die Adresse dieser Umgebung erreichbar ist, zum Beispiel über Tailscale oder deinen eigenen Proxy. Verknüpfe {connect} für eine öffentliche URL.",
   "3669395daf36fd33": "Auf diesem Server nicht mehr registriert",
   "fe513cf316e796e3": "Läuft als Teil anderer Workflows",
   "ccf00b97925efab3": "Wird von Hand gestartet",
@@ -432,66 +432,66 @@
   "1bb995dcec481554": "Genehmige dieses Gerät auf {host}. Dort wird der Code {verificationCode} angezeigt.",
   "8696a33219944832": "Der Autorisierungsnachweis für die WebSocket-Verbindung konnte nicht erstellt werden.",
   "5678f133a8631f7d": "Deine Cloud-Anmeldung hat sich geändert. Melde dich erneut an, um die Umgebung zu autorisieren.",
-  "d0973bed433a8585": "Warte, bis die Anmeldung bei T3 Connect geladen ist.",
+  "f4581585d2919f1f": "Warte, bis die Anmeldung bei {connect} geladen ist.",
   "b3120494e215abaf": "Der Autorisierungsnachweis für die Umgebung konnte nicht erstellt werden.",
   "960aa0b106793f99": "Der Autorisierungsschlüssel der Umgebung konnte nicht geladen werden.",
   "facb167869d93774": "Zeitüberschreitung beim Erneuern der Zugangsdaten der Umgebung.",
   "5f68899450a25421": "Dieser Client wird von diesem Server nicht unterstützt. Aktualisiere deine App oder verwende eine kompatible Version, um dich mit {host} zu verbinden.",
-  "64d380898f3dc4ee": "Dieser Client benötigt einen neueren Server. Aktualisiere T3 Code auf {host}, um dich zu verbinden.",
+  "6adc64a4fa4ab72b": "Dieser Client benötigt einen neueren Server. Aktualisiere {product} auf {host}, um dich zu verbinden.",
   "b7554d48eece78bf": "Dieses Gerät ist offline",
-  "ad2b3faedb0bd846": "Dieses Gerät lädt noch seine T3-Connect-Anmeldung",
+  "e026b8ace0b66fdf": "Dieses Gerät lädt noch seine {connect}-Anmeldung",
   "150d1298d7e12a18": "{host} wartet darauf, dass jemand dieses Gerät genehmigt",
-  "64e8bf8f894e8d4b": "{host} verwendet eine ältere T3-Code-Version",
+  "c983d5d2f9bc7d4c": "{host} verwendet eine ältere {product}-Version",
   "7978b128f836c1ca": "Die Uhr dieses Geräts geht falsch",
-  "26f98026953e6835": "{host} ist nicht mit deinem T3-Connect-Konto verknüpft",
-  "df82277b5fdf21ad": "T3 Connect hat einen Fehler zurückgegeben",
+  "ac0207f29a169e3f": "{host} ist nicht mit deinem {connect}-Konto verknüpft",
+  "09e092130dc2cc1a": "{connect} hat einen Fehler zurückgegeben",
   "d2c536acf6fef486": "Der Tunnel von {host} wird noch eingerichtet",
-  "4e554b7a57549e72": "T3 Connect ist für {host} nicht aktiviert",
+  "9e4eb8c7a70b42f5": "{connect} ist für {host} nicht aktiviert",
   "919dcd4227cf751a": "Der Tunnel von {host} ist offline",
-  "34e205f55d30b081": "Der Tunnel funktioniert, aber T3 Code auf {host} hat nicht geantwortet",
-  "ff444db47a6c5d7b": "T3 Code auf {host} hat eine unerwartete Antwort gesendet",
+  "acd3a646dbfe8ee9": "Der Tunnel funktioniert, aber {product} auf {host} hat nicht geantwortet",
+  "e87de2f705e16df0": "{product} auf {host} hat eine unerwartete Antwort gesendet",
   "382dbe658dff5a11": "Die Tunneladresse von {host} konnte nicht aufgelöst werden",
   "7b15ef746f8fe359": "Sichere Verbindung zum Tunnel von {host} fehlgeschlagen",
   "6545cbf2f3aca443": "Der Tunnel von {host} hat die Verbindung abgelehnt",
   "67ae479adb01ae59": "{host} hat nicht rechtzeitig geantwortet",
   "8fbb34f526bbc90b": "Dieses Gerät konnte die Verbindung nicht vorbereiten",
-  "9b002359b7126d14": "T3 Connect hat die Anmeldung dieses Geräts nicht akzeptiert",
-  "fbd2d87881e54615": "Dieses Gerät kann T3 Connect nicht erreichen",
+  "88a5f29c30d42dd1": "{connect} hat die Anmeldung dieses Geräts nicht akzeptiert",
+  "9b68ebb1b2efcf15": "Dieses Gerät kann {connect} nicht erreichen",
   "7ac7d2bd5d3c3b74": "Dieses Gerät kann den Tunnel von {host} nicht erreichen",
-  "9cf0001d0c442fe2": "T3 Connect konnte den Tunnel von {host} nicht erreichen",
-  "e7d37a933a7e89f5": "T3 Code auf {host} hat dieses Gerät nicht akzeptiert",
-  "b7e1fa98dd44a903": "T3 Code auf {host} hat nicht geantwortet",
+  "ae3be16457844b74": "{connect} konnte den Tunnel von {host} nicht erreichen",
+  "c29add59957a9f41": "{product} auf {host} hat dieses Gerät nicht akzeptiert",
+  "98075d9568b31663": "{product} auf {host} hat nicht geantwortet",
   "5d11910833c27d35": "Prüfe auf {host} Einstellungen > Freigabe & Zugriff oder führe `t3 connect status` aus.",
-  "b73e30d8d9cf80ae": "Verbinde dieses Gerät mit dem Internet. T3 Code verbindet sich von selbst neu.",
-  "c8a0daf6db0928f3": "Warte einen Moment. T3 Code versucht es von selbst erneut.",
-  "25bb53e6f08b6ce6": "Wenn es weiter wartet, lade T3 Code auf diesem Gerät neu oder starte es neu.",
+  "7d6296551e5c0063": "Verbinde dieses Gerät mit dem Internet. {product} verbindet sich von selbst neu.",
+  "b1d3834ac3aac95c": "Warte einen Moment. {product} versucht es von selbst erneut.",
+  "0958cb4d2811bfa6": "Wenn es weiter wartet, lade {product} auf diesem Gerät neu oder starte es neu.",
   "570aaeb32dc600a7": "Öffne auf einem Gerät, das bereits mit {host} verbunden ist, Einstellungen > Freigabe & Zugriff und genehmige das Gerät mit dem Code {code}.",
   "08a2d57d02f30799": "Öffne auf einem Gerät, das bereits mit {host} verbunden ist, Einstellungen > Freigabe & Zugriff und genehmige dieses Gerät.",
   "9cc57bb41f513f35": "Oder führe `t3 auth connect-device approve {code}` auf {host} aus.",
-  "6c043146ff104471": "Aktualisiere T3 Code auf {host}.",
+  "d7d53e2e3bb3c912": "Aktualisiere {product} auf {host}.",
   "3c35e0980e06bfa6": "Aktiviere automatisches Datum und Uhrzeit auf diesem Gerät und auf {host} und versuche es dann erneut.",
-  "0f441d0e53f2e965": "Prüfe, ob dieses Gerät beim selben T3-Connect-Konto angemeldet ist wie der Host.",
-  "1e02d6062710ffb3": "Öffne auf {host} Einstellungen > Freigabe & Zugriff und aktiviere T3 Connect.",
-  "3ca9e905a0e76944": "Warte eine Minute. T3 Code versucht es von selbst erneut.",
-  "62d01449990d28a4": "Warte ein paar Minuten. T3 Code versucht es von selbst erneut.",
+  "fe43767f810a9aa6": "Prüfe, ob dieses Gerät beim selben {connect}-Konto angemeldet ist wie der Host.",
+  "09f9f08c247f5d02": "Öffne auf {host} Einstellungen > Freigabe & Zugriff und aktiviere {connect}.",
+  "86ecaacbf2d5b21f": "Warte eine Minute. {product} versucht es von selbst erneut.",
+  "d9a3ba482676c3f0": "Warte ein paar Minuten. {product} versucht es von selbst erneut.",
   "6c9d04c73fe1eb63": "Wenn es weiter fehlschlägt, kopiere die Diagnosedaten und melde den Fehler.",
-  "6671e2adfb0e35b3": "Stelle sicher, dass {host} wach ist und T3 Code darauf läuft.",
+  "fae3e38607fc63d7": "Stelle sicher, dass {host} wach ist und {product} darauf läuft.",
   "3c988e8ceac72484": "Ein VPN oder Tailscale-Exit-Node auf {host} kann den Tunnel blockieren (Port 7844). Deaktiviere ihn oder lass den Tunnel zu.",
-  "b5aacc0b9163c0e3": "Öffne T3 Code auf {host} oder starte es neu.",
+  "2c575959f29ce5d9": "Öffne {product} auf {host} oder starte es neu.",
   "a80f88e893129bd9": "Stelle sicher, dass {host} wach und online ist.",
-  "a11d4c010567faac": "Starte T3 Code auf diesem Gerät neu.",
+  "7a633ac03fe65f71": "Starte {product} auf diesem Gerät neu.",
   "6a1d53c7bee371aa": "Wenn es weiter fehlschlägt, entferne {host} von diesem Gerät und füge es erneut hinzu.",
-  "41dd22a83e2fa219": "Melde dich bei T3 Connect ab und wieder an.",
+  "8dae874a3bbd4f9f": "Melde dich bei {connect} ab und wieder an.",
   "a569ba31753e80a3": "Prüfe die Internetverbindung dieses Geräts.",
-  "74d36a4b4a67340f": "Ein VPN, eine Firewall oder ein Werbeblocker auf diesem Gerät kann T3 Connect blockieren.",
+  "ab2867f43485341c": "Ein VPN, eine Firewall oder ein Werbeblocker auf diesem Gerät kann {connect} blockieren.",
   "13d74302502bdb92": "Ein VPN, eine Firewall oder ein DNS-Filter auf diesem Gerät kann den Tunnel blockieren.",
   "6538d9af1dc853bc": "Versuche ein anderes Netzwerk oder füge eine direkte Route hinzu, etwa eine Tailscale-Adresse.",
   "e950948b20d099cf": "Die Anmeldung dieses Geräts bei {host} ist abgelaufen oder wurde widerrufen. Kopple es erneut mit einem neuen Kopplungslink von {host}.",
-  "964a38e20cc7ecda": "Stelle sicher, dass T3 Code auf {host} läuft.",
+  "ba874b2f0b7a0ab7": "Stelle sicher, dass {product} auf {host} läuft.",
   "00fcb4f22434502b": "Versuche es erneut. Wenn es weiter fehlschlägt, kopiere die Diagnosedaten.",
   "589f3050d8371c67": "Dieses Gerät",
   "f8561e25d9a3d132": "Tunnel von {host}",
-  "11e2222747466460": "T3 Code auf {host}",
+  "9e50180741b4a42c": "{product} auf {host}",
   "3d1e8943c6f1623f": "Ursache",
   "68c94644988bb4d7": "HTTP-Status",
   "c86eb684e1531ef8": "Versuche",
@@ -505,7 +505,7 @@
   "bc24c300d53d61c5": "{host} hat auf keiner gespeicherten Route geantwortet.",
   "b0dd3cd876937ca8": "Verbindungsprofil {connectionId} ist nicht verfügbar.",
   "5ce46783e79ca9d1": "Zugangsdaten der Verbindung {connectionId} sind nicht verfügbar.",
-  "b39d1428ec8b23f5": "Unter dieser Adresse läuft jetzt eine andere T3 Code-Installation ({actual}, nicht {expected}). Entferne diese Verbindung und füge sie erneut hinzu.",
+  "da362b52d8c149f3": "Unter dieser Adresse läuft jetzt eine andere {product}-Installation ({actual}, nicht {expected}). Entferne diese Verbindung und füge sie erneut hinzu.",
   "ea0d3e4e51d5706f": "Die Zugangsdaten der Umgebung sind ungültig.",
   "7283ebfd16d09677": "Die Zugangsdaten der Umgebung gewähren nicht den erforderlichen Zugriff.",
   "d3e9a9cb543b4b7b": "Die Umgebung hat die Authentifizierungsanfrage abgelehnt.",
@@ -514,15 +514,15 @@
   "94c2caab0a9d17a6": "Die Umgebung konnte die Verbindung nicht autorisieren.",
   "d084f7f88e5bf041": "{host} war {seconds} s lang eingefroren",
   "ca97b6934f016952": "Die CPU ist überlastet (Last {load} auf {cpuCount} Kernen).",
-  "93e37fedae7eaa5b": "T3 Code auf {host} war zu beschäftigt, um zu antworten.",
+  "9db06058e5215f31": "{product} auf {host} war zu beschäftigt, um zu antworten.",
   "5c5941732d5dfac6": "Die Kopplungsdaten sind ungültig.",
   "b8ca23ad7dda376e": "Diese Adresse führt zu {host}, einem anderen Rechner. Füge sie stattdessen als eigene Umgebung hinzu.",
   "0c0150a90b582a7a": "Die URL der Umgebung ist ungültig.",
   "693cb5c4fb40f109": "Nur gespeicherte Bearer-Umgebungen können bearbeitet werden.",
   "5f5844b910cb1544": "Die gespeicherten Bearer-Zugangsdaten sind nicht verfügbar.",
   "51b0133f1ed3cf5c": "Die Bezeichnung der Umgebung darf nicht leer sein.",
-  "3aa15bfbe1920376": "Aktualisiere T3 Code auf {host} manuell; es kann sich nicht selbst aktualisieren.",
-  "71907f57b7ec64d5": "{host} ist nicht mit einer kompatiblen T3-Code-Version zurückgekommen.",
+  "403579ae9cc0f1d0": "Aktualisiere {product} auf {host} manuell; es kann sich nicht selbst aktualisieren.",
+  "3f30854f6cc659bb": "{host} ist nicht mit einer kompatiblen {product}-Version zurückgekommen.",
   "e77ac580a4ddcd3b": "Verfügbar",
   "a980c44b06fc7b26": "Offline",
   "fef710ef9d9e365d": "Verbinde...",
@@ -605,9 +605,9 @@
   "d49350357e471652": "Das Relay hat die authentifizierte Anfrage abgelehnt.",
   "bf1d32ae01074154": "Das Relay hat einen abgelaufenen Nachweis für die Umgebungsverknüpfung abgelehnt.",
   "e56b0fb1b1550445": "Das Relay hat den Nachweis für die Umgebungsverknüpfung abgelehnt ({reason}).",
-  "4145793647e296fe": "Das Relay hat keine aktive Verknüpfung für diese Umgebung. Falls sie bei T3 Connect abgemeldet wurde, verknüpfe sie auf diesem Rechner erneut.",
-  "10c07be640be8c23": "Der T3-Connect-Tunnel der Umgebung wird noch eingerichtet.",
-  "08c3ae49e073cdc8": "Diese Umgebung ist nur zum Veröffentlichen von Agentenaktivität verknüpft und kann daher keine Verbindungen annehmen. Öffne auf diesem Computer Einstellungen > Freigabe & Zugriff und aktiviere T3 Connect.",
+  "a727a8ad951030f1": "Das Relay hat keine aktive Verknüpfung für diese Umgebung. Falls sie bei {connect} abgemeldet wurde, verknüpfe sie auf diesem Rechner erneut.",
+  "a1551dedda46bdf7": "Der {connect}-Tunnel der Umgebung wird noch eingerichtet.",
+  "7a429165bd07e818": "Diese Umgebung ist nur zum Veröffentlichen von Agentenaktivität verknüpft und kann daher keine Verbindungen annehmen. Öffne auf diesem Computer Einstellungen > Freigabe & Zugriff und aktiviere {connect}.",
   "a4429a85fbe329d7": "Das Relay hat die Verbindungsanfrage der Umgebung abgelehnt ({reason}).",
   "745e4a36c4216140": "Das Relay hat die Verbindungsanfrage der Umgebung abgelehnt.",
   "c406def16dbd8691": "Das Relay konnte den Endpunkt der Umgebung nicht erreichen ({reason}).",
@@ -622,7 +622,7 @@
   "d4258d4b87cf0ab1": "Im Relay ist ein interner Fehler aufgetreten ({reason}).",
   "796de796c15cf68f": "Zeitüberschreitung des Relays vor Abschluss der Anfrage (HTTP 504). Versuche es in ein paar Minuten erneut. Wenn es weiter fehlschlägt, kopiere beim Melden die Trace-ID.",
   "34e963f61ae55b28": "Das Relay hat unerwartet HTTP {status} zurückgegeben.",
-  "e17ef8aff174e6fe": "Eine Weile offline, daher wurde der T3-Connect-Tunnel entfernt. Starte T3 Code auf diesem Computer und aktualisiere es auf die neueste Version, um die Verbindung wiederherzustellen.",
+  "f849848f0e622f4c": "Eine Weile offline, daher wurde der {connect}-Tunnel entfernt. Starte {product} auf diesem Computer und aktualisiere es auf die neueste Version, um die Verbindung wiederherzustellen.",
   "e07aeb67f54ee2c4": "Der DPoP-Nachweisschlüssel des Relays konnte nicht geladen werden.",
   "0d7264480ef70038": "Zeitüberschreitung beim Austausch des DPoP-Zugriffstokens des Relays.",
   "b396dce04e615665": "Zeitüberschreitung beim Auflisten der Relay-Umgebungen.",
@@ -701,7 +701,7 @@
   "a242fe71fb5f579e": "{count} KB",
   "dda5dec2ba19575c": "{count, plural, one {{count} Byte} other {{count} Bytes}}",
   "133aaa0f98c2ea49": "„{name}“ überschreitet das Anhanglimit von {size}.",
-  "16ebaeabe59a4857": "Diese Umgebung war mit diesem Konto über T3 Connect nicht erreichbar.",
+  "52213c0b18cca87f": "Diese Umgebung war mit diesem Konto über {connect} nicht erreichbar.",
   "7e19512f1ce2b686": "Die Versionen der Geräte-Tools wurden nicht geprüft.",
   "7bdc8e41c92e24b7": "Geräte-Hub",
   "7c2dbfeeb5981501": "Agenten-Tools",
@@ -711,7 +711,7 @@
   "28d9a7709f6be166": "Die Versionen wurden nicht geprüft. Verbinde den Host neu und prüfe die Versionen.",
   "bb86986ccd77751a": "Update ausstehend. Die erforderlichen Tools werden bei der nächsten Verwendung automatisch installiert. Der Host braucht Netzwerkzugriff; eine ältere Installation wird nicht als Ersatz verwendet.",
   "27120a57b27c8f12": "Erforderliche Tools werden bei Bedarf automatisch installiert. Das Prüfen der Versionen installiert oder startet nichts.",
-  "69c618154e02084f": "Der T3-Server dieser Umgebung wählt die Versionen der Geräte-Tools für sich und seine SSH-Hosts selbst. Aktualisiere diesen Server, um neuere Tool-Versionen zu erhalten; ein Update nur deines Browsers oder der mobilen App aktualisiert keinen Remote-Server.",
+  "9d98c7b2d12c1bc8": "Der {product}-Server dieser Umgebung wählt die Versionen der Geräte-Tools für sich und seine SSH-Hosts selbst. Aktualisiere diesen Server, um neuere Tool-Versionen zu erhalten; ein Update nur deines Browsers oder der mobilen App aktualisiert keinen Remote-Server.",
   "2f7a7712ac730d09": "Kein DPoP-Signierer verfügbar, um die Anfrage an die Umgebung zu autorisieren.",
   "2271933ad114dfd2": "Der Autorisierungsnachweis für die Anfrage an die Umgebung konnte nicht erstellt werden.",
   "63691126fe3aa03a": "Die Umgebung ist nicht verbunden.",
@@ -778,8 +778,8 @@
   "aabe73e973995bf4": "Pfad: {path}",
   "261682788ab9a3ac": "Umgebung: {environment}",
   "bac5ef48aafb20b1": "Dadurch werden {count} gruppierte Projekteinträge entfernt.",
-  "3e46fbf3eadf0745": "Diese Threads und alle archivierten Threads werden aus T3 Code gelöscht. Anbietersitzungen bleiben erhalten.",
-  "1a50cbc984f8fe1c": "Alle archivierten Threads werden aus T3 Code gelöscht. Anbietersitzungen bleiben erhalten.",
+  "5a9ed7a2fe4afc1c": "Diese Threads und alle archivierten Threads werden aus {product} gelöscht. Anbietersitzungen bleiben erhalten.",
+  "1687b8a0439464c8": "Alle archivierten Threads werden aus {product} gelöscht. Anbietersitzungen bleiben erhalten.",
   "4f076ebbf1c8846e": "Dadurch werden nur die Projekteinträge entfernt, nicht die Dateien auf der Festplatte.",
   "19b8f3ad79efb9e1": "Andere Einträge in diesem gruppierten Projekt sind nicht betroffen.",
   "2207c69b042b2e37": "Diese Aktion kann nicht rückgängig gemacht werden.",
@@ -888,7 +888,7 @@
   "ade585910165bb52": "Konfigurierter Hook",
   "e94aa66471dae6aa": "Warum werde ich das gefragt?",
   "228a325b5708e675": "Vollzugriff überspringt Genehmigungen, aber eine Nachfrageregel in den Einstellungen des Agenten trifft auf diese Aktion zu, daher fragt er trotzdem. Entferne diese Regel oder schränke sie ein, um diese Nachfragen zu beenden.",
-  "3f9101f696c738a8": "Vollzugriff überspringt Genehmigungen, aber der Agent hält trotzdem für einige eigene Sicherheitsprüfungen an, die keine Einstellung überspringen kann, etwa beim Löschen eines Pfads, den er nicht prüfen kann. T3 Code kann diese nicht abschalten. Prüfe also die Anfrage und genehmige sie, wenn sie deinen Erwartungen entspricht.",
+  "5644cecb89337457": "Vollzugriff überspringt Genehmigungen, aber der Agent hält trotzdem für einige eigene Sicherheitsprüfungen an, die keine Einstellung überspringen kann, etwa beim Löschen eines Pfads, den er nicht prüfen kann. {product} kann diese nicht abschalten. Prüfe also die Anfrage und genehmige sie, wenn sie deinen Erwartungen entspricht.",
   "508591c3b632b254": "{count, plural, one {In {count} Tag} other {In {count} Tagen}}",
   "b6e3cd6c7a081b8c": "{count, plural, one {In {count} Stunde} other {In {count} Stunden}}",
   "3b8e428bf67b3a2d": "{count, plural, one {In {count} Minute} other {In {count} Minuten}}",
@@ -1134,9 +1134,9 @@
   "45fdf7cb16c83b75": "Relay ansehen",
   "566b6a4f83192c13": "Die Konnektivität des verwalteten Relays prüfen.",
   "725b0d37325acdff": "Relay verwalten",
-  "61c9874c98415329": "Relay-Einstellungen ändern oder T3 Connect trennen.",
+  "af650c0da8c78e90": "Relay-Einstellungen ändern oder {connect} trennen.",
   "3c85ec9cc2a6d25c": "Relay konfigurieren (Admin)",
-  "7f979acc0e1ee320": "T3 Connect einrichten oder ersetzen, einschließlich der vertrauenswürdigen Stelle, die Kopplungsdaten ausstellt.",
+  "3cd2903a63b83992": "{connect} einrichten oder ersetzen, einschließlich der vertrauenswürdigen Stelle, die Kopplungsdaten ausstellt.",
   "cea8105b6e4e1703": "Verbinde dich mit dieser Umgebung, um die Berechtigungen dieser Sitzung zu sehen.",
   "3e5da15fb9653bc6": "Diese Umgebung hat deine Sitzung nicht akzeptiert. Verbinde dich erneut, um es noch einmal zu versuchen.",
   "7f2181cbb5edc3f3": "Deine Berechtigungen konnten nicht überprüft werden. Wird automatisch erneut versucht.",
@@ -1164,12 +1164,12 @@
   "84574fdbc300e71f": "{name} (Setup, beim Erledigen)",
   "8113ce8cc5b8714a": "{name} (Setup)",
   "305480cd87405b73": "{name} (beim Erledigen)",
-  "0553a5ffe0a59780": "Dieser Prompt ist länger als {maxLength} Zeichen, daher hat T3 Code ihn nicht geöffnet.",
-  "5d559770ea1ee096": "Dieser Prompt enthielt nur unsichtbare Zeichen und ist daher möglicherweise schädlich. T3 Code hat ihn nicht geöffnet.",
-  "4410caad205bcac7": "Dieser Link verweist auf einen Pull Request, den T3 Code nicht lesen kann.",
+  "625345cf0a72c827": "Dieser Prompt ist länger als {maxLength} Zeichen, daher hat {product} ihn nicht geöffnet.",
+  "cef185469f7b98fb": "Dieser Prompt enthielt nur unsichtbare Zeichen und ist daher möglicherweise schädlich. {product} hat ihn nicht geöffnet.",
+  "fd493b43ccae7641": "Dieser Link verweist auf einen Pull Request, den {product} nicht lesen kann.",
   "df1915cc1c939ef9": "Dieser Link enthält keinen Prompt.",
-  "6024bfa21d5b2f40": "Dieser Link verweist auf ein Repository, das T3 Code nicht lesen kann.",
-  "207267a58d3542ba": "Wenn du stoppst, sendet {environment} die Aufnahme an OpenRouter. OpenRouter wählt aus, wer dein Modell ausführt. T3 fordert keine Datenspeicherung an; dein OpenRouter-Konto erlaubt möglicherweise eine Speicherung aus Sicherheitsgründen.",
+  "283eb71b0c1b3f0c": "Dieser Link verweist auf ein Repository, das {product} nicht lesen kann.",
+  "81d01b1147f42e7f": "Wenn du stoppst, sendet {environment} die Aufnahme an OpenRouter. OpenRouter wählt aus, wer dein Modell ausführt. {product} fordert keine Datenspeicherung an; dein OpenRouter-Konto erlaubt möglicherweise eine Speicherung aus Sicherheitsgründen.",
   "81b64c298285297c": "Wenn du stoppst, sendet {environment} deine Aufnahme und Vokabelhinweise, einschließlich Projektnamen, an {provider}.",
   "615ce9f2edf7208f": "Pull Request verknüpfen",
   "4ece383dad280e57": "Pull Requests verknüpfen",
@@ -1589,7 +1589,7 @@
   "67051e1797a303c8": "Gespeicherte Browsereinstellungen konnten nicht geladen werden.",
   "822f2a1b8c0a799e": "Der integrierte Browser ist in dieser Laufzeitumgebung nicht verfügbar.",
   "19eb7450f158369f": "Links können nicht geöffnet werden.",
-  "ef24f1aa3b4962b0": "Der Verknüpfungsstatus von T3 Connect konnte nicht gelesen werden.",
+  "b3753836ddaafdb3": "Der Verknüpfungsstatus von {connect} konnte nicht gelesen werden.",
   "e07c02ee1f862cbc": "Der DPoP-Schlüsselspeicher konnte nicht geöffnet werden.",
   "be3030ffedc152a6": "Der DPoP-Schlüssel konnte nicht gelesen werden.",
   "4c858a862b13555c": "Der DPoP-Schlüssel konnte nicht geschrieben werden.",
@@ -1614,22 +1614,22 @@
   "e438613cacb4471b": "Umgebung nicht erreichbar: {detail}",
   "39e4b7beb3fa5c3a": "Der Cloud-Verknüpfungsstatus der Umgebung konnte nicht gelesen werden.",
   "b23ebc612a0d8111": "Cloud-Verknüpfungsstatus der Umgebung konnte nicht gelesen werden: {detail}",
-  "6083a71cfbcd72c0": "T3 Connect konnte nicht geprüft werden.",
-  "ce2c1bf2056bf45e": "T3 Connect konnte nicht geprüft werden: {detail}",
+  "da63ba635517c4b6": "{connect} konnte nicht geprüft werden.",
+  "ffe3ba71aa424a7d": "{connect} konnte nicht geprüft werden: {detail}",
   "6898e8cf7d36ee4a": "Die Cloud-Einstellungen der Umgebung konnten nicht aktualisiert werden.",
   "d483dc58ae9695bf": "Cloud-Einstellungen der Umgebung konnten nicht aktualisiert werden: {detail}",
   "74dcbea91099bd6f": "Die Verknüpfung der Umgebung mit der Cloud konnte nicht gelöst werden.",
   "d87e1ac843ebe37f": "Die Cloud-Verknüpfung der Umgebung konnte nicht aufgehoben werden: {detail}",
-  "2ac809c51fe3e984": "Lokal getrennt, aber T3 Connect hat nicht bestätigt, dass diese Umgebung entfernt wurde",
+  "96aa3f4e8a5275b6": "Lokal getrennt, aber {connect} hat nicht bestätigt, dass diese Umgebung entfernt wurde",
   "413f1a76e506153c": "{name} ist nicht konfiguriert.",
   "805bc9a909bbb382": "{url} fehlgeschlagen",
   "01da8c5b0a52e84a": "Der Nachweis für die Umgebungsverknüpfung konnte nicht abgerufen werden.",
   "20732c0363a295a8": "Verknüpfungsnachweis der Umgebung konnte nicht abgerufen werden: {detail}",
   "78bf018d20589722": "Der Relay-Zugriff der Umgebung konnte nicht konfiguriert werden.",
   "a5e3ff0d1a60b766": "Relay-Zugriff der Umgebung konnte nicht konfiguriert werden: {detail}",
-  "f114d7eeba92999a": "Zeitüberschreitung bei T3 Connect. Versuche es erneut.",
-  "579aa59f3ebfa0f5": "T3 Connect ist nicht erreichbar. Prüfe dein Netzwerk.",
-  "5d3727cbd7242151": "T3 Connect ist nicht verfügbar. Versuche es erneut.",
+  "2cd803deb4f41a6e": "Zeitüberschreitung bei {connect}. Versuche es erneut.",
+  "e78e44c1d9fe83df": "{connect} ist nicht erreichbar. Prüfe dein Netzwerk.",
+  "b5bfbcc399f4351a": "{connect} ist nicht verfügbar. Versuche es erneut.",
   "6de670df36f88914": "Could not update {connectName} access.",
   "895116bb46148dd5": "{message} Trace-ID: {traceId}",
   "873e2a1a72cea911": "Could not update {connectName}",
@@ -1805,7 +1805,7 @@
   "94d640e2a0d2e849": "Nebenchats können keine Nebenchats starten.",
   "3208297e5c0ed324": "Subagenten-Threads können keine Nebenchats starten.",
   "cbf94e4eba3e039f": "Nebenchats sind noch nicht bereit. Versuche es gleich noch einmal.",
-  "2dc0997e37a2287f": "Aktualisiere den T3-Code-Server dieser Umgebung, um Nebenchats zu nutzen.",
+  "0008675e485c269d": "Aktualisiere den {product}-Server dieser Umgebung, um Nebenchats zu nutzen.",
   "98f445984c075971": "Nebenchats sind nach der ersten Nachricht verfügbar.",
   "e9cf5c708ad52a85": "Verfügbar, sobald der Worktree des Threads eingerichtet ist.",
   "6b1c0d7732da6648": "Kontext konnte nicht komprimiert werden.",
@@ -2134,7 +2134,7 @@
   "2c7dd1701c1e4878": "Der Anbieter hat Dateiinhalt ohne Diff aufgezeichnet.",
   "7af7238975f15a8f": "Code wird geladen...",
   "c53cf4b26ec0586d": "Rechner, {label}",
-  "0c01f791ecef34ad": "T3-Code-Umgebung",
+  "fc854c71e39ab214": "{product}-Umgebung",
   "6ba599e5a409f99d": "Rechner nicht in dieser App",
   "5535e67982c7367c": "Cloud-VM",
   "f48912705512b192": "Linux/WSL",
@@ -2256,9 +2256,9 @@
   "809d74fd98dd8b0f": "Feature-Branch auschecken & fortfahren",
   "88b4d905ceab8dd2": "Stern wird vergeben…",
   "a3b65ac8567c151f": "Danke für den Stern!",
-  "eaaab38a83bf32cf": "Das hilft T3 Code wirklich beim Wachsen.",
+  "b67829b74c0d015d": "Das hilft {product} wirklich beim Wachsen.",
   "627b9319f42ac2d5": "GitHub öffnen",
-  "a76da92cec318964": "Gefällt dir T3 Code?",
+  "46ce3c997bea1ddb": "Gefällt dir {product}?",
   "7ffe3705e7b0ed0b": "Gib uns einen Stern auf GitHub und lass es uns wissen!",
   "4c58cf06d9a4496c": "Stern auf GitHub",
   "5bbf199afe39d5e1": "Verwerfen",
@@ -2266,7 +2266,15 @@
   "ae659281075cedc6": "Kein Computer verbunden",
   "3ad17519c118edf8": "Schalte ihn wieder ein oder verbinde einen anderen Computer.",
   "1fa714c0c7855545": "Deine Agenten laufen auf deinem Computer.",
-  "5ba39b13f1bfe4f5": "Deine Agenten laufen auf deinem Computer. Starte dort zuerst T3 Code.",
+  "3163b4d1243aa409": [
+    "Deine Agenten laufen auf deinem Computer. Starte dort zuerst ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "."
+  ],
   "0e2f68b7c6915c72": "Umgebungen öffnen",
   "6b4bbecf3df324fa": "Anmeldung wiederholen",
   "83be7aade7ff6360": "Angemeldet",
@@ -2274,23 +2282,27 @@
   "665d27df5960e6b2": "Warte auf deinen Computer…",
   "c65de112b48a66ed": "Kopplungslink hinzufügen",
   "bc8ab792af1d656f": "Auf deinem Computer ausführen:",
-  "0ba14e4e920cfa00": "Oder lade die Desktop-App herunter",
-  "0e79b7a6508a6286": "Dann",
-  "363b9991fa23d36b": [
-    "Überspringe die Installation, wenn du ",
+  "a0d493ad768ec34e": [
+    "Install ",
     {
-      "t": "code",
       "i": 1,
-      "c": "t3"
+      "k": "_gt_value_1",
+      "v": "v"
     },
-    " bereits hast. Wenn",
+    " with the",
     " ",
     {
-      "t": "code",
+      "t": "a",
       "i": 2,
+      "c": "TritonAI Installer"
+    },
+    ", then turn on the ",
+    {
+      "t": "code",
+      "i": 3,
       "c": "t3"
     },
-    " nach der Installation nicht gefunden wird, füge den Ordner, den das Installationsprogramm nennt, zu deinem PATH hinzu."
+    " command in Settings → About. Then run:"
   ],
   "87b24d00c08f54bb": "Tastenkürzel-Datei kann nicht geöffnet werden",
   "0ee16208cbfcdbf4": "Unbekannter Fehler beim Öffnen der Datei.",
@@ -2896,7 +2908,7 @@
   "e171ad5dd254389e": "Die SSH-Umgebung konnte nicht vorbereitet werden: {message}",
   "e0465384c9425d24": "Die SSH-Umgebung hat keine Kopplungsdaten ausgestellt.",
   "69c97cece949d88c": "Dieser Host erreicht {label}, einen anderen Rechner. Füge ihn stattdessen als eigene Umgebung hinzu.",
-  "2e79897eb713ed26": "{label} verwendet T3 Code {serverVersion}, dieser Desktop aber {appVersion}, und der Server konnte die Kopplung nicht annehmen. Starte den T3-Server auf {label} neu, damit er {appVersion} verwendet, und versuche es dann erneut.",
+  "07ed09b50f2a955e": "{label} verwendet {product} {serverVersion}, dieser Desktop aber {appVersion}, und der Server konnte die Kopplung nicht annehmen. Starte den {product}-Server auf {label} neu, damit er {appVersion} verwendet, und versuche es dann erneut.",
   "402f8f6913167865": "Sign in to TritonAI Harness Cloud to connect this environment.",
   "8b9c55728ff6feaa": "The TritonAI Harness Cloud session is unavailable.",
   "4701a911bb621b61": "Die primären Anmeldedaten des Desktops konnten nicht geladen werden: {cause}",
@@ -2964,7 +2976,7 @@
   "4d914be9dfe6b924": "{name} ohne ersten Commit erstellt",
   "01c37ddc7489a372": "{error} Das Projekt liegt in {path}.",
   "22beed0f82b431e3": "{error} Es erscheint in der Seitenleiste, sobald dieser Client aufgeholt hat.",
-  "ee8d5e90fd58f838": "T3 Code konnte das Projekt nicht hinzufügen.",
+  "02ddfccbaef205f4": "{product} konnte das Projekt nicht hinzufügen.",
   "138dd2315e3b4853": "Verbinde die ausgewählte Umgebung und versuche es erneut.",
   "dc8fdfd5ac8c8080": "Verbinde {environment} und versuche es erneut.",
   "6c2742bb85832341": "{title} in der aktuellen Umgebung",
@@ -3123,7 +3135,7 @@
     " neu, um die Einstellungen zu ändern."
   ],
   "247e01cc01583645": "Vorschau nur auf dem Desktop",
-  "075aa3cad9e5bf40": "Öffne T3 Code in der Desktop-App, um die App-Vorschau zu nutzen.",
+  "108b1082c747aa47": "Öffne {product} in der Desktop-App, um die App-Vorschau zu nutzen.",
   "25b9aae7f44e4030": "{mode, select, system {Darstellung: System} light {Darstellung: Hell} other {Darstellung: Dunkel}}",
   "17f073df6022e405": "Mikrofon {number}",
   "3868d914611023ac": "Die Sprachtranskription ist nicht vorbereitet.",
@@ -3184,12 +3196,12 @@
   "e71bfc7a6006dca6": "Diese Seite in einem eigenen Fenster öffnen",
   "147e1c24a9bfe814": "Zu deiner Sicherheit können Agenten-Anmeldungen nicht innerhalb einer anderen Website genehmigt werden.",
   "b7c16cd545874d5d": "Anmeldung konnte nicht geladen werden",
-  "224d70734b826737": "Die T3-Connect-Anmeldung wurde nicht geladen. Prüfe deine Verbindung und versuche es erneut.",
+  "a70b0bcdfffebc25": "Die {connect}-Anmeldung wurde nicht geladen. Prüfe deine Verbindung und versuche es erneut.",
   "07f8fca2dd944865": "Agenten-Anmeldung",
-  "9b331226bdbc6e96": "Verbindung mit T3 Connect",
+  "0f671e1498830a9f": "Verbindung mit {connect}",
   "5174ac7ed0c25105": "Einen Moment, dein Konto wird geladen.",
   "c947a881cf862f00": "Zum Genehmigen anmelden",
-  "302b4ea2731cee30": "Melde dich bei T3 Connect mit dem Konto an, mit dem diese Umgebung verknüpft ist.",
+  "00730af48f8f66fb": "Melde dich bei {connect} mit dem Konto an, mit dem diese Umgebung verknüpft ist.",
   "f1002e7e5d33605c": "Stattdessen einen Anmeldecode verwenden",
   "5913b58cf86d9b58": "Anderes Konto verwenden",
   "9c5a2e144cefdf2f": "Nur lesen",
@@ -3282,12 +3294,18 @@
   ],
   "c54cc9c75db9dc58": "Genehmige nur eine Anmeldung, die du gerade selbst gestartet hast.",
   "e9f4b93c4ec30453": "Anmeldecode",
-  "33194f3e1b80f838": [
-    "Hol dir einen über „T3 Code in einer anderen App verwenden (MCP)“, Einstellungen → Freigabe & Zugriff oder",
+  "de680c7875580f35": [
+    "Hol dir einen über „",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " in einer anderen App verwenden (MCP)“, Einstellungen → Freigabe & Zugriff oder",
     " ",
     {
       "t": "code",
-      "i": 1,
+      "i": 2,
       "c": "t3 auth pairing create"
     },
     " auf diesem Rechner."
@@ -3693,8 +3711,16 @@
   "c53bc5a4b0314342": "Nächstes Medium",
   "2950b1424a3cddf5": "Verbinde dich erneut mit dieser Umgebung und öffne das Medium noch einmal.",
   "ef638bf1479a5461": "Die Umgebung hat eine ungültige Medien-URL zurückgegeben.",
-  "3ccfbf7e86868c35": "Feedback für das T3-Team",
-  "4e0710d19dfc2e7e": "Diesen Bericht an das T3-Team senden?",
+  "c980de0e7048db40": "Feedback für das {upstream}-Team",
+  "242bb5d7714b451c": [
+    "Send this report to the upstream ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " team?"
+  ],
   "87d0ae0723ba75d1": "Das ist alles, was deinen Rechner verlässt. Erst wenn du auf Senden klickst, wird etwas gesendet.",
   "bf19826f81484328": "Unterhaltung mitsenden",
   "ddb7e6f8ce99e657": "Nur wer auf diesem Rechner Agenten ausführen kann, kann den Bericht senden oder ablehnen.",
@@ -4138,13 +4164,21 @@
   "0a390286be34ef82": "Wird gespeichert",
   "aa48b4d278b7fae5": "Wird im Eingabefeld bearbeitet",
   "49414ffb9aed57ab": "Aus der Warteschlange entfernen",
-  "de5c52c3f47ff209": "Von T3 Code gesendet",
+  "38f2601f7424e07e": [
+    "Von ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " gesendet"
+  ],
   "ded43a280aed9f20": "Thread öffnen",
   "7635dd64bbbe10ec": "Automatisierung öffnen",
   "6327e4ffa0f2366d": "Pull Requests nicht verfügbar",
-  "90062342f04966ff": "Aktualisiere den T3-Code-Server dieser Umgebung, um Pull Requests zu durchsuchen.",
+  "668011706b04e43c": "Aktualisiere den {product}-Server dieser Umgebung, um Pull Requests zu durchsuchen.",
   "5e7157db126f1641": "Issues nicht verfügbar",
-  "42ade0e14ff6af94": "Aktualisiere den T3-Code-Server dieser Umgebung, um Issues zu durchsuchen.",
+  "5f0cc5bcf80945ff": "Aktualisiere den {product}-Server dieser Umgebung, um Issues zu durchsuchen.",
   "6435447ce7656f13": "{label} anzeigen",
   "993dcd04611f9571": "Sicher speichern",
   "ccbe48efc8e30c52": "Nebenchat „{title}“ löschen?",
@@ -5133,9 +5167,16 @@
     "to get push notifications and Live Activities."
   ],
   "de111af2fe5653a6": "Mobile Clients konnten nicht geladen werden",
-  "5d138bbbce733537": "T3-Connect-Einstellungen",
-  "ff2d5256c7b57d7f": "Es ist nicht mehr in deinem T3-Connect-Konto.",
-  "fba00de8e861f8c1": "T3-Connect-Einstellungen",
+  "1365fa31d8edee04": "{connect}-Einstellungen",
+  "ca2de196bb26b27c": "Es ist nicht mehr in deinem {connect}-Konto.",
+  "992a6842a2ed7730": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "-Einstellungen"
+  ],
   "83a0e763474f61be": [
     {
       "i": 1,
@@ -5145,22 +5186,34 @@
     " von diesem Gerät entfernen?"
   ],
   "e4881cc289fa945c": "Dadurch werden Kopplung, Anmeldedaten und zwischengespeicherte Threads hier vergessen.",
-  "c6e67d2a213f4e8d": [
-    "Es bleibt in deinem T3-Connect-Konto und belegt weiter seinen Host-Platz. Melde es unter",
-    " ",
+  "d1cfa0071d6d23ea": [
+    "Es bleibt in deinem ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
+    "-Konto und belegt weiter seinen Host-Platz. Melde es unter",
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
     " ab, um ihn freizugeben."
   ],
-  "221ad7ff2e9f5452": [
-    "Dein T3-Connect-Konto bleibt unverändert. Um es dort abzumelden, verwende",
-    " ",
+  "41d906f81df0dc9e": [
+    "Dein ",
     {
       "i": 1,
       "k": "_gt_value_1",
+      "v": "v"
+    },
+    "-Konto bleibt unverändert. Um es dort abzumelden, verwende",
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
       "v": "v"
     },
     "."
@@ -5215,7 +5268,15 @@
     "für mehr Tunnel"
   ],
   "c62b030942233a2e": "T3-Chat-Verknüpfung konnte nicht geladen werden",
-  "2b1386a3500f4e07": "Dieser T3-Connect-Server unterstützt keine T3-Chat-Verknüpfung.",
+  "4136b73ae84e5c84": [
+    "Dieser ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "-Server unterstützt keine T3-Chat-Verknüpfung."
+  ],
   "ac298836b1483a1a": [
     "Bestätige auf",
     " ",
@@ -5250,7 +5311,7 @@
   "c36af6045c0cf0c3": "Wird abgemeldet…",
   "794422807b4a8af0": "Abmelden",
   "d56bcdf4eef03768": "Server abgemeldet",
-  "9a106f4095fb6661": "Der T3-Connect-Zugriff wurde widerrufen, und ein Host-Platz ist jetzt frei.",
+  "424b5074d5891d0b": "Der {connect}-Zugriff wurde widerrufen, und ein Host-Platz ist jetzt frei.",
   "90f209d56fdf349a": "Der Server konnte nicht abgemeldet werden.",
   "d06958d5b5b0ab3a": "Server konnte nicht abgemeldet werden",
   "cd5769ff8c6cde3d": "Umgebungen, die in deinem Konto registriert sind. Verbindungen auf diesem Gerät werden in den Einstellungen verwaltet.",
@@ -5265,22 +5326,54 @@
     },
     "“ wird aus diesem Konto entfernt."
   ],
-  "f5dfd8cd69fc27fd": "Der T3-Connect-Zugriff wird widerrufen, ein verwalteter Tunnel wird entfernt, und ein Host-Platz wird frei. Lokale Verbindungen auf deinen Geräten bleiben unverändert.",
+  "c2765a13af80ff96": [
+    "Der ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "-Zugriff wird widerrufen, ein verwalteter Tunnel wird entfernt, und ein Host-Platz wird frei. Lokale Verbindungen auf deinen Geräten bleiben unverändert."
+  ],
   "7364ee75aca1673d": "Auf T3 Chat upgraden",
-  "aba7671e39196e96": "T3-Connect-Umgebungen konnten nicht geladen werden",
+  "06c944800bc9fe86": [
+    "Could not load ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " environments"
+  ],
   "6e9c36110fff2893": "Umgebungen werden geladen…",
-  "9a436356fa2081b5": "Keine T3-Connect-Umgebungen",
-  "a781423e2493c002": "Verknüpfe eine Umgebung in ihren lokalen Einstellungen, um sie über T3 Connect verfügbar zu machen.",
+  "2b82f2002ac5b8eb": [
+    "Keine ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "-Umgebungen"
+  ],
+  "cb63cb2b2bb3acd9": [
+    "Verknüpfe eine Umgebung in ihren lokalen Einstellungen, um sie über ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " verfügbar zu machen."
+  ],
   "4ca5cd9620f5034e": "Verknüpfung konnte nicht gestartet werden",
   "cb9a3a318d10fcbf": "Verknüpfung mit T3 Chat konnte nicht gelöst werden",
-  "a8734a05e0d05791": "T3-Connect-Route hinzugefügt",
+  "c7944914ed678b88": "{connect}-Route hinzugefügt",
   "97e57975f9afd3b5": "Umgebung hinzugefügt",
-  "b6631e5ea82c8714": "{environment} weicht auf T3 Connect aus, wenn die anderen Routen nicht erreichbar sind.",
-  "edee5a90871b9f87": "Verbindung mit {environment} über T3 Connect.",
+  "0b7d73c2e7b54bf7": "{environment} weicht auf {connect} aus, wenn die anderen Routen nicht erreichbar sind.",
+  "c05998d1cffa0826": "Verbindung mit {environment} über {connect}.",
   "f3ba5a679ef37e2c": "Could not connect the {connectName} environment.",
   "1f59f66f0e0a1803": "Umgebung konnte nicht verbunden werden",
   "2783bab4dc0dd697": "Du scheinst offline zu sein.",
-  "9a4c1c40496403f0": "Ohne T3 Connect gespeichert",
+  "98fa24b041411bed": "Ohne {connect} gespeichert",
   "bff79e9c3e68a00f": "Nicht hinzugefügt",
   "171a23fee732ad1c": "Relay online",
   "830103d02a9ac4e2": "Relay offline",
@@ -5294,15 +5387,6 @@
   "548f9db69b69ff04": "Wird hinzugefügt…",
   "ce6b7e994161e68f": "Route hinzufügen",
   "d3ef4f9486e31279": "Hinzufügen",
-  "06c944800bc9fe86": [
-    "Could not load ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " environments"
-  ],
   "c246e33dafd359cc": "Hinzufügen",
   "b0c1beb79a87d97b": "Autorisierungsanfrage",
   "0311d7ed2b7eb2f6": "Dieser Verbindungslink ist unvollständig",
@@ -5358,7 +5442,7 @@
   "4c7f00b3a935fda0": "Upgrade auf T3 Chat Pro für bis zu {pro} Tunnel oder Premier für bis zu {premier}.",
   "94d4efdfa061e791": "Upgrade auf T3 Chat Premier für bis zu {premier} Tunnel.",
   "c514527399c1187f": "{used} von {limit} Tunneln in Gebrauch",
-  "e921179e6eb4fbd7": "T3-Connect-Tunnel in Gebrauch",
+  "f22a495884d7c30b": "{connect}-Tunnel in Gebrauch",
   "43c211068ab48950": "Wechsle zu Tailscale oder hol dir mehr Tunnel, indem du dein T3-Chat-Abo verknüpfst (sorry!)",
   "0d2e28cc30790c9f": "Wechsle zu Tailscale oder hol dir mehr Tunnel mit einem Upgrade deines T3-Chat-Abos (sorry!)",
   "897c43fea0cdd373": "Wechsle zu Tailscale oder melde eine Umgebung ab, die du nicht mehr nutzt (sorry!)",
@@ -6160,30 +6244,30 @@
   "3a883fbaed8d7561": "App",
   "3cc7159b902f36ec": "Zugriff",
   "a6615c82020deb59": "Verbinden",
-  "f1db0a234c777a1d": "T3 Code in einer anderen App verwenden (MCP)",
+  "c1b656b81ca3fbcd": "{product} in einer anderen App verwenden (MCP)",
   "05780a7d2cfae2ef": "Verbinde dich zuerst mit einer Umgebung.",
-  "1fb4b6adec9303c7": "T3 Connect ist in diesem Build nicht verfügbar.",
+  "a4f5e4c536792a77": "{connect} ist in diesem Build nicht verfügbar.",
   "5f46e2ad137db6ca": "Was kann die App?",
   "a0105a8d01f5a369": "Was darf {app} tun?",
   "bdca1a253b468137": "Führt Befehle aus und bearbeitet Dateien, ohne zu fragen",
   "03fb284cacf02176": "Dieses Gerät braucht die Berechtigung „Zugriff verwalten“ auf {environment}.",
   "97370f7ca457d991": "Dieses Gerät kann dies auf {environment} nicht erteilen.",
-  "542202fa0ef872e4": "T3 Connect von {environment} ist offline",
-  "6c844734ace87563": "T3 Connect auf {environment} kann nicht geprüft werden",
-  "0baf212ae2cc293c": "Bei T3 Connect anmelden",
+  "b3abc854d02df9b3": "{connect} von {environment} ist offline",
+  "40f92f75c7fd42e4": "{connect} auf {environment} kann nicht geprüft werden",
+  "50ee444d9deedb24": "Bei {connect} anmelden",
   "2e54b83eebac5a5b": "Apps wie Poke und Claude laufen in der Cloud. Sie brauchen eine öffentliche Adresse, um {environment} zu erreichen.",
-  "421bf913a992fba0": "T3 Connect gibt {environment} diese Adresse. Jede App braucht trotzdem deine Genehmigung.",
+  "71b321ef3cbd19ee": "{connect} gibt {environment} diese Adresse. Jede App braucht trotzdem deine Genehmigung.",
   "987158d85ee17ae8": "Verbinde dich zuerst mit {environment}.",
-  "6bf09d4b7e4ba53b": "T3 Code auf {environment} aktualisieren",
+  "e30abd0edf1f3466": "{product} auf {environment} aktualisieren",
   "1f5ca8f60e873093": "Dieses Gerät braucht die Berechtigung „Relay anzeigen“ auf {environment}.",
   "2fa31ba5b0186755": "Lösung: {fix}",
-  "b3afa6e51eba1738": "T3 Connect für {environment} aktivieren",
+  "8c8ed5e0864cadf6": "{connect} für {environment} aktivieren",
   "24fbc9f3af3e860c": "{environment} erhält eine öffentliche https-Adresse, ohne Router-Einrichtung.",
   "91ffc62a69e19703": "Nur von dir genehmigte Apps können sie nutzen. Du kannst sie in den Einstellungen abschalten.",
   "e76bfbe44a97f9e8": "Aktivieren",
   "6ba196fe7ecd3167": "Tunnel verwalten",
-  "be0063581ab22dd4": "Wenn die App die Anmeldeseite öffnet, wähle aus, was sie darf, und genehmige es mit deinem T3-Connect-Konto.",
-  "be05e99085799b92": "Wenn {app} die Anmeldeseite öffnet, wähle, was es tun darf, und genehmige mit deinem T3-Connect-Konto.",
+  "162eee18f51ddddb": "Wenn die App die Anmeldeseite öffnet, wähle aus, was sie darf, und genehmige es mit deinem {connect}-Konto.",
+  "fe1f2ff88a2f999c": "Wenn {app} die Anmeldeseite öffnet, wähle, was es tun darf, und genehmige mit deinem {connect}-Konto.",
   "bf14b3522e13a2c3": "URL",
   "19bc1acfe58fff69": "Nachricht",
   "ff5dba32df3420b1": "Hilfe zu {app}",
@@ -6203,14 +6287,34 @@
   "800f3d6ba89ed228": "{label} kopieren",
   "402ad504ab1fe6a4": "Verknüpft: {environments}",
   "9ec433045537acfc": "Erneut prüfen",
-  "88f60e3d23ebcdd8": "T3 Connect wird geprüft…",
-  "6fa695d3a822bb9e": "Bei T3 Connect anmelden",
-  "5492129175e04f8d": "Dein T3-Connect-Konto hat keine Tunnel mehr.",
-  "1505e983a4f9b08d": [
-    "Starte T3 Code auf ",
+  "7a26eaacff0607f7": [
     {
       "i": 1,
       "k": "_gt_value_1",
+      "v": "v"
+    },
+    " wird geprüft…"
+  ],
+  "5a0c444d0651947f": [
+    "Dein ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "-Konto hat keine Tunnel mehr."
+  ],
+  "5a302c2d18f5e917": [
+    "Starte ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " auf ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
       "v": "v"
     },
     " neu."
@@ -6258,7 +6362,7 @@
   "15b08f3f320c3b0a": "URL kopiert",
   "02994b2bd9274ab4": "Nachricht kopieren und {app} öffnen",
   "7be407c74afefa6d": "Nachricht kopiert",
-  "1580e671d0d68884": "T3 Connect ist nicht erreichbar.",
+  "4fa5658f8a74095c": "{connect} ist nicht erreichbar.",
   "d7de18f04876f54e": "Dieses Medium ist nicht verfügbar. Öffne die Vorschau erneut.",
   "648d9c9d195935df": "Verbinde dich erneut mit dieser Umgebung und versuche es noch einmal.",
   "e14cc7a5b8cb41bf": "Bilder können nicht kopiert werden. Verwende eine sichere Browserverbindung oder speichere das Bild.",
@@ -6342,10 +6446,10 @@
   "228cd9fd55a55070": "Projekte konnten nicht erneut geprüft werden. {error}",
   "1cc599c5f5874014": "Smartphone",
   "b57dcc084a8669b7": "TritonAI Harness app for iPhone and Android",
-  "431bee88ecc944e4": "T3 Connect prüfen",
-  "c747696796f64468": "T3 Connect ist aktiv, aber die App kann diesen Computer nicht erreichen.",
+  "8ed2ae240101e5b5": "{connect} prüfen",
+  "b056cd88b789288a": "{connect} ist aktiv, aber die App kann diesen Computer nicht erreichen.",
   "96557a906f6167b9": "Angemeldet. Gib diesen Computer frei, damit die App ihn erreichen kann.",
-  "e678d8b49f9ced16": "T3 Connect einrichten",
+  "f3dd28be4dccbca4": "{connect} einrichten",
   "a8c7bd8349214c14": "Codex-Einrichtung konnte nicht gespeichert werden",
   "4c180d45134b7da4": "Prüfe den Befehl und drücke dann Enter, um ihn auszuführen.",
   "728b7fa1184ea9c8": "Das Einrichtungsterminal konnte nicht geöffnet werden.",
@@ -6385,14 +6489,6 @@
   "ce33b21c1aabee24": "Use TritonAI Installer to repair setup, or update access in Settings → Runtime.",
   "f77d000c0710f066": "Aktivieren",
   "4ed27bf946e504db": "Einrichten",
-  "7a26eaacff0607f7": [
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " wird geprüft…"
-  ],
   "41c978af6006ea19": "Weitere Agenten in der ACP Registry",
   "2e2db5059c528f47": "Durchsuchen",
   "479c0cfec556167f": [
@@ -6415,10 +6511,32 @@
   ],
   "ef141a6383f74529": "Use TritonAI Harness on your phone",
   "37c66042ce1906da": "Scanne mit deinem Smartphone, um die App zu holen.",
-  "1b4364ef89b07f35": "T3 Connect konnte nicht geprüft werden.",
+  "fc977c9d7f3dd433": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " konnte nicht geprüft werden."
+  ],
   "7b10d40dd15938e5": "Dein Smartphone kann diesen Computer erreichen. Melde dich in der App mit demselben Konto an.",
-  "8330812e7b81f020": "T3 Connect ist für diesen Computer aktiv. Melde dich in der App mit demselben Konto an.",
-  "b625d6ba3be34a56": "Melde dich hier bei T3 Connect an und dann in der App mit demselben Konto.",
+  "05c855d91b78e7cc": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ist für diesen Computer aktiv. Melde dich in der App mit demselben Konto an."
+  ],
+  "3bdb18a07fc551b4": [
+    "Melde dich hier bei ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " an und dann in der App mit demselben Konto."
+  ],
   "2eb756ce7da7d95d": "Bereit",
   "fc05a3512bf05489": "Wird geprüft…",
   "cade8b9f59f4b690": [
@@ -6594,7 +6712,15 @@
   "b18dda39d9585f3e": "Das ausgewählte Element konnte nicht erfasst werden",
   "cd312dae87fc794f": "Die Anmerkung wurde ohne Screenshot behalten.",
   "4616fb6552fd8875": "Die Seite wurde nicht geladen. Auswählen ist erst möglich, wenn die Seite gerendert ist",
-  "770d6036de8dbcb7": "Dieser Tab ist in der T3-Code-Desktop-App geöffnet.",
+  "345dd7a051e55098": [
+    "Dieser Tab ist in der ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "-Desktop-App geöffnet."
+  ],
   "b252602c8f71d6af": "Vorschau kann nicht ausgelagert werden",
   "0fc0a2ff438851b5": "Schwebende Browservorschau",
   "74892fefe58df8e3": "Ausgelagerte Vorschau schließen",
@@ -6625,23 +6751,30 @@
   "9e641d0f4dbd3b6f": "Diesen Prompt öffnen",
   "b9b8dae971d448f0": "Er öffnet sich als Entwurf. Nichts läuft, bevor du auf Senden drückst.",
   "261d264df9bd2938": "Diesen Thread öffnen",
-  "c13814bf1983bede": "Er öffnet sich in T3 Code, wenn du mit dem Rechner verbunden bist, auf dem er läuft.",
+  "9103185a9a85defe": "Er öffnet sich in {product}, wenn du mit dem Rechner verbunden bist, auf dem er läuft.",
   "4ff182cb5d492675": "Öffnet einen deiner Threads.",
   "a42cfd0085b4e0af": "Pull Request {pullRequest}",
   "9574097752bf9d26": "Repository {repository}",
   "7a9583bfc01157d7": "Modell {model}",
-  "fcbeef090e9a49cf": "{count, plural, one {T3 Code hat {count} verstecktes Zeichen entfernt. Lies den Prompt, bevor du ihn sendest.} other {T3 Code hat {count} versteckte Zeichen entfernt. Lies den Prompt, bevor du ihn sendest.}}",
+  "1fc08e53113c4cc4": "{count, plural, one {{product} hat {count} verstecktes Zeichen entfernt. Lies den Prompt, bevor du ihn sendest.} other {{product} hat {count} versteckte Zeichen entfernt. Lies den Prompt, bevor du ihn sendest.}}",
   "e81938ba97414f25": "In der App öffnen",
   "fb8165cf69e8b46e": "In der Desktop-App öffnen",
   "74da45ffb53c3ab1": "Dieser Prompt enthielt versteckte Zeichen und ist möglicherweise bösartig",
   "2053d7c11214c657": "Hier fortfahren",
-  "5765f408ae142259": "T3 Code holen",
+  "631867ac7aa347c6": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " holen"
+  ],
   "d2e48075c05360e5": "Meine Auswahl merken",
-  "d51dbcd93da79694": "T3 Code konnte keinen neuen Thread öffnen.",
+  "628c2cd5a47b77a3": "{product} konnte keinen neuen Thread öffnen.",
   "32fc7d210cbbc615": "Der Link verlangte {provider}, das hier nicht eingerichtet ist, daher wird dein Standardmodell verwendet.",
   "9b92881caca4c843": "Der Link verlangte {model}, das {provider} hier nicht anbietet, daher wird dessen Standardmodell verwendet.",
   "b66409815aa2dce2": "Keiner deiner Rechner kann gerade einen Thread ohne Projekt starten.",
-  "9dc5ed64675c0a3d": "Dieser Rechner kann nicht über einen Link klonen. Aktualisiere T3 Code darauf oder klone das Repository über die Befehlspalette.",
+  "5cb0e20289098595": "Dieser Rechner kann nicht über einen Link klonen. Aktualisiere {product} darauf oder klone das Repository über die Befehlspalette.",
   "0fb02ded4e3a6879": "Das Klonen wurde gestartet, aber das Projekt ist nicht erschienen.",
   "2f9a4c7f7a26d7bd": "{repository} wird geklont",
   "db7a9fbe79934739": "Öffne diesen Link erneut, wenn das Klonen abgeschlossen ist.",
@@ -7342,7 +7475,7 @@
   "cde5898c2d720e4d": "Pull Requests durchsuchen oder label:bug",
   "0e7bc29c7ba8e55d": "Wähle zuerst einen Pull Request",
   "e853db3f751bf5e4": "Pull Requests werden geladen…",
-  "ebf96a2bb1345a4b": "Aktualisiere deine T3-Code-Server, um Pull Requests zu durchsuchen.",
+  "91cf7f0e4174a8aa": "Aktualisiere deine {product}-Server, um Pull Requests zu durchsuchen.",
   "97a0009c0d4302b2": "{error} Die zuletzt geladenen Pull Requests werden angezeigt.",
   "2b6aa56786a0a574": "Pull Requests werden aktualisiert",
   "133c6244ed1277f2": "Weitere werden geladen",
@@ -7535,7 +7668,7 @@
   "00ce0e2d9338c31a": "ACP-Anbieter konnte nicht deaktiviert werden",
   "0de5dcb944c0beae": "Abmelden vom ACP-Agenten fehlgeschlagen",
   "1b8746c3415dec1b": "Native Sitzungen",
-  "f24b0191b4db21f6": "Unterhaltungen des Agenten als T3-Threads fortsetzen.",
+  "e9b888217c9f6375": "Unterhaltungen des Agenten als {product}-Threads fortsetzen.",
   "b7a96b870d42fe07": "Füge ein Projekt hinzu, bevor du Sitzungen importierst.",
   "fb57b6d1a1aad726": "Wird abgemeldet",
   "174f14c92c500d2f": "Abmelden",
@@ -7884,8 +8017,8 @@
   "e26c3e8a2b76eb7c": "Systemeinstellungen konnten nicht geöffnet werden. Versuche „Erlauben“ erneut.",
   "6691de9875a03f07": "Festplattenvollzugriff",
   "c8c61106697ccef6": "Cookies von {browser} für diesen Import lesen.",
-  "9d7376f252f4b80f": "Der Zugriff ist weiterhin erforderlich. Beende T3 Code und öffne es erneut, falls du ihn gerade erlaubt hast, und wiederhole dann den Import.",
-  "a134bbc40d0bb293": "Falls der Zugriff nach dem Erlauben nicht übernommen wird, beende T3 Code, öffne es erneut und wiederhole dann den Import.",
+  "51492838545a335f": "Der Zugriff ist weiterhin erforderlich. Beende {product} und öffne es erneut, falls du ihn gerade erlaubt hast, und wiederhole dann den Import.",
+  "52cefac3ef410a1d": "Falls der Zugriff nach dem Erlauben nicht übernommen wird, beende {product}, öffne es erneut und wiederhole dann den Import.",
   "7f0e44a32856487e": "Du hast das Profillimit erreicht. Wähle ein vorhandenes Profil für den Import.",
   "38419e3442b3a9b1": "Von",
   "0b6c47fddd767fe6": "Nach",
@@ -7920,23 +8053,34 @@
     " ist geöffnet, daher können seine Cookies noch nicht gelesen werden. Beende es und fahre dann fort."
   ],
   "33e46d95a6e43975": "Ich habe es beendet",
-  "4244ad5e8e097a55": [
-    "T3 Code die Cookies von ",
+  "c99e38ae75b3f5d3": [
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
+    " die Cookies von ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
     " lesen lassen"
   ],
-  "8f8f31363cbae72f": [
+  "ec5fd007e2b622f1": [
     "Um Cookies aus ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    " zu importieren, braucht T3 Code Festplattenvollzugriff. Aktiviere ihn in den Systemeinstellungen und kehre dann zurück, um den Import abzuschließen. Nach dem Import kannst du ihn wieder entziehen."
+    " zu importieren, braucht ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " Festplattenvollzugriff. Aktiviere ihn in den Systemeinstellungen und kehre dann zurück, um den Import abzuschließen. Nach dem Import kannst du ihn wieder entziehen."
   ],
   "6418483c2e2b1e27": [
     "Aus ",
@@ -7993,7 +8137,7 @@
   "744cb5258d91191c": "Änderungen werden vorbereitet…",
   "e880959d9520231a": "Änderungen prüfen",
   "5b026d8f9d28659a": "Verbindung mit deinem Desktop…",
-  "3e19ea9973d25861": "Starte T3 Code neu, um die Einrichtung des Tastenkürzels abzuschließen.",
+  "d2c53bc25f49ddac": "Starte {product} neu, um die Einrichtung des Tastenkürzels abzuschließen.",
   "170c3990734c67c5": "Verwende die Tastenkürzel-Einstellungsdatei deines Desktops. Ein eigenes --config oder NIRI_CONFIG kann ihren Ort ändern.",
   "419eb8d659fedf57": "Verwende die Tastenkürzel-Einstellungsdatei deines Desktops. Unter Omarchy verwende deine eigene Bindings-Datei, nicht die Standarddatei.",
   "351ba3e0af6a05c3": "Sicherung: {path}",
@@ -8003,10 +8147,25 @@
   "256a718904049152": "Tastenkürzel",
   "8e69f303e7e62311": "Drücke dein Tastenkürzel. Esc bricht ab.",
   "8ab8ef3dc5c9ccbe": "Nur diese Änderungen werden gespeichert. Wir behalten eine Sicherung.",
-  "95e47bf4ef6fd9ca": "Erlaube T3 Code, deine Desktop-Einstellungen zu lesen. Du prüfst alle Änderungen hier, bevor sie gespeichert werden.",
+  "5a00ecfbf6d79823": [
+    "Erlaube ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", deine Desktop-Einstellungen zu lesen. Du prüfst alle Änderungen hier, bevor sie gespeichert werden."
+  ],
   "0f3ce8b38a3b806f": "Fehlerbehebung",
   "b472a7b2482b54bf": "Einstellungsdatei",
-  "09015c1f17899798": "T3 Code liest auch alle Dateien, die diese Datei einbindet.",
+  "4bdcc6c44ad4ea20": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " liest auch alle Dateien, die diese Datei einbindet."
+  ],
   "3790c926a39864b6": [
     "Verknüpft mit ",
     {
@@ -8020,11 +8179,17 @@
   "e1fcc4b74faaae02": "Tastenkürzel entfernen…",
   "efa55bbb1d3aa45e": "Änderungen prüfen",
   "3e02b74615e20d82": "Manuelle Einrichtung",
-  "302d4a8ec8a13479": [
-    "Deaktiviere die Aufnahme in T3 Code, um sie zu beenden. Entferne das Tastenkürzel aus ",
+  "3e48285ff801e695": [
+    "Deaktiviere die Aufnahme in ",
     {
       "i": 1,
       "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", um sie zu beenden. Entferne das Tastenkürzel aus ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
       "v": "v"
     },
     ", ",
@@ -8055,8 +8220,8 @@
   "d0e747ae0c4f68a5": "t3 konnte nicht installiert werden",
   "ba3ac338f36cba74": "t3 konnte nicht entfernt werden",
   "9c942b53b58119b8": "t3 konnte nicht zu PATH hinzugefügt werden",
-  "dbd9a279df913da0": "Ein anderes t3 unter {path} wird in einem neuen Terminal zuerst ausgeführt. Entferne es, um das von T3 Code zu verwenden.",
-  "20a48e388fd71c1d": "Die CLI von T3 Code als `t3` in jedem Terminal ausführen.",
+  "99423f1d5f6c2155": "Ein anderes t3 unter {path} wird in einem neuen Terminal zuerst ausgeführt. Entferne es, um das von {product} zu verwenden.",
+  "dff7720b0f2b3c87": "Die CLI von {product} als `t3` in jedem Terminal ausführen.",
   "4f6e93011ef2da6f": "Installiert unter {path}. Öffne ein neues Terminal, um es zu verwenden.",
   "371ca438cf467125": "Installiert unter {path} und in {file} zu PATH hinzugefügt. Öffne ein neues Terminal, um es zu verwenden.",
   "fd3eece9d1a7ea38": "Installiert unter {path}, das noch nicht in deinem PATH ist.",
@@ -8160,10 +8325,10 @@
   "fe373cd6662fa8bc": "Codex wird installiert.",
   "16d39e395a6842ee": "Codex wird geprüft.",
   "57946f2e4d6a8bc2": "Verwendet dein installiertes Codex · v{version}.",
-  "9dac6b3f0fb48521": "Verwaltet von T3 Code · v{version}.",
+  "73033420eb8cf657": "Verwaltet von {product} · v{version}.",
   "7b5c436d5524b6bd": "Verwendet dein installiertes Codex.",
-  "bef658b9305f1c7b": "Verwaltet von T3 Code.",
-  "21812e407893acb8": "T3 Code lädt Codex für dich herunter und verwaltet es.",
+  "c3233d6638a48111": "Verwaltet von {product}.",
+  "108f749fb52e5a28": "{product} lädt Codex für dich herunter und verwaltet es.",
   "86326fa94616c5dd": "Anmeldung wird abgeschlossen...",
   "4b45a10b734ce998": "Fahre bei OpenAI als {email} fort.",
   "2219beb32ce31dfc": "Schließe die Anmeldung in deinem Browser ab.",
@@ -8183,7 +8348,7 @@
   "ee95b7f361df57dd": "Codex-Einrichtung",
   "3bbc7a9e90591aeb": "Der Einrichtungsstatus von Codex konnte nicht gelesen werden. Verbinde dich neu und versuche es erneut.",
   "aafd7696040124b4": "Programmpfad",
-  "f2313e33cf0bfd4e": "Von T3 Code ausgewählt.",
+  "a506268b0cb20c69": "Von {product} ausgewählt.",
   "29684e6bf1c6fde6": "Codex-Programmpfad",
   "1b74ad96abe073dd": "Laufzeitpfad konnte nicht gelesen werden",
   "af0e13ee7adf5b2e": "CODEX_HOME-Pfad",
@@ -8209,15 +8374,30 @@
   "71adc93e24141120": "Wird geprüft...",
   "adb02e7b08c65a4a": "Mit ChatGPT fortfahren",
   "ad6392ce4488c5dc": "Vorhandene CLI verwenden",
-  "631ca7968ee42f73": "Wenn die Anmeldung nicht zu T3 Code zurückkehrt, füge die URL der letzten localhost-Seite ein.",
+  "a4bf940e2844d4d4": [
+    "Wenn die Anmeldung nicht zu ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " zurückkehrt, füge die URL der letzten localhost-Seite ein."
+  ],
   "90f46dbf8782cfde": "Verbinden",
   "2c2103f711ffceb5": "Anmeldung im Browser versuchen",
   "f2400365e53495c3": "Andere Verbindungswege",
-  "90ad13e5c4703e22": "T3 Desktop für automatische Rückkehr verwenden",
+  "883f6e694979c820": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " Desktop für automatische Rückkehr verwenden"
+  ],
   "ee07cdc25d1562d0": "Codex aktualisieren",
   "c4e68ca143d1cb28": "Konto wechseln",
   "d356add77d113720": "Trennen",
-  "90fca700a649603e": "T3-Connect-Geräte",
+  "056c653db7f33cbd": "{connect}-Geräte",
   "2a2675972bd6818a": "{name} widerrufen?",
   "305e4fd592eb570a": "Das Gerät konnte nicht widerrufen werden",
   "c9ae6751db0ea9cb": [
@@ -8251,7 +8431,15 @@
       "v": "v"
     }
   ],
-  "220872060b083701": "Noch kein Gerät hat sich über T3 Connect verbunden.",
+  "76cb37762efc3808": [
+    "Noch kein Gerät hat sich über ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " verbunden."
+  ],
   "0d644095a2e1392c": "Fehlgeschlagen",
   "e8c316fda5a3c260": "Nicht geprüft",
   "8e9e5ccf8dc2cd0f": "Die Zwischenablage-API ist beim Kopieren der Verbindungsdiagnose nicht verfügbar.",
@@ -8429,9 +8617,9 @@
   "4c75e75471826566": "Diese Datenbanken belegen noch Speicher, der durch die Verlaufsbereinigung frei wurde. Führe den Befehl auf jedem Rechner aus, um ihn zurückzugewinnen. Dabei wird der Hintergrunddienst neu gestartet. Beende zuerst die Desktop-App, falls sie die Umgebung hostet.",
   "5b5c8fcf447e3aa7": "{amount} auf {environment}",
   "449c116994815baf": "{amount} auf {environment} wird zurückgewonnen",
-  "9a0d99b375ecd0b0": "T3 Code wird dort neu gestartet und ist in etwa {minutes} Min. wieder da.",
+  "74059a7775f45013": "{product} wird dort neu gestartet und ist in etwa {minutes} Min. wieder da.",
   "2f0da3b306994f11": "Speicher auf {environment} konnte nicht zurückgewonnen werden",
-  "98d92702c1426703": "Startet T3 Code dort neu. Es ist etwa {minutes} Min. offline.",
+  "a940cddaa434b0b9": "Startet {product} dort neu. Es ist etwa {minutes} Min. offline.",
   "184b96013883725b": "Der letzte Versuch ist fehlgeschlagen: {reason}",
   "974953ec2f4fd3e4": "Zurückgewinnen",
   "32441d85d8403ba4": "Befehl kopieren",
@@ -8449,17 +8637,22 @@
     },
     " zurückgewinnen?"
   ],
-  "f264722f7ad117ad": [
-    "T3 Code auf ",
+  "bf706abb1faca266": [
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    " wird beendet, baut seine Datenbank neu auf und startet erneut. Es ist etwa ",
+    " auf ",
     {
       "i": 2,
       "k": "_gt_value_2",
+      "v": "v"
+    },
+    " wird beendet, baut seine Datenbank neu auf und startet erneut. Es ist etwa ",
+    {
+      "i": 3,
+      "k": "_gt_value_3",
       "v": "v"
     },
     " Min. offline. Laufende Agenten werden beim Neustart beendet."
@@ -8547,7 +8740,7 @@
   "ead636d5ac1ea127": "{signal} konnte nicht gesendet werden.",
   "ce61f2be38d43077": "{signal} konnte nicht gesendet werden",
   "497c6dcfe55b312e": "Prozess wurde bereits beendet",
-  "43f5924e467db619": "Der Prozess ist kein Unterprozess des T3-Servers. Er wurde möglicherweise bereits beendet.",
+  "3cdac4eacefa0669": "Der Prozess ist kein Unterprozess des {product}-Servers. Er wurde möglicherweise bereits beendet.",
   "34129a7937593351": "Verbinde eine Umgebung, um die Diagnose zu sehen.",
   "d36455bbdd68ca55": "Diagnosezugriff wird geprüft…",
   "4559fd87ba6459c9": "Desktop installation",
@@ -8571,7 +8764,7 @@
   "c28fa3bb838c416a": "Ressourcenverlauf",
   "27fd630dfe60d80f": "Ressourcenverlauf aktualisieren",
   "5aef5d56a7fbb46d": "CPU-Zeit",
-  "cfd2d38490952c22": "Ungefähre aktive CPU-Zeit des T3-Server-Stammprozesses und seiner Unterprozesse im gewählten Zeitraum. Sie wächst nur, solange erfasste Prozesse CPU nutzen, und ältere Messwerte fallen heraus, wenn sich das Zeitfenster verschiebt.",
+  "fd78f4e636d1f3a6": "Ungefähre aktive CPU-Zeit des {product}-Server-Stammprozesses und seiner Unterprozesse im gewählten Zeitraum. Sie wächst nur, solange erfasste Prozesse CPU nutzen, und ältere Messwerte fallen heraus, wenn sich das Zeitfenster verschiebt.",
   "3658553aac6b9fe5": "Messwerte",
   "af4eb73c7dff20ef": "Vom Server im Speicher gehaltene Prozessmesswerte. Der Server misst nur, solange die Diagnose geöffnet ist, und die Werte werden beim Neustart des Servers zurückgesetzt.",
   "48997410c44f7d03": "Intervall",
@@ -8755,7 +8948,7 @@
   "2d3dc930fd1cdd55": "von {source}: {summary}",
   "911bc3bcde1aba3b": "{count, plural, one {# eingehende Verknüpfung} other {# eingehende Verknüpfungen}}",
   "930f9e01fc4591b4": "Aus",
-  "0fecb34fd1ae531f": "{label}, in deinem T3-Connect-Konto, dieser App nicht hinzugefügt. {status}",
+  "e6d146e62e278017": "{label}, in deinem {connect}-Konto, dieser App nicht hinzugefügt. {status}",
   "4a84ad9b7f8e4909": "Verknüpfungen werden geladen…",
   "9c88c8e716354091": "Verknüpfungen konnten nicht geladen werden",
   "f9733c7b64c6f5d9": "Verknüpfte Umgebungen sind aus",
@@ -8851,9 +9044,9 @@
   "1c56df57177fe187": "Benutzerdefinierte Such-URL",
   "3de0a3b88d2561f2": "Setze %s an die Stelle der Suchbegriffe.",
   "5f33e5807e2c4463": "Gib eine http- oder https-URL mit %s ein. Bis dahin wird DuckDuckGo verwendet.",
-  "84b0f6ddab031f84": "Ein Klick auf einen Pull-Request-Link öffnet ihn in T3 Code. Schalte das aus, um Pull-Request-Links wie andere Links bei deinem Git-Host zu öffnen.",
-  "b9335f8e528f91d6": "Pull Requests in T3 Code öffnen auf Standard zurücksetzen",
-  "d5a0a7ab5da467aa": "Pull Requests in T3 Code öffnen",
+  "df91223578cf6abd": "Ein Klick auf einen Pull-Request-Link öffnet ihn in {product}. Schalte das aus, um Pull-Request-Links wie andere Links bei deinem Git-Host zu öffnen.",
+  "523a57ddf7598282": "Pull Requests in {product} öffnen auf Standard zurücksetzen",
+  "2467cee25a820190": "Pull Requests in {product} öffnen",
   "55087c889e8a065d": "Geräteeinstellungen nicht in allen Umgebungen gespeichert",
   "73e76ba75c8d3096": "{environments} konnte nicht aktualisiert werden.",
   "b16605b8957226ea": "Aktualisieren",
@@ -9080,18 +9273,18 @@
   "90a258fff61fd77e": "Aus",
   "4060244a7079a0d2": "Wenn ich darum bitte",
   "e88c9d8769544731": "Automatisch",
-  "f29d1dade4dde8aa": "Agenten senden kein Feedback an das T3-Team.",
-  "93c4c53562d30a98": "Wenn du darum bittest, zeigen Agenten dir einen kurzen Bericht über T3 Code und senden ihn mit deiner Zustimmung an das T3-Team.",
-  "cd9ee803e8727017": "Agenten melden auch selbstständig Probleme mit T3 Code, auf die sie stoßen, etwa ein fehlgeschlagenes T3-Tool.",
+  "f22007199638f354": "Agenten senden kein Feedback an das {upstream}-Team.",
+  "93594dcb35115b04": "When you ask, agents show you a short report about this server and send it to the upstream {upstream} team if you approve.",
+  "5c4c03653675c4ca": "Agents also report problems they hit with this server on their own, such as a tool that failed.",
   "45fa271ea0e1ac8e": "Beta",
   "3a678332fc7142f7": "Threads in der Seitenleiste in Projektordnern gruppieren. Angeheftete Threads bleiben oben, Zurückgestellte und Erledigte bleiben unter den Ordnern.",
   "e4e91d155cb6a9b4": "Schlichte Seitenleiste (nach Projekt gruppieren)",
   "f079556d67367fe7": "Ordner-Threads zweizeilig anzeigen: den Titel, darunter Branch, Pull Request und Agent.",
   "ac1e5c94d1ad3c6a": "Zweizeilige Ordnerzeilen",
-  "9ae293971d93c819": "Teile einen Thread mit einem Gast, der ihn live im Browser verfolgt und Nachrichten sendet, die du genehmigst. Melde dich bei T3 Connect an, um Gastlinks zu nutzen.",
+  "f6e2927db7bc92d7": "Teile einen Thread mit einem Gast, der ihn live im Browser verfolgt und Nachrichten sendet, die du genehmigst. Melde dich bei {connect} an, um Gastlinks zu nutzen.",
   "0aa5406ac4d7f7c7": "Gastlinks",
   "f0e853acd2006d53": "Verknüpfte Umgebungen",
-  "ef10c2dff987f3ea": "Führe mehrstufige Workflows aus Dateien im Ordner workflows des T3-Home dieses Servers aus. Öffne sie über die Befehlspalette. Solange es aus ist, läuft nichts aus diesem Ordner; Läufe warten, bis es wieder an ist.",
+  "295ad306ff93a69f": "Führe mehrstufige Workflows aus Dateien im Ordner workflows des {product}-Home dieses Servers aus. Öffne sie über die Befehlspalette. Solange es aus ist, läuft nichts aus diesem Ordner; Läufe warten, bis es wieder an ist.",
   "2dadb2359422121c": "Workflows",
   "933dabf0700708af": "Wie viele übersprungene Läufe jeder Workflow in seinem Verlauf behält. Ältere übersprungene Läufe werden gelöscht; Läufe, die etwas getan haben, bleiben immer erhalten.",
   "f172d7e5deb24f75": "Behaltene übersprungene Läufe auf Standard zurücksetzen",
@@ -9100,16 +9293,22 @@
   "13e86eb5d8287a71": "Nach einer Claude- oder Codex-Runde eine vorhergesagte nächste Nachricht im leeren Eingabefeld anzeigen. Tab übernimmt sie. Jede ist eine zusätzliche gecachte Anfrage in deinem Tarif. Erfordert Codex 0.165+. Claude-Threads werden nach einem Neustart aktualisiert.",
   "d4b2a2ec812aafb0": "Nächsten Prompt vorschlagen",
   "298c7150a7621c80": "Simlock-Geräte-Hosts",
-  "67937aa49179285e": "Auf einem Mac neue Worktrees aus einem im T3-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
+  "7dc166c434bf3f53": "Auf einem Mac neue Worktrees aus einem im {product}-Home-Ordner zwischengespeicherten Checkout klonen, statt jede Datei zu schreiben. Verwendet den normalen Git-Checkout, wenn das nicht geht. Beim Ausschalten wird der Cache gelöscht.",
   "f9904f78d3003f58": "Schneller Worktree-Checkout",
   "9c2f647882522302": "Die ausgewählten Rechner verwenden unterschiedliche Modi für Agenten-Feedback.",
   "31bbf7bf8c0a5279": "Agenten-Feedback",
-  "ec7623deed751c05": [
-    "Teile einen Thread mit einem Gast, der ihn live im Browser verfolgt und Nachrichten sendet, die du genehmigst. Erfordert T3 Connect: Melde dich an und verknüpfe diesen Rechner unter",
+  "647b3ec7d9a681a1": [
+    "Teile einen Thread mit einem Gast, der ihn live im Browser verfolgt und Nachrichten sendet, die du genehmigst. Erfordert ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ": Melde dich an und verknüpfe diesen Rechner unter",
     " ",
     {
       "t": "Link",
-      "i": 1,
+      "i": 2,
       "c": "Freigabe & Zugriff"
     },
     ". Beim Ausschalten werden alle Gastlinks beendet."
@@ -9175,7 +9374,7 @@
   "03860d65c4052ab5": "Es wird geprüft, welche Rechner bereits verknüpft sind…",
   "4cea6be0fe6be16f": "Verknüpfte Umgebungen konnten nicht geladen werden",
   "25b74062dc03079e": "Keine verknüpften Umgebungen",
-  "6698127fcc912f23": "Verknüpfe einen anderen Rechner mit T3 Code, etwa einen VPS, damit Agenten hier dort Threads starten und steuern können.",
+  "d8796398d77852ac": "Verknüpfe einen anderen Rechner mit {product}, etwa einen VPS, damit Agenten hier dort Threads starten und steuern können.",
   "82a0120f80907e97": "{via} konnte keinen Kopplungscode von {target} abrufen",
   "883abe5832a6732e": "Gib stattdessen die Adresse und einen Kopplungscode von dort ein.",
   "e1789f863205ad5a": "Umgebung konnte nicht verknüpft werden",
@@ -9206,13 +9405,13 @@
   "ebfef435bd266c26": "Lastpräferenz für {environment}",
   "a49a651079f9664d": "Neue Threads in gemeinsamen Projekten starten auf dem Rechner mit der meisten freien CPU und dem meisten freien Speicher, gewichtet nach der Präferenz jedes Rechners.",
   "da16b9e4be45ae09": "Diese Einstellung konnte nicht geändert werden.",
-  "d1781a918f8a11cf": "Agenten auf diesem Computer ausführen. Ausschalten, um T3 Code nur mit Remote-Umgebungen zu nutzen.",
+  "52a6d8abc4a29d56": "Agenten auf diesem Computer ausführen. Ausschalten, um {product} nur mit Remote-Umgebungen zu nutzen.",
   "e1391d08740f38f0": "Ausgeschaltet. Agenten laufen nur in Remote-Umgebungen.",
   "1bb6eb8f0604ec00": "Lokale Umgebung",
   "06873604593555f2": "Lokale Umgebung ausschalten?",
   "4ced358c0a88e181": "Lokale Umgebung einschalten?",
-  "2bb64ad2007e3c6a": "T3 Code startet neu, ohne einen Server auf diesem Computer auszuführen. Hier laufende Agenten und Terminals werden beendet, und andere Geräte können sich nicht mehr mit diesem Computer verbinden. Deine Projekte, dein Verlauf und deine Remote-Umgebungen sind nicht betroffen.",
-  "06ed78c51947fdb7": "T3 Code startet neu und führt wieder einen Server auf diesem Computer aus.",
+  "4066596b4b52a146": "{product} startet neu, ohne einen Server auf diesem Computer auszuführen. Hier laufende Agenten und Terminals werden beendet, und andere Geräte können sich nicht mehr mit diesem Computer verbinden. Deine Projekte, dein Verlauf und deine Remote-Umgebungen sind nicht betroffen.",
+  "05700f26694f8053": "{product} startet neu und führt wieder einen Server auf diesem Computer aus.",
   "5741e027bc5d5e4c": "Neu starten und ausschalten",
   "e09686bd65886c10": "Neu starten und einschalten",
   "b8c82ba62b34f0e4": "Mikrofone, bevorzugte zuerst",
@@ -9243,18 +9442,24 @@
   "d797c9687a256a50": "Verbinde dich von deinem Smartphone oder Tablet mit deinem Server.",
   "c21858dee1b62639": "{store}-Link",
   "cdcdc54a444a3636": "Mit der Kamera deines Smartphones scannen.",
-  "73da41e93823fd71": [
+  "243e8d40c3cf428d": [
     "Wir raten davon ab, mehrere ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    "-Konten in T3 Code zu verwalten.",
+    "-Konten in ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " zu verwalten.",
     " ",
     {
       "t": "a",
-      "i": 2,
+      "i": 3,
       "c": "Mehr Infos"
     }
   ],
@@ -9670,7 +9875,7 @@
   "f8c1b66eb8b5dbd8": "Pfad zur Kiro-CLI-Binärdatei.",
   "1fc0ad6e3624dbd8": "Pfad zur Muse-Code-Binärdatei in dieser Umgebung. Melde dich auf diesem Host mit muse login an.",
   "ab221de3bd424896": "Pfad zur OpenCode-Binärdatei.",
-  "b7e33c69bf8a50d0": "Leer lassen, damit T3 Code den Server bei Bedarf startet.",
+  "b42c9eff2b801ae9": "Leer lassen, damit {product} den Server bei Bedarf startet.",
   "ed42d531a626ffe4": "Wird separat auf dem Host gespeichert.",
   "41bf44b0cfbc4394": "Pfad zur Binärdatei des Pi-Coding-Agenten.",
   "af059d908bee1496": "Zusätzliche CLI-Argumente, die beim Sitzungsstart an pi --mode rpc übergeben werden.",
@@ -9803,7 +10008,7 @@
   "0693ca29c961e19b": "Renderer",
   "fb4e08f7e0f78d3b": "Electron Utility",
   "7f206abc2cb38ab2": "Monitor",
-  "7cdfa8c2f4106d6a": "T3-Prozess",
+  "7e51ebceca6227c4": "{product}-Prozess",
   "9bc60e1d0ef816cf": "Speicher-Bytes",
   "85de927f664ee3cb": "Logische Bytes",
   "ec1f81bc9b395fb9": "Alle I/O-Bytes",
@@ -9912,7 +10117,14 @@
   "cd6fd6913adfa373": "Anzahl",
   "4d05417a58dd4fc2": "Es wurden noch keine instrumentierten Anwendungs-I/O erfasst.",
   "ca04162de1fbce83": "Telemetrie-Snapshot aktualisieren",
-  "2b067fba95e3312b": "Systembedarf von T3",
+  "3e7693aa696885e0": [
+    "Systembedarf von ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
   "68adbf70a881158a": "Native Live-Zähler für den Server, Anbieter, Terminals, Desktop-Prozesse und den Monitor selbst.",
   "d8aa38c63052c605": "Monitor erneut versuchen",
   "1486685f8451aff4": "Host-Zustand",
@@ -9929,8 +10141,24 @@
     }
   ],
   "e3f32bcf2e8f7f4e": "Logische Bytes nach Vorgang",
-  "1f9cf5bf4b81c465": "Native Zähler zeigen, welcher Prozess liest oder schreibt. Diese Zähler auf Anwendungsebene identifizieren bekannte T3-Vorgänge, sodass sich Prozessspitzen bestimmten Persistenz- und Logging-Pfaden zuordnen lassen.",
-  "e3349eb2353ee27c": "Die Genehmigung neuer Geräte ist aus, daher kann sich ein widerrufenes Gerät, das bei deinem T3-Connect-Konto angemeldet ist, von selbst wieder verbinden.",
+  "8be0bf37ff4af275": [
+    "Native Zähler zeigen, welcher Prozess liest oder schreibt. Diese Zähler auf Anwendungsebene identifizieren bekannte ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "-Vorgänge, sodass sich Prozessspitzen bestimmten Persistenz- und Logging-Pfaden zuordnen lassen."
+  ],
+  "e2c3117d15dd7475": [
+    "Die Genehmigung neuer Geräte ist aus, daher kann sich ein widerrufenes Gerät, das bei deinem ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "-Konto angemeldet ist, von selbst wieder verbinden."
+  ],
   "080160002915c666": "Genehmigung für neue Geräte verlangen",
   "73dd0f86f5363431": "Das Gerät muss hier genehmigt werden, bevor es sich erneut verbinden kann.",
   "6c7762bd72cea808": "Verbindung wird wiederhergestellt: {error}",
@@ -9981,7 +10209,7 @@
   "d8db557dbef67801": "TritonAI Connect is out of sync. This environment is linked only to publish agent activity, so other devices cannot connect. Turn TritonAI Connect on to repair it.",
   "ec501b79a643e0b0": "Make this environment available to your other devices through TritonAI Connect.",
   "a6fd7757f4801896": "This environment was removed from TritonAI Connect. Run `t3 connect link` on the host to link it again.",
-  "818e1ff39ebdf4a6": "Führe `t3 connect link` auf dem Host aus und starte T3 Code dort neu.",
+  "f59f40a4a73cc8cd": "Führe `t3 connect link` auf dem Host aus und starte {product} dort neu.",
   "0a3123a6ce981075": "Melde dich an, um Aktivität an mobile Benachrichtigungen und Live-Aktivitäten zu senden.",
   "94964122fc6e706c": "Send activity to mobile notifications and Live Activities without TritonAI Connect.",
   "5f8ca828eca1ce1a": "Agentenaktivität an mobile Clients veröffentlichen",
@@ -10081,7 +10309,7 @@
   "32a7e5361908f68b": "Ungültiges Intervall",
   "6e820a7742353257": "Gib ein Intervall von mindestens einer Minute ein.",
   "9e596c405f5cea09": "„Einmal“ ist hier nicht verfügbar",
-  "e450f26e1af0a074": "Diese Umgebung verwendet eine ältere Version von T3 Code. Aktualisiere sie, um eine einmalige Aufgabe zu planen, oder wähle einen anderen Zeitplan.",
+  "63ae26adc477fef2": "Diese Umgebung verwendet eine ältere Version von {product}. Aktualisiere sie, um eine einmalige Aufgabe zu planen, oder wähle einen anderen Zeitplan.",
   "71d8554090924454": "Checkout-Pfad ist erforderlich",
   "a34b72de0ff1cbd0": "Gib den Pfad des Checkouts ein, in dem die Aufgabe laufen soll.",
   "99a8c45121157edd": "Geplante Aufgabe konnte nicht gespeichert werden",
@@ -10201,11 +10429,17 @@
   "1c9374501ee389d3": "Füge ein 1Password-Konto hinzu und wähle es dann als Quelle einer Anbietervariable.",
   "382541febe15f472": "Kontosichtbarkeit umschalten",
   "40426afd511710f8": "Nicht unterstützter Anbieter ({kind})",
-  "69dc1b9968c66243": [
-    "Aktualisiere T3 Code auf ",
+  "fa551327f599487c": [
+    "Aktualisiere ",
     {
       "i": 1,
       "k": "_gt_value_1",
+      "v": "v"
+    },
+    " auf ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
       "v": "v"
     },
     ", um seine Geheimnisanbieter zu verwalten."
@@ -10787,7 +11021,7 @@
   "7d2672fd823e0276": "Textaufnahme aus Apps konnte nicht erlaubt werden",
   "64f8b9395c4bacc4": "Dieses Tastenkürzel konnte nicht geprüft werden.",
   "cfdc826f49e69ac9": "Drücke dein Tastenkürzel. Esc bricht ab.",
-  "0bea89b44e5a2d70": "T3 Code verwendet das bereits für „{command}“.",
+  "f2435888903485d3": "{product} verwendet das bereits für „{command}“.",
   "6e9fca2ef0196a5a": "Tastenkürzel wird geprüft…",
   "cfa11e4c853c063f": "Bereit zum Speichern.",
   "89c86e42bbf58250": "Versuch ein Tastenkürzel wie Ctrl+Shift+2.",
@@ -10849,7 +11083,7 @@
   "3286b03339b096fd": "Installiere das Aufnahme-Hilfsprogramm neu und prüfe dann erneut.",
   "99f4c9b7ff5452c5": "Aufnahme-Hilfsprogramm aktualisieren",
   "fad42c95421b9215": "Snapshots erlauben",
-  "b3fde588367c4157": "Mit dem Aufnahme-Hilfsprogramm von T3 Code kannst du andere Apps aufnehmen und zu deinem Entwurf zurückkehren. Es ist in T3 Code enthalten.",
+  "e0e2a07774e4409b": "Mit dem Aufnahme-Hilfsprogramm von {product} kannst du andere Apps aufnehmen und zu deinem Entwurf zurückkehren. Es ist in {product} enthalten.",
   "5c6afb84c90d6b73": "Jedes Mal ein Fenster wählen",
   "7d1dbeff82d6b135": "Dein Desktop unterstützt keine automatische Aufnahme. Du wählst stattdessen das aufzunehmende Fenster.",
   "e817b0aa6b6898e7": "Dein Desktop fragt bei der ersten Aufnahme möglicherweise nach einer Berechtigung.",
@@ -10880,7 +11114,15 @@
   "065d4e8c98bf7fd1": "Hilfsprogramm neu installieren",
   "96f626130ea0ccc5": "Aufnahme erfordert Aufmerksamkeit. Geh zurück, um den Zugriff zu prüfen.",
   "435b1ca4e061c17d": "Dieser Schritt konnte nicht abgeschlossen werden. Versuch es erneut oder sieh unter „Erweitert“ nach Hilfe.",
-  "cb2d986e3d65b30a": "In T3 Code enthalten. Kein Download nötig.",
+  "0596114a5b979419": [
+    "In ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " enthalten. Kein Download nötig."
+  ],
   "e67452f247cc5272": "Erweiterung deaktivieren",
   "199401965e68b97b": "Aufnahme-Hilfsprogramm entfernen",
   "988358208ad49792": "{count, plural, one {Minute} other {Minuten}}",
@@ -11302,7 +11544,7 @@
   "189c753a02fed5f2": "Nicht committete Änderungen",
   "8ccc880c41e5e646": "Bearbeitete versionierte Dateien",
   "dde724d790183148": "{counts} auf jedem Rechner",
-  "96fde8cda73aa873": "Ordner, in dem neue Worktrees erstellt werden, auf einem beliebigen Laufwerk, etwa D:\\worktrees oder ~/worktrees. Bestehende Worktrees bleiben, wo sie sind. Leer lassen, um den T3-Home-Ordner zu verwenden.",
+  "f87af85d960bf8bd": "Ordner, in dem neue Worktrees erstellt werden, auf einem beliebigen Laufwerk, etwa D:\\worktrees oder ~/worktrees. Bestehende Worktrees bleiben, wo sie sind. Leer lassen, um den {product}-Home-Ordner zu verwenden.",
   "c7d07d2bed742b25": "Worktree-Speicherort auf Standard zurücksetzen",
   "da6138080e9709f7": "Worktree-Speicherort",
   "8711a1de99862971": "{label} verringern",
@@ -11979,7 +12221,7 @@
   "63426ea5d50585a6": "Verbinde eine Umgebung, um diese Einstellung zu speichern.",
   "5aedadfc9fef7d3b": "Verbinde die ausgewählten Checkouts oder aktualisiere ihre Umgebungen, um diese Überschreibung zurückzusetzen.",
   "7d0ff8d36a670261": "Verbinde die Umgebungen, um diese Überschreibungen zurückzusetzen.",
-  "4832594df0aad785": "Diese Umgebung unterstützt diese Einstellung nicht. Aktualisiere T3 Code dort.",
+  "bc4b5bca9b354306": "Diese Umgebung unterstützt diese Einstellung nicht. Aktualisiere {product} dort.",
   "b39ae97dcb01d891": "Details zur Hintergrundrichtlinie",
   "7e3ed96c91b96428": "{title} auf Standard zurücksetzen",
   "27cc3baf3f6c04b1": "Überschreibung auf Standard zurücksetzen",
@@ -12206,7 +12448,7 @@
   "1a31308f0884a68b": "backend freigeben remote kopplung lokaler rechner schnittstellen host neustart",
   "92c2528040ca7442": "serve magicdns endpunkt remote sicher netzwerk",
   "ab23b9c923cc4e80": "windows subsystem linux distro zweiter server projekte stoppen windows backend neustart nur wsl",
-  "b0b5de2fdc9514b5": "T3 Connect",
+  "ffb33f43ce33bddb": "{connect}",
   "814c6f3ba7c29f7c": "verwalteter tunnel cloud andere geräte remote tunnel limit t3 chat",
   "5b2b522e0edc3d32": "t3 connect geräte genehmigen ablehnen vertrauen widerrufen kopplungscode sicherheit konto",
   "b5cd79513a06e7c3": "Webhooks offline zurückhalten",
@@ -12268,7 +12510,7 @@
   "effe26aaf2941c69": "Der Server dieses Computers ist noch nicht verbunden",
   "27e0c22322e66145": "Versuch es erneut, wenn er verbunden ist.",
   "a46244a71021244a": "„{name}“ konnte nicht hinzugefügt werden",
-  "cc07974b25287234": "T3 Code konnte den Pfad des Ordners nicht lesen.",
+  "556dd5307ca42cd1": "{product} konnte den Pfad des Ordners nicht lesen.",
   "27727bda79d97ffa": "Nur Ordner können als Projekte hinzugefügt werden",
   "eb9f51eb8bd8a43c": "Lege Dateien auf einem Thread ab, um sie anzuhängen.",
   "671a8b8ab44e83e2": "Ordner ablegen, um Projekte hinzuzufügen",
@@ -12427,7 +12669,7 @@
   "82583b5a529f0ee4": "{machine}: {failure}",
   "19a7891b5f5274ae": "Nach {minutes} Minuten nicht zurück",
   "ffaa75d2db1e7cc1": "Update wurde nicht angewendet",
-  "626bcbe04dc55f93": "T3 Code ist noch auf {current}. Installiere {version} erneut über die Update-Schaltfläche.",
+  "5ef02b437b162b34": "{product} ist noch auf {current}. Installiere {version} erneut über die Update-Schaltfläche.",
   "49214c047fbb1606": "Anbieter-Update unterbrochen",
   "52adbc863aeb5e59": "Kopieren fehlgeschlagen",
   "0944728904d886d2": "Sättigung und Helligkeit von {label}",

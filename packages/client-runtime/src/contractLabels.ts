@@ -15,6 +15,7 @@ import {
   TRITONAI_APP_BASE_NAME,
   type WorktreeSetupStageId,
   worktreeSetupStageLabel as contractsWorktreeSetupStageLabel,
+  TRITONAI_CONNECT_NAME,
 } from "@t3tools/contracts";
 import type { IdleCompactionMode } from "@t3tools/contracts/settings";
 import { mFallback, msg } from "gt-i18n";
@@ -172,7 +173,12 @@ function managedCapabilityDeniedMessage(
         }),
       );
     case "connect":
-      return resolve(msg("{organization}'s policy does not allow T3 Connect.", { organization }));
+      return resolve(
+        msg("{organization}'s policy does not allow {connect}.", {
+          connect: TRITONAI_CONNECT_NAME,
+          organization,
+        }),
+      );
     case "webhookTasks":
       return resolve(
         msg("{organization}'s policy does not allow webhook tasks.", { organization }),
@@ -233,7 +239,8 @@ const BROWSER_IMPORT_FAILURE_MESSAGES: Record<BrowserImportFailureReason, string
     "No encryption key in your Keychain. Sign in to that browser once, then retry.",
   ),
   needsFullDiskAccess: msg(
-    "Give T3 Code Full Disk Access in System Settings → Privacy & Security, then retry.",
+    "Give {product} Full Disk Access in System Settings → Privacy & Security, then retry.",
+    { product: TRITONAI_APP_BASE_NAME },
   ),
   browserRunning: msg("Quit the browser first so its cookie database can be read."),
   unsupportedPlatform: msg("Importing from this browser isn't possible on this platform."),

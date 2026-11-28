@@ -1,3 +1,4 @@
+import { TRITONAI_APP_BASE_NAME } from "@t3tools/contracts";
 import type {
   StorageCleanupReport,
   StorageCleanupSettings,
@@ -73,7 +74,8 @@ export function WorktreesDirectoryRow() {
     <SettingsRow
       {...setting("storage-worktrees-location")}
       description={gt(
-        "Folder where new worktrees are created, on any drive, such as D:\\worktrees or ~/worktrees. Existing worktrees stay where they are. Leave empty to use the T3 home folder.",
+        "Folder where new worktrees are created, on any drive, such as D:\\worktrees or ~/worktrees. Existing worktrees stay where they are. Leave empty to use the {product} home folder.",
+        { product: TRITONAI_APP_BASE_NAME },
       )}
       serverScoped
       settingKeys={["worktreesDirectory"]}

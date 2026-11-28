@@ -1,3 +1,4 @@
+import { TRITONAI_APP_BASE_NAME, TRITONAI_CONNECT_NAME } from "@t3tools/contracts";
 import type { DpopFailureReason } from "@t3tools/contracts";
 import {
   T3CHAT_PLAN_TUNNEL_LIMITS,
@@ -59,17 +60,23 @@ export function relayProtectedErrorText(error: RelayProtectedError): MarkedText 
       if (error.reason === "environment_link_not_found") {
         return [
           msg(
-            "Relay has no active link for this environment. If it was deregistered from T3 Connect, link it again on that machine.",
+            "Relay has no active link for this environment. If it was deregistered from {connect}, link it again on that machine.",
+            { connect: TRITONAI_CONNECT_NAME },
           ),
         ];
       }
       if (error.reason === "managed_endpoint_allocation_not_ready") {
-        return [msg("The environment's T3 Connect tunnel is still being set up.")];
+        return [
+          msg("The environment's {connect} tunnel is still being set up.", {
+            connect: TRITONAI_CONNECT_NAME,
+          }),
+        ];
       }
       if (error.reason === "endpoint_provider_not_managed") {
         return [
           msg(
-            "This environment is linked only to publish agent activity, so it cannot accept connections. On that computer, open Settings > Sharing & access and turn T3 Connect on.",
+            "This environment is linked only to publish agent activity, so it cannot accept connections. On that computer, open Settings > Sharing & access and turn {connect} on.",
+            { connect: TRITONAI_CONNECT_NAME },
           ),
         ];
       }
@@ -175,7 +182,8 @@ export function relayOfflineReasonMessage(
     case "tunnel_released":
       return resolve(
         msg(
-          "Offline for a while, so its T3 Connect tunnel was removed. Start T3 Code on that computer and update it to the latest version to reconnect.",
+          "Offline for a while, so its {connect} tunnel was removed. Start {product} on that computer and update it to the latest version to reconnect.",
+          { product: TRITONAI_APP_BASE_NAME, connect: TRITONAI_CONNECT_NAME },
         ),
       );
     case undefined:

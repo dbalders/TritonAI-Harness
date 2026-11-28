@@ -14,6 +14,7 @@ import {
   type ProviderSettingsFormOption,
   type ProviderSettingsFormSchemaAnnotation,
   type SecretReference,
+  TRITONAI_APP_BASE_NAME,
 } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages } from "gt-react";
 
@@ -215,7 +216,9 @@ const PACKAGE_FIELD_TEXT: ReadonlyMap<string, string> = new Map([
   ["Path to the OpenCode binary.", msg("Path to the OpenCode binary.")],
   [
     "Leave blank to let T3 Code spawn the server when needed.",
-    msg("Leave blank to let T3 Code spawn the server when needed."),
+    msg("Leave blank to let {product} spawn the server when needed.", {
+      product: TRITONAI_APP_BASE_NAME,
+    }),
   ],
   ["Stored separately on the host.", msg("Stored separately on the host.")],
   ["Path to the Pi coding agent binary.", msg("Path to the Pi coding agent binary.")],

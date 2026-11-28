@@ -1,3 +1,4 @@
+import { TRITONAI_APP_BASE_NAME } from "@t3tools/contracts";
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import {
@@ -512,7 +513,9 @@ export function IssuesScreen(
                     : capable.length > 0
                       ? gt("Reconnect to load issues.")
                       : environments.length > 0
-                        ? gt("Update the environment's T3 Code server to browse issues.")
+                        ? gt("Update the environment's {product} server to browse issues.", {
+                            product: TRITONAI_APP_BASE_NAME,
+                          })
                         : gt("Add an environment in Settings to browse its issues."))
                 }
                 variant="plain"

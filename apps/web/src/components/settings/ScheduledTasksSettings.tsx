@@ -44,6 +44,7 @@ import {
   ProviderInstanceId,
   resolveEnvironmentMachineKind,
   scheduledTaskThreadMode,
+  TRITONAI_APP_BASE_NAME,
 } from "@t3tools/contracts";
 import {
   isAtomCommandInterrupted,
@@ -1682,7 +1683,8 @@ function ScheduledTaskEditorForm({
       reportFailure(
         gt("Once is not available here"),
         gt(
-          "This environment runs an older T3 Code. Update it to schedule a one-time task, or pick another schedule.",
+          "This environment runs an older {product}. Update it to schedule a one-time task, or pick another schedule.",
+          { product: TRITONAI_APP_BASE_NAME },
         ),
       );
       return;

@@ -1,4 +1,5 @@
-import { T, msg, useMessages } from "gt-react";
+import { UPSTREAM_APP_NAME } from "@t3tools/contracts";
+import { T, msg, useMessages, Var } from "gt-react";
 import { pipe } from "effect/Function";
 import {
   feedbackCardPreview,
@@ -30,7 +31,7 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collaps
 import { Switch } from "../ui/switch";
 import { WorkLogRow } from "./WorkLog";
 
-const TITLE = msg("Feedback for the T3 team");
+const TITLE = msg("Feedback for the upstream {upstream} team", { upstream: UPSTREAM_APP_NAME });
 
 export function FeedbackRequestCard(props: {
   readonly environmentId: EnvironmentId;
@@ -126,7 +127,9 @@ function PendingFeedbackRequest(props: {
       <div className="flex min-w-0 flex-col gap-1">
         <h3 className="flex items-center gap-1.5 text-sm font-medium text-foreground">
           <MessageSquareIcon className="size-3.5 shrink-0 text-icon-muted" aria-hidden />
-          <T>Send this report to the T3 team?</T>
+          <T>
+            Send this report to the upstream <Var>{UPSTREAM_APP_NAME}</Var> team?
+          </T>
         </h3>
         <p className="text-xs text-muted-foreground">
           <T>This is everything that leaves your machine. Nothing is sent unless you press Send.</T>

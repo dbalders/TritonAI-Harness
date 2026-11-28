@@ -1,3 +1,4 @@
+import { TRITONAI_APP_BASE_NAME } from "@t3tools/contracts";
 import { mFallback, msg } from "gt-i18n";
 import type { MFunctionType } from "gt-i18n/types";
 
@@ -15,22 +16,32 @@ function promptLinkErrorMessage(error: PromptLinkError, resolve: MFunctionType):
   switch (error) {
     case "prompt-too-long":
       return resolve(
-        msg("This prompt is longer than {maxLength} characters, so T3 Code did not open it.", {
+        msg("This prompt is longer than {maxLength} characters, so {product} did not open it.", {
+          product: TRITONAI_APP_BASE_NAME,
           maxLength: PROMPT_LINK_MAX_PROMPT_LENGTH.toLocaleString("en-US"),
         }),
       );
     case "prompt-only-hidden":
       return resolve(
         msg(
-          "This prompt had only hidden characters, so it may be malicious. T3 Code did not open it.",
+          "This prompt had only hidden characters, so it may be malicious. {product} did not open it.",
+          { product: TRITONAI_APP_BASE_NAME },
         ),
       );
     case "unreadable-pull-request":
-      return resolve(msg("This link names a pull request T3 Code cannot read."));
+      return resolve(
+        msg("This link names a pull request {product} cannot read.", {
+          product: TRITONAI_APP_BASE_NAME,
+        }),
+      );
     case "missing-prompt":
       return resolve(msg("This link has no prompt."));
     case "unreadable-repository":
-      return resolve(msg("This link names a repository T3 Code cannot read."));
+      return resolve(
+        msg("This link names a repository {product} cannot read.", {
+          product: TRITONAI_APP_BASE_NAME,
+        }),
+      );
   }
 }
 

@@ -1,3 +1,4 @@
+import { TRITONAI_CONNECT_NAME } from "@t3tools/contracts";
 import { T3CHAT_PLAN_TUNNEL_LIMITS } from "@t3tools/contracts/relay";
 import { TriangleAlertIcon } from "lucide-react";
 import { msg, T, useGT } from "gt-react";
@@ -78,7 +79,7 @@ export function TunnelUsageMeter({
       </div>
       <div
         role="meter"
-        aria-label={gt("T3 Connect tunnels in use")}
+        aria-label={gt("{connect} tunnels in use", { connect: TRITONAI_CONNECT_NAME })}
         aria-valuemin={0}
         aria-valuemax={limit}
         aria-valuenow={used}

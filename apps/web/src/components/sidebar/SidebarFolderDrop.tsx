@@ -1,6 +1,7 @@
 import {
   DESKTOP_APP_ACTIVATION_PROTOCOL_VERSION,
   DesktopAppActivationPlatform,
+  TRITONAI_APP_BASE_NAME,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { FolderPlusIcon } from "lucide-react";
@@ -76,7 +77,9 @@ export function SidebarFolderDrop(props: { children: ReactNode }) {
         stackedThreadToast({
           type: "error",
           title: gt('Could not add "{name}"', { name: folder.name }),
-          description: response?.message ?? gt("T3 Code could not read the folder's path."),
+          description:
+            response?.message ??
+            gt("{product} could not read the folder's path.", { product: TRITONAI_APP_BASE_NAME }),
         }),
       );
     }

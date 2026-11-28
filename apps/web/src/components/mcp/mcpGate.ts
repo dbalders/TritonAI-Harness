@@ -1,3 +1,4 @@
+import { TRITONAI_CONNECT_NAME } from "@t3tools/contracts";
 import type {
   EnvironmentCloudLinkStateResult,
   EnvironmentConnectReachability,
@@ -85,7 +86,10 @@ export function resolveMcpGate(
   if (!input.thisMachine) {
     if (relay.status === "loading") return { kind: "checking" };
     if (relay.status === "failed")
-      return { kind: "error", message: resolve(msg("Could not reach T3 Connect.")) };
+      return {
+        kind: "error",
+        message: resolve(msg("Could not reach {connect}.", { connect: TRITONAI_CONNECT_NAME })),
+      };
     if (endpoint === undefined) return { kind: "turn-on" };
   }
   const { reachability } = input;

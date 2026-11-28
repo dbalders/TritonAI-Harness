@@ -1,3 +1,4 @@
+import { TRITONAI_APP_BASE_NAME } from "@t3tools/contracts";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useMessages } from "gt-react";
 import { useState } from "react";
@@ -62,12 +63,17 @@ export function CliCommandSettingsRow() {
   const installed = state.installedPath !== null;
   const description = state.shadowedBy
     ? resolve(
-        msg("Another t3 at {path} runs first in a new terminal. Remove it to use T3 Code's.", {
+        msg("Another t3 at {path} runs first in a new terminal. Remove it to use {product}'s.", {
+          product: TRITONAI_APP_BASE_NAME,
           path: state.shadowedBy,
         }),
       )
     : !installed
-      ? resolve(msg("Run T3 Code's CLI as `t3` from any terminal."))
+      ? resolve(
+          msg("Run {product}'s CLI as `t3` from any terminal.", {
+            product: TRITONAI_APP_BASE_NAME,
+          }),
+        )
       : state.onPath
         ? resolve(
             msg("Installed at {path}. Open a new terminal to use it.", {

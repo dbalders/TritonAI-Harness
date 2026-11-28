@@ -24,6 +24,7 @@ import {
   DpopFailureReason,
   type DpopFailureReason as DpopFailureReasonType,
   mcpClientScopes,
+  TRITONAI_CONNECT_NAME,
 } from "@t3tools/contracts";
 import { isLocalLoopbackHost } from "@t3tools/shared/hostClassification";
 import { encodeOAuthScope } from "@t3tools/shared/oauthScope";
@@ -368,7 +369,7 @@ export class ServerAuthConnectDevicesError extends Schema.TaggedError<ServerAuth
   },
 ) {
   override get message(): string {
-    return "Failed to update T3 Connect devices.";
+    return `Failed to update ${TRITONAI_CONNECT_NAME} devices.`;
   }
 }
 
@@ -473,7 +474,7 @@ export class ServerAuthConnectApprovalPendingError extends Schema.TaggedError<Se
   {},
 ) {
   override get message(): string {
-    return "This T3 Connect device is waiting for approval.";
+    return `This ${TRITONAI_CONNECT_NAME} device is waiting for approval.`;
   }
 }
 

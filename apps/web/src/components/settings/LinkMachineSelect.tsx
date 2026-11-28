@@ -1,3 +1,4 @@
+import { TRITONAI_CONNECT_NAME } from "@t3tools/contracts";
 import {
   ANOTHER_ADDRESS,
   type LinkableMachine,
@@ -10,8 +11,6 @@ import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Badge } from "../ui/badge";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-
-const T3_CONNECT_NAME = "T3 Connect";
 
 /**
  * Shown wherever a link goes to an address this app does not already have for a
@@ -47,7 +46,7 @@ export function LinkMachineBadge({ machine }: { readonly machine: LinkableMachin
   if (machine.connected) return null;
   return (
     <Badge variant="outline" size="sm">
-      {machine.connectOnly ? T3_CONNECT_NAME : gt("Not connected")}
+      {machine.connectOnly ? TRITONAI_CONNECT_NAME : gt("Not connected")}
     </Badge>
   );
 }

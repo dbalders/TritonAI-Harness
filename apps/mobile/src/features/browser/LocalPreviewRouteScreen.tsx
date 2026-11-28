@@ -1,5 +1,5 @@
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId, TRITONAI_APP_BASE_NAME } from "@t3tools/contracts";
 import { normalizePreviewUrl } from "@t3tools/shared/preview";
 import { msg, useGT } from "gt-react-native";
 import { useRef, useState } from "react";
@@ -172,7 +172,10 @@ export function LocalPreviewScreen(props: {
                     variant="plain"
                     title={
                       outdated
-                        ? gt("Update T3 Code on {environment}", { environment: environmentLabel })
+                        ? gt("Update {product} on {environment}", {
+                            product: TRITONAI_APP_BASE_NAME,
+                            environment: environmentLabel,
+                          })
                         : disconnected
                           ? gt("Not connected to {environment}", { environment: environmentLabel })
                           : gt("Can't reach {host}", { host: hostOf(current) })
@@ -180,8 +183,8 @@ export function LocalPreviewScreen(props: {
                     detail={
                       outdated
                         ? gt(
-                            "{environment} runs a version of T3 Code that can't open its localhost pages on this device. Update it there, then try again.",
-                            { environment: environmentLabel },
+                            "{environment} runs a version of {product} that can't open its localhost pages on this device. Update it there, then try again.",
+                            { product: TRITONAI_APP_BASE_NAME, environment: environmentLabel },
                           )
                         : disconnected
                           ? gt(

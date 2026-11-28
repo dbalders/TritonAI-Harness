@@ -1,3 +1,4 @@
+import { TRITONAI_APP_BASE_NAME } from "./tritonai.ts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
@@ -601,8 +602,7 @@ export class DeviceOperationError extends Schema.TaggedError<DeviceOperationErro
       invalid_payload: "The device request could not be encoded.",
       settings_failed: "Could not read or save device settings.",
       hub_rejected: "The device hub could not complete the request.",
-      package_manager_missing:
-        "Device support needs npm, which is not on the T3 server's PATH. Install npm (it comes with Node.js from nodejs.org), restart T3 Code, then retry.",
+      package_manager_missing: `Device support needs npm, which is not on the ${TRITONAI_APP_BASE_NAME} server's PATH. Install npm (it comes with Node.js from nodejs.org), restart ${TRITONAI_APP_BASE_NAME}, then retry.`,
     }[this.reason];
     return `Device ${this.operation} failed: ${explanation}`;
   }

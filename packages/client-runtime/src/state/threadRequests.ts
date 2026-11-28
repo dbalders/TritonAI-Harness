@@ -1,3 +1,4 @@
+import { TRITONAI_APP_BASE_NAME } from "@t3tools/contracts";
 import type {
   EnvironmentId,
   ScopedThreadRef,
@@ -325,7 +326,8 @@ export function fullAccessOverrideExplanation(
       )
     : resolve(
         msg(
-          "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. T3 Code can't turn these off, so check the request and approve it if it's what you expect.",
+          "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. {product} can't turn these off, so check the request and approve it if it's what you expect.",
+          { product: TRITONAI_APP_BASE_NAME },
         ),
       );
 }

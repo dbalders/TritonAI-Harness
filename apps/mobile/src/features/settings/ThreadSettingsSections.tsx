@@ -1,10 +1,12 @@
-import { T, useGT, msg, useMessages } from "gt-react-native";
+import { T, useGT, msg, useMessages, Var } from "gt-react-native";
 import { Button } from "../../components/ui/Button";
 import {
   type AgentFeedbackMode,
   AuthSettingsWriteScope,
   isManagedSettingPath,
   type ServerSettingsPatch,
+  UPSTREAM_APP_NAME,
+  TRITONAI_APP_BASE_NAME,
 } from "@t3tools/contracts";
 import { useEnvironmentsWithScope } from "../../state/session";
 import { AutoSettleDaysField } from "./components/AutoSettleDaysField";
@@ -62,7 +64,8 @@ export function SettingsLabsRouteScreen() {
           capability="fastWorktreeCheckout"
           setting="fastWorktreeCheckout"
           description={gt(
-            "On a Mac, clone new worktrees from a checkout cached in the T3 home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
+            "On a Mac, clone new worktrees from a checkout cached in the {product} home folder instead of writing every file. Uses Git’s normal checkout when it can’t. Turning it off deletes the cache.",
+            { product: TRITONAI_APP_BASE_NAME },
           )}
         />
         <AgentFeedbackSection />
@@ -271,7 +274,13 @@ const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
   readonly label: string;
   readonly description: string;
 }> = [
-  { mode: "off", label: msg("Off"), description: msg("Agents send no feedback to the T3 team.") },
+  {
+    mode: "off",
+    label: msg("Off"),
+    description: msg("Agents send no feedback to the upstream {upstream} team.", {
+      upstream: UPSTREAM_APP_NAME,
+    }),
+  },
   {
     mode: "on-request",
     label: msg("When I ask"),
@@ -280,7 +289,7 @@ const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
   {
     mode: "auto",
     label: msg("Automatic"),
-    description: msg("Agents also report T3 Code problems they hit on their own."),
+    description: msg("Agents also report problems they hit with this server on their own."),
   },
 ];
 
@@ -339,9 +348,9 @@ function AgentFeedbackSection() {
       })}
       <Text className="px-2 text-sm text-foreground-muted">
         <T>
-          Reports go to the T3 team. A report you ask for is shown to you first in a card, with an
-          outline of recent turns. Turn on Include the conversation there to add the messages of the
-          turns the report is about.
+          Reports go to the upstream <Var>{UPSTREAM_APP_NAME}</Var> team. A report you ask for is
+          shown to you first in a card, with an outline of recent turns. Turn on Include the
+          conversation there to add the messages of the turns the report is about.
         </T>
       </Text>
     </View>

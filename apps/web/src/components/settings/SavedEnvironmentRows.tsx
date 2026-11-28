@@ -14,6 +14,7 @@ import {
   connectReachabilityHelpUrl,
   formatConnectReachable,
   resolveEnvironmentMachineKind,
+  TRITONAI_APP_BASE_NAME,
 } from "@t3tools/contracts";
 import {
   connectionRoutes,
@@ -788,7 +789,9 @@ function ConfiguredCloudLinkRow({
       ) : (
         <SettingsRow
           title={setting("t3-connect").title}
-          description={gt("Run `t3 connect link` on the host, then restart T3 Code there.")}
+          description={gt("Run `t3 connect link` on the host, then restart {product} there.", {
+            product: TRITONAI_APP_BASE_NAME,
+          })}
         />
       )}
       {signedOut && showSwitch ? null : (

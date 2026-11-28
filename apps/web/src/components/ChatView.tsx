@@ -12,7 +12,7 @@ import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
 import { queuedRunEditBlockedReason } from "@t3tools/client-runtime/queued-run-edit";
 import { Button } from "./ui/button";
 import { desktopLocalBackendId } from "../connection/desktopLocal";
-import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts";
+import { PRIMARY_LOCAL_ENVIRONMENT_ID, TRITONAI_APP_BASE_NAME } from "@t3tools/contracts";
 import { useGettingStartedChatGuide } from "./onboarding/GettingStartedChatGuide";
 import { takePendingRecordedSkillPrompt, usePendingRecordedSkillPrompt } from "./RecordSkill";
 import * as DateTime from "effect/DateTime";
@@ -3089,7 +3089,9 @@ export default function ChatView(props: ChatViewProps) {
         : serverConfig === null
           ? gt("Side chats are not ready yet. Try again in a moment.")
           : serverConfig.environment.capabilities.sideChats !== true
-            ? gt("Update this environment's T3 Code server to use side chats.")
+            ? gt("Update this environment's {product} server to use side chats.", {
+                product: TRITONAI_APP_BASE_NAME,
+              })
             : sideChatsOffered && !isServerThread
               ? gt("Side chats start after the first message.")
               : sideChat.available &&

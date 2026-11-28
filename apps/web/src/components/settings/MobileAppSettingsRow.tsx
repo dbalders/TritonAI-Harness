@@ -1,5 +1,6 @@
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 
+import { MOBILE_APP_URL } from "../../branding";
 import { AppleIcon } from "../Icons";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
@@ -11,7 +12,7 @@ const stores = [
   {
     label: msg("iPhone and iPad"),
     store: "TestFlight",
-    url: "https://testflight.apple.com/join/7fUqZU3C",
+    url: MOBILE_APP_URL,
     Icon: AppleIcon,
   },
 ];

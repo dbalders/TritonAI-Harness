@@ -6,6 +6,7 @@ import {
   type ClientConnectionMethod,
   EnvironmentId,
   type ExecutionEnvironmentDescriptor,
+  TRITONAI_CONNECT_NAME,
 } from "@t3tools/contracts";
 import { RelayEnvironmentConnectScope } from "@t3tools/contracts/relay";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
@@ -321,7 +322,9 @@ export const make = Effect.gen(function* () {
   const sessionPending = () =>
     new ConnectionTransientError({
       reason: "session-pending",
-      ...translatableDetail(msg("Waiting for the T3 Connect sign-in to load.")),
+      ...translatableDetail(
+        msg("Waiting for the {connect} sign-in to load.", { connect: TRITONAI_CONNECT_NAME }),
+      ),
     });
 
   const assertSession = Effect.fnUntraced(function* (

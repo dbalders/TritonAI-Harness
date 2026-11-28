@@ -4,6 +4,7 @@
  *
  * @module managedLimits
  */
+import { TRITONAI_CONNECT_NAME } from "@t3tools/contracts";
 import type {
   ManagedPolicyClient,
   ManagedPolicyDocument,
@@ -83,7 +84,7 @@ const refuse = (policy: PolicyDocument, action: string, detail?: string) =>
     ...(detail === undefined ? {} : { detail }),
   });
 
-export const refuseConnect = (policy: PolicyDocument) => refuse(policy, "T3 Connect");
+export const refuseConnect = (policy: PolicyDocument) => refuse(policy, TRITONAI_CONNECT_NAME);
 
 // Node throws ENOTDIR, outside the spawner's error mapping, when PATH ends in a file.
 const isMissingCli = (cause: unknown) =>

@@ -32,6 +32,7 @@ import {
   type DesktopSshEnvironmentTarget,
   type EnvironmentId,
   PRIMARY_LOCAL_ENVIRONMENT_ID,
+  TRITONAI_APP_BASE_NAME,
 } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -275,8 +276,9 @@ export const provisionDesktopSshEnvironment = Effect.fn(
         reason: "configuration",
         detail: m(
           msg(
-            "{label} runs T3 Code {serverVersion}, but this desktop is {appVersion}, and that server could not accept its pairing. Restart the T3 server on {label} so it runs {appVersion}, then retry.",
+            "{label} runs {product} {serverVersion}, but this desktop is {appVersion}, and that server could not accept its pairing. Restart the {product} server on {label} so it runs {appVersion}, then retry.",
             {
+              product: TRITONAI_APP_BASE_NAME,
               label: descriptor.label,
               serverVersion: descriptor.serverVersion,
               appVersion: APP_VERSION,

@@ -1,3 +1,4 @@
+import { TRITONAI_APP_BASE_NAME } from "@t3tools/contracts";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
 import { T, useGT } from "gt-react";
@@ -52,7 +53,8 @@ export function LocalEnvironmentSetting() {
         description={
           enabled
             ? gt(
-                "Run agents on this computer. Turn off to use T3 Code only with remote environments.",
+                "Run agents on this computer. Turn off to use {product} only with remote environments.",
+                { product: TRITONAI_APP_BASE_NAME },
               )
             : gt("Turned off. Agents only run in remote environments.")
         }
@@ -81,9 +83,12 @@ export function LocalEnvironmentSetting() {
             <AlertDialogDescription>
               {enabled
                 ? gt(
-                    "T3 Code will restart without running a server on this computer. Any agents and terminals running here will stop, and other devices will no longer be able to connect to this computer. Your projects, history, and remote environments are unaffected.",
+                    "{product} will restart without running a server on this computer. Any agents and terminals running here will stop, and other devices will no longer be able to connect to this computer. Your projects, history, and remote environments are unaffected.",
+                    { product: TRITONAI_APP_BASE_NAME },
                   )
-                : gt("T3 Code will restart and start running a server on this computer again.")}
+                : gt("{product} will restart and start running a server on this computer again.", {
+                    product: TRITONAI_APP_BASE_NAME,
+                  })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {error ? <p className="px-6 pb-4 text-sm text-destructive">{error}</p> : null}

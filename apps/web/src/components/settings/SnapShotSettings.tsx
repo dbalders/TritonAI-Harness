@@ -7,6 +7,7 @@ import {
   type DesktopSnapShotShortcutAvailability,
   type DesktopSnapShotSetupAction,
   type SnapShotShortcut,
+  TRITONAI_APP_BASE_NAME,
 } from "@t3tools/contracts";
 import { PlayIcon } from "lucide-react";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
@@ -268,7 +269,8 @@ export function SnapShotSettings() {
   const shortcutStatus = recording
     ? gt("Press your shortcut. Esc cancels.")
     : candidateConflict
-      ? gt('T3 Code already uses this for "{command}".', {
+      ? gt('{product} already uses this for "{command}".', {
+          product: TRITONAI_APP_BASE_NAME,
           command: commandLabel(candidateConflict, messages),
         })
       : shortcutCheck.status === "checking"

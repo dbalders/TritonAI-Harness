@@ -13,6 +13,7 @@ import {
   type ServerProcessDiagnosticsEntry,
   type ServerProcessResourceHistorySummary,
   type ServerProcessSignal,
+  TRITONAI_APP_BASE_NAME,
 } from "@t3tools/contracts";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import {
@@ -952,7 +953,8 @@ function DiagnosticsSettingsBody() {
           type: "info",
           title: gt("Process already exited"),
           description: gt(
-            "The process is not a child of the T3 Server. It might already have exited.",
+            "The process is not a child of the {product} server. It might already have exited.",
+            { product: TRITONAI_APP_BASE_NAME },
           ),
         });
         return;
@@ -1124,7 +1126,8 @@ function DiagnosticsSettingsBody() {
             label={gt("CPU Time")}
             value={resourceData ? formatCpuTime(resourceData.totalCpuSecondsApprox, m) : "..."}
             tooltip={gt(
-              "Approximate active CPU time for the T3 server root process and its descendants during the selected window. It grows only while sampled processes use CPU and older samples leave as the window moves.",
+              "Approximate active CPU time for the {product} server root process and its descendants during the selected window. It grows only while sampled processes use CPU and older samples leave as the window moves.",
+              { product: TRITONAI_APP_BASE_NAME },
             )}
           />
           <StatBlock

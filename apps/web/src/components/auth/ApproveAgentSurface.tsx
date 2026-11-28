@@ -5,7 +5,11 @@ import {
   type ConnectMcpApprovalCall,
   ConnectMcpApprovalUnavailableError,
 } from "@t3tools/client-runtime/state/connectMcpApproval";
-import { type AuthMcpApprovalDetails, EnvironmentId } from "@t3tools/contracts";
+import {
+  type AuthMcpApprovalDetails,
+  EnvironmentId,
+  TRITONAI_CONNECT_NAME,
+} from "@t3tools/contracts";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { msg, T, useGT } from "gt-react";
@@ -128,7 +132,9 @@ export function ApproveAgentSurface() {
     return (
       <Message
         title={gt("Could not load sign-in")}
-        description={gt("T3 Connect sign-in did not load. Check your connection, then try again.")}
+        description={gt("{connect} sign-in did not load. Check your connection, then try again.", {
+          connect: TRITONAI_CONNECT_NAME,
+        })}
       >
         <div className="mt-6">
           <Button type="button" onClick={retryClerkLoad}>
@@ -144,7 +150,7 @@ export function ApproveAgentSurface() {
       <StandalonePage>
         <StandalonePageHeader
           context={gt("Agent sign-in")}
-          title={gt("Connecting to T3 Connect")}
+          title={gt("Connecting to {connect}", { connect: TRITONAI_CONNECT_NAME })}
           description={gt("One moment while your account loads.")}
         />
         <Spinner className="mt-6" size="lg" tone="muted" />
@@ -156,7 +162,9 @@ export function ApproveAgentSurface() {
     return (
       <Message
         title={gt("Sign in to approve")}
-        description={gt("Sign in to T3 Connect with the account this environment is linked to.")}
+        description={gt("Sign in to {connect} with the account this environment is linked to.", {
+          connect: TRITONAI_CONNECT_NAME,
+        })}
       >
         <div className="mt-6">
           <Button type="button" onClick={openSignIn}>

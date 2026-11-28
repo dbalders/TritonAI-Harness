@@ -14,6 +14,7 @@ import {
   ServerSettings,
   type T3ProjectFile,
   type ServerSettingsPatch,
+  TRITONAI_APP_BASE_NAME,
 } from "@t3tools/contracts";
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import {
@@ -674,7 +675,11 @@ async function persistScopedSettingsPlan(
       return [
         {
           ...environment,
-          message: m(msg("This environment does not support this setting. Update T3 Code on it.")),
+          message: m(
+            msg("This environment does not support this setting. Update {product} on it.", {
+              product: TRITONAI_APP_BASE_NAME,
+            }),
+          ),
         },
       ];
     }

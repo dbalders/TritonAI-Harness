@@ -1,4 +1,5 @@
-import { T } from "gt-react";
+import { TRITONAI_CONNECT_NAME } from "@t3tools/contracts";
+import { T, Var } from "gt-react";
 import { useState } from "react";
 
 import {
@@ -82,8 +83,8 @@ function RevokeConnectDeviceDialogPopup({
         <AlertDialogTitle>{request.title}</AlertDialogTitle>
         <AlertDialogDescription>
           <T>
-            Approval for new devices is off, so a revoked device signed in to your T3 Connect
-            account can connect again on its own.
+            Approval for new devices is off, so a revoked device signed in to your{" "}
+            <Var>{TRITONAI_CONNECT_NAME}</Var> account can connect again on its own.
           </T>
         </AlertDialogDescription>
         <label className="mt-2 flex cursor-pointer items-start gap-3">

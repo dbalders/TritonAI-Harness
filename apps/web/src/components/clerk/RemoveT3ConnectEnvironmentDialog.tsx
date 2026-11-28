@@ -1,3 +1,4 @@
+import { TRITONAI_CONNECT_NAME } from "@t3tools/contracts";
 import { Discovery } from "@t3tools/client-runtime/relay";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { T, useGT, Var } from "gt-react";
@@ -48,10 +49,12 @@ export function RemoveT3ConnectEnvironmentDialog({
         openAccountPage();
       }}
     >
-      <T>T3 Connect settings</T>
+      <T>
+        <Var>{TRITONAI_CONNECT_NAME}</Var> settings
+      </T>
     </InlineButton>
   ) : (
-    gt("T3 Connect settings")
+    gt("{connect} settings", { connect: TRITONAI_CONNECT_NAME })
   );
 
   return (
@@ -75,15 +78,15 @@ export function RemoveT3ConnectEnvironmentDialog({
             <AlertDialogDescription>
               {shown.registration === "registered" ? (
                 <T>
-                  It stays on your T3 Connect account and keeps its host space. Deregister it in{" "}
-                  <Var>{accountPageLink}</Var> to free it.
+                  It stays on your <Var>{TRITONAI_CONNECT_NAME}</Var> account and keeps its host
+                  space. Deregister it in <Var>{accountPageLink}</Var> to free it.
                 </T>
               ) : shown.registration === "unregistered" ? (
-                gt("It's no longer on your T3 Connect account.")
+                gt("It's no longer on your {connect} account.", { connect: TRITONAI_CONNECT_NAME })
               ) : (
                 <T>
-                  This doesn't change your T3 Connect account. To deregister it there, use{" "}
-                  <Var>{accountPageLink}</Var>.
+                  This doesn't change your <Var>{TRITONAI_CONNECT_NAME}</Var> account. To deregister
+                  it there, use <Var>{accountPageLink}</Var>.
                 </T>
               )}
             </AlertDialogDescription>

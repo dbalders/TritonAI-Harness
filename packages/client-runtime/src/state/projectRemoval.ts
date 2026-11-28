@@ -1,4 +1,4 @@
-import { isListedThreadLineage } from "@t3tools/contracts";
+import { isListedThreadLineage, TRITONAI_APP_BASE_NAME } from "@t3tools/contracts";
 
 import type { EnvironmentProject, EnvironmentThreadShell } from "./models.ts";
 import { mFallback, msg } from "gt-i18n";
@@ -71,13 +71,16 @@ export function planProjectRemoval<
       ? [
           resolve(
             msg(
-              "Those threads and any archived threads are deleted from T3 Code. Provider sessions are kept.",
+              "Those threads and any archived threads are deleted from {product}. Provider sessions are kept.",
+              { product: TRITONAI_APP_BASE_NAME },
             ),
           ),
         ]
       : [
           resolve(
-            msg("Any archived threads are deleted from T3 Code. Provider sessions are kept."),
+            msg("Any archived threads are deleted from {product}. Provider sessions are kept.", {
+              product: TRITONAI_APP_BASE_NAME,
+            }),
           ),
         ]),
     isWholeGroup && !hasOtherMembers

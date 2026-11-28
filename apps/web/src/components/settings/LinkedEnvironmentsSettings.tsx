@@ -10,6 +10,7 @@ import {
   type AuthMcpClientAccess,
   type EnvironmentId,
   type PeerLinkSummary,
+  TRITONAI_APP_BASE_NAME,
 } from "@t3tools/contracts";
 import {
   isAtomCommandInterrupted,
@@ -125,7 +126,8 @@ export function LinkedEnvironmentsSettings({
         <SettingsRow
           title={gt("No linked environments")}
           description={gt(
-            "Link another machine running T3 Code, such as a VPS, so agents here can launch and drive threads there.",
+            "Link another machine running {product}, such as a VPS, so agents here can launch and drive threads there.",
+            { product: TRITONAI_APP_BASE_NAME },
           )}
         />
       ) : (

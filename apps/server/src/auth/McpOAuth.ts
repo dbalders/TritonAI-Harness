@@ -17,6 +17,7 @@ import {
   mcpClientScopes,
   parseMcpApprovalCode,
   type RuntimeMode,
+  TRITONAI_APP_BASE_NAME,
 } from "@t3tools/contracts";
 import { encodeOAuthScope } from "@t3tools/shared/oauthScope";
 import * as Clock from "effect/Clock";
@@ -87,7 +88,7 @@ export const protectedResourceMetadata = (
   authorization_servers: [urls.issuer],
   scopes_supported: MCP_OAUTH_SCOPES,
   bearer_methods_supported: ["header"],
-  resource_name: "T3 Code",
+  resource_name: TRITONAI_APP_BASE_NAME,
 });
 
 export const authorizationServerMetadata = (

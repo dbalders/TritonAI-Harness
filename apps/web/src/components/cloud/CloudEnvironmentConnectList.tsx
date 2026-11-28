@@ -180,13 +180,15 @@ export function CloudEnvironmentConnectRows({
       toastManager.add({
         type: "success",
         title: savedWithoutRelay.has(environment.environmentId)
-          ? gt("T3 Connect route added")
+          ? gt("{connect} route added", { connect: TRITONAI_CONNECT_NAME })
           : gt("Environment added"),
         description: savedWithoutRelay.has(environment.environmentId)
-          ? gt("{environment} falls back to T3 Connect when its other routes are unreachable.", {
+          ? gt("{environment} falls back to {connect} when its other routes are unreachable.", {
+              connect: TRITONAI_CONNECT_NAME,
               environment: environment.label,
             })
-          : gt("Connecting to {environment} through T3 Connect.", {
+          : gt("Connecting to {environment} through {connect}.", {
+              connect: TRITONAI_CONNECT_NAME,
               environment: environment.label,
             }),
       });
@@ -389,23 +391,23 @@ export function CloudEnvironmentConnectRows({
             ? "bg-warning"
             : "bg-muted-foreground/35";
     const notAdded = savedWithoutRelay.has(environment.environmentId)
-      ? gt("Saved without T3 Connect")
+      ? gt("Saved without {connect}", { connect: TRITONAI_CONNECT_NAME })
       : gt("Not added");
     const statusText =
       unsupported && !savedEnvironment
-        ? `T3 Connect · ${notAdded} · ${gt("Client not supported")}`
+        ? `${TRITONAI_CONNECT_NAME} · ${notAdded} · ${gt("Client not supported")}`
         : offlineReason !== null
           ? offlineReason
           : savedConnection
             ? savedConnection.statusText
             : availability === "online"
-              ? `T3 Connect · ${notAdded} · ${gt("Relay online")}`
+              ? `${TRITONAI_CONNECT_NAME} · ${notAdded} · ${gt("Relay online")}`
               : availability === "offline"
-                ? `T3 Connect · ${notAdded} · ${gt("Relay offline")}`
+                ? `${TRITONAI_CONNECT_NAME} · ${notAdded} · ${gt("Relay offline")}`
                 : availability === "checking"
-                  ? `T3 Connect · ${notAdded} · ${gt("Checking relay status…")}`
+                  ? `${TRITONAI_CONNECT_NAME} · ${notAdded} · ${gt("Checking relay status…")}`
                   : (errorDisplayMessage(Option.getOrNull(error), m) ??
-                    `T3 Connect · ${notAdded} · ${gt("Relay status unavailable")}`);
+                    `${TRITONAI_CONNECT_NAME} · ${notAdded} · ${gt("Relay status unavailable")}`);
     if (selection) {
       return (
         <label
