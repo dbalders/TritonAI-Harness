@@ -46,6 +46,8 @@ vi.mock(import("~/rpc/requestLatencyState"), async (original) => ({
 
 const CLAUDE = ProviderInstanceId.make("claudeAgent");
 const CLAUDE_DRIVER = ProviderDriverKind.make("claudeAgent");
+// Harness ships Claude turned off, and a turned-off provider offers no compaction.
+const CLAUDE_ON = { providerInstances: { [CLAUDE]: { driver: CLAUDE_DRIVER, enabled: true } } };
 
 /** A Claude thread whose 250k-token context went cold long ago, with its native thread kept for handoff. */
 function coldClaudeThread(threadId = "thread-claude") {
@@ -83,6 +85,7 @@ it("sends a Codex follow-up on a cold Claude thread without compacting first", a
   using _environment = installFakeEnvironment([thread], {
     acceptCommands: true,
     providers: [CLAUDE_PROVIDER, CODEX_PROVIDER],
+    settings: CLAUDE_ON,
   });
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
@@ -134,7 +137,10 @@ it("drops the compact offer on a cold Claude thread while /clear is armed", asyn
   };
   // The first test's model pick stays on thread-claude's draft, so this one uses its own thread.
   const thread = coldClaudeThread("thread-claude-cleared");
-  using _environment = installFakeEnvironment([thread], { providers: [CLAUDE_PROVIDER] });
+  using _environment = installFakeEnvironment([thread], {
+    providers: [CLAUDE_PROVIDER],
+    settings: CLAUDE_ON,
+  });
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
@@ -172,7 +178,10 @@ it("/compact stays in the slash menu while a turn runs, since a typed command qu
     instanceId: CLAUDE,
     model: "claude-opus-4-6",
   });
-  using _environment = installFakeEnvironment([history], { providers: [CLAUDE_PROVIDER] });
+  using _environment = installFakeEnvironment([history], {
+    providers: [CLAUDE_PROVIDER],
+    settings: CLAUDE_ON,
+  });
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",

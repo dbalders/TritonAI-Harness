@@ -314,7 +314,7 @@ describe("provider update launch notification logic", () => {
       visibleAfterIso: sessionStartedAt,
       dismissedKeys: new Set(claudeView?.dismissKeys),
     });
-    expect(codexView).toMatchObject({ tone: "success", title: "Codex updated: v1.2.0" });
+    expect(codexView).toMatchObject({ tone: "success", title: "TritonAI updated: v1.2.0" });
 
     const groupedView = getProviderUpdateSidebarPillView(bothUpdated, {
       visibleAfterIso: sessionStartedAt,

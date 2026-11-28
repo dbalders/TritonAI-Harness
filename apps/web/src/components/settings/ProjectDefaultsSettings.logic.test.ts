@@ -49,6 +49,10 @@ function present(
 ) {
   const settings = {
     ...DEFAULT_UNIFIED_SETTINGS,
+    // Harness ships Claude turned off; these cases start from Claude turned on.
+    providerInstances: {
+      [claudeId]: { driver: ProviderDriverKind.make("claudeAgent"), enabled: true },
+    },
     defaultModelSelection: savedClaude,
     ...overrides,
   };
