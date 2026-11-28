@@ -148,6 +148,7 @@ it("names how the provider process exited and the stage it failed in, without it
   for (const [exit, status] of [
     [{ signal: "SIGILL" }, " after signal SIGILL"],
     [{ code: 134 }, " with code 134"],
+    [{ code: 3221226505 }, " with code 3221226505 (0xC0000409)"],
     [{}, ""],
     [{ signal: "SIGILL Bearer signal-secret" }, ""],
   ] as const) {
@@ -201,6 +202,45 @@ it("tells the user to sign in only when an ACP agent answers auth_required", () 
     "The provider needs you to sign in. Sign in from its provider settings or with its own CLI or app, then retry the turn.",
   );
   assert.isUndefined(knownProviderFailureMessage(sessionOpenFailure(-32603)));
+});
+
+it("names a Codex app-server exit without its output and recognizes an allocation abort", () => {
+  const exited = (fields: Record<string, unknown>) => ({
+    _tag: "CodexAppServerProcessExitedError",
+    pid: 4242,
+    ...fields,
+  });
+  const streamFailure = (fields: Record<string, unknown>) => ({
+    _tag: "ProviderAdapterEventStreamError",
+    cause: exited(fields),
+  });
+  assert.equal(
+    makeProviderFailure({
+      cause: Cause.fail(
+        streamFailure({ code: 3221226505, stderr: "memory allocation of 1048576 bytes failed" }),
+      ),
+    }).message,
+    "The provider event stream closed unexpectedly: Codex exited with code 3221226505 (0xC0000409) after a memory allocation failed. If memory is low, close memory-heavy apps or tasks, then retry the turn; a new Codex process starts automatically.",
+  );
+  assert.equal(
+    makeProviderFailure({
+      cause: streamFailure({ code: 3221226505, stderr: "WARN codex_core: --token ghp_secret" }),
+    }).message,
+    "The provider event stream closed unexpectedly: Codex exited with code 3221226505 (0xC0000409). Check the server logs for Codex's output, then retry the turn; a new Codex process starts automatically.",
+  );
+  // A start-up exit recurs on retry, so it keeps the shared stage guidance, not Codex's output.
+  const startup = knownProviderFailureMessage({
+    _tag: "ProviderAdapterOpenSessionError",
+    cause: exited({ code: 1, stderr: "Error: Missing optional dependency" }),
+  });
+  assert.include(startup, "the provider process exited with code 1");
+  assert.notInclude(startup, "Missing optional dependency");
+  assert.equal(
+    knownProviderFailureMessage(
+      exited({ code: 3221226505, stderr: "memory allocation of 64 bytes failed" }),
+    ),
+    "Codex exited with code 3221226505 (0xC0000409) after a memory allocation failed. If memory is low, close memory-heavy apps or tasks, then retry the turn.",
+  );
 });
 
 it("keeps unrecognized reasons and provider text out of category messages", () => {

@@ -192,6 +192,25 @@ function curatedCauseMessages(cause: unknown): {
         }
         case "AcpProcessExitedError":
         case "CodexAppServerProcessExitedError": {
+          if (tag === "CodexAppServerProcessExitedError") {
+            // Its stderr is provider output; only Rust's fixed allocation-abort line is read.
+            const allocationFailed = /^memory allocation of \d+ bytes failed$/u.test(
+              stringField(cause, "stderr") ?? "",
+            );
+            const runtimeExit =
+              category === PROVIDER_FAILURE_CATEGORIES.ProviderAdapterEventStreamError;
+            if (allocationFailed || runtimeExit) {
+              const exit = `Codex exited${processExitStatus(cause)}${allocationFailed ? " after a memory allocation failed" : ""}`;
+              const stage = category === undefined ? exit : `${category.summary}: ${exit}`;
+              const guidance = allocationFailed
+                ? "If memory is low, close memory-heavy apps or tasks, then retry the turn"
+                : "Check the server logs for Codex's output, then retry the turn";
+              return {
+                known: `${stage}. ${guidance}${runtimeExit ? "; a new Codex process starts automatically" : ""}.`,
+                category: categoryMessage(),
+              };
+            }
+          }
           const exit = `provider process exited${processExitStatus(cause)}`;
           const stage = category === undefined ? `The ${exit}` : `${category.summary}: the ${exit}`;
           const guidance = providerProcessExitGuidance((cause as Record<string, unknown>).stderr);
@@ -244,7 +263,11 @@ function processExitStatus(exited: object): string {
   if (typeof signal === "string" && /^SIG[A-Z0-9]{1,16}$/u.test(signal)) {
     return ` after signal ${signal}`;
   }
-  return typeof code === "number" && Number.isSafeInteger(code) ? ` with code ${code}` : "";
+  if (typeof code !== "number" || !Number.isSafeInteger(code)) return "";
+  // Windows reports a crashed process's NTSTATUS, such as 0xC0000409 for a fail-fast abort.
+  return code >= 0xc0000000 && code <= 0xffffffff
+    ? ` with code ${code} (0x${code.toString(16).toUpperCase()})`
+    : ` with code ${code}`;
 }
 
 /**
@@ -256,7 +279,7 @@ export function knownProviderFailureMessage(cause: unknown): string | undefined 
   return curatedCauseMessages(cause).known;
 }
 
-function stringField(value: unknown, key: "message" | "code"): string | undefined {
+function stringField(value: unknown, key: "message" | "code" | "stderr"): string | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   try {
     const candidate = (value as Record<string, unknown>)[key];
