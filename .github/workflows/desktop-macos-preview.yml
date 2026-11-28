@@ -29,7 +29,8 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       contains(github.event.pull_request.labels.*.name, 'preview:mac') &&
       (github.event.action != 'labeled' || github.event.label.name == 'preview:mac')
-    runs-on: macos-15
+    # The packaged Apple Speech helper needs the macOS 26 SDK (Xcode 26+).
+    runs-on: macos-26
     timeout-minutes: 30
     outputs:
       dmg_name: ${{ steps.build.outputs.dmg_name }}

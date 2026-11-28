@@ -629,7 +629,8 @@ jobs:
       - preflight
       - validate_managed_plugins
     if: ${{ !cancelled() && needs.preflight.result == 'success' && needs.validate_managed_plugins.result == 'success' }}
-    runs-on: macos-15
+    # The packaged Apple Speech helper needs the macOS 26 SDK (Xcode 26+).
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - name: Checkout exact source
