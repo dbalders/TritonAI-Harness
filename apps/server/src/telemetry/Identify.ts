@@ -7,8 +7,23 @@ import * as Crypto from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
 import * as ServerConfig from "../config.ts";
+
+/**
+ * Who an install belongs to in upstream telemetry: `connect` is the T3 Connect account and
+ * `device` a client device that connected. TritonAI Harness never sends owners; the type keeps
+ * the analytics service interface compatible with upstream callers.
+ */
+export const TelemetryOwnerSource = Schema.Literals(["connect", "device"]);
+export type TelemetryOwnerSource = typeof TelemetryOwnerSource.Type;
+
+export interface TelemetryOwner {
+  readonly source: TelemetryOwnerSource;
+  /** `hashTelemetryId` of the source's raw id. */
+  readonly ownerId: string;
+}
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 

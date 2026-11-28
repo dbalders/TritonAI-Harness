@@ -15,3 +15,10 @@ TritonAI Connect onboarding.
 Do not enable the implementation for a TritonAI release until the project has a UCSD-owned server
 artifact, authenticated update channel, and release validation proving that the requested Harness
 version resolves to that artifact.
+
+## Reclaim database space
+
+TritonAI Harness automatically prunes old internal history while keeping conversations. Older
+databases that still hold freed space show a **Reclaim** button in **Settings → Maintenance** when
+at least 1 GiB is reclaimable. Reclaiming pauses the server and its agents during the repair and
+needs free disk space of about twice the active data size. Large databases can take over an hour.

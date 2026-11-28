@@ -239,12 +239,20 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
   );
 
   it.effect.each([
-    { enabled: false, policyDisabled: false, pending: false },
-    { enabled: true, policyDisabled: true, pending: false },
-    { enabled: true, policyDisabled: false, pending: true },
+    { name: "disabled", enabled: false, policyDisabled: false, environment: {} },
+    { name: "policy", enabled: true, policyDisabled: true, environment: {} },
+    {
+      name: "shell consent pending",
+      enabled: true,
+      policyDisabled: false,
+      environment: { T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1" },
+    },
+    { name: "DO_NOT_TRACK", enabled: true, policyDisabled: false, environment: { DO_NOT_TRACK: "1" } },
+    // A CI runner reports nothing unless the environment opts in explicitly.
+    { name: "CI", enabled: undefined, policyDisabled: false, environment: { CI: "true" } },
   ])(
-    "does not create an install ID without consent ($enabled/$policyDisabled/$pending)",
-    ({ enabled, policyDisabled, pending }) =>
+    "does not send or create an install ID without consent ($name)",
+    ({ enabled, policyDisabled, environment }) =>
       Effect.gen(function* () {
         const fileSystem = yield* FileSystem.FileSystem;
         const baseDir = yield* fileSystem.makeTempDirectoryScoped({
@@ -254,7 +262,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
         const runtimeLayer = AnalyticsService.layer.pipe(
           Layer.provideMerge(serverConfigLayer),
           Layer.provide(
-            ConfigProvider.layer(ConfigProvider.fromUnknown({ T3CODE_TELEMETRY_ENABLED: enabled })),
+            ConfigProvider.layer(
+              ConfigProvider.fromUnknown(
+                enabled === undefined ? {} : { T3CODE_TELEMETRY_ENABLED: enabled },
+              ),
+            ),
           ),
           Layer.provide(
             ManagedPolicy.layerTest(
@@ -263,12 +275,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
                 : undefined,
             ),
           ),
-          Layer.provide(
-            Layer.succeed(
-              HostProcess.Environment,
-              pending ? { T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1" } : {},
-            ),
-          ),
+          Layer.provide(Layer.succeed(HostProcess.Environment, environment)),
           Layer.provide(
             Layer.mergeAll(
               Layer.succeed(HostProcessPlatform, "linux"),
@@ -280,10 +287,12 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
 
         const anonymousIdPath = yield* Effect.gen(function* () {
           const analytics = yield* AnalyticsService.AnalyticsService;
-          yield* analytics.record("server.boot.heartbeat", {
-            threadCount: 1,
-            projectCount: 1,
-          });
+          assert.isFalse(
+            yield* analytics.record("server.boot.heartbeat", {
+              threadCount: 1,
+              projectCount: 1,
+            }),
+          );
           yield* analytics.flush;
           return (yield* ServerConfig.ServerConfig).anonymousIdPath;
         }).pipe(Effect.provide(runtimeLayer));
@@ -337,6 +346,51 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
           bodies.map((body) => body.props?.aid),
           [savedId, savedId],
         );
+      }).pipe(Effect.provide(runtime));
+    }),
+  );
+
+  it.effect("never sends events outside the allow-list, and sends anonymous ones unlinked", () =>
+    Effect.gen(function* () {
+      const bodies: Array<NonNullable<RecordedEventRequest["body"]>> = [];
+      const client = HttpClient.make((request) =>
+        Effect.sync(() => {
+          if (request.body._tag === "Uint8Array")
+            bodies.push(JSON.parse(new TextDecoder().decode(request.body.body)));
+          return HttpClientResponse.fromWeb(request, new Response(null, { status: 202 }));
+        }),
+      );
+      const runtime = AnalyticsService.layer.pipe(
+        Layer.provideMerge(
+          ServerConfig.layerTest(process.cwd(), { prefix: "harness-telemetry-allowlist-" }),
+        ),
+        Layer.provide(
+          ConfigProvider.layer(ConfigProvider.fromUnknown({ T3CODE_TELEMETRY_ENABLED: true })),
+        ),
+        Layer.provide(Layer.succeed(HostProcess.Environment, {})),
+        Layer.provide(Layer.succeed(HttpClient.HttpClient, client)),
+      );
+      yield* Effect.gen(function* () {
+        const analytics = yield* AnalyticsService.AnalyticsService;
+        const { anonymousIdPath } = yield* ServerConfig.ServerConfig;
+        const fs = yield* FileSystem.FileSystem;
+        // Upstream agent feedback carries agent-written text; it stays in the local copy.
+        assert.isFalse(
+          yield* analytics.record(
+            "agent.feedback",
+            { kind: "bug", expected: "private text" },
+            { anonymous: true },
+          ),
+        );
+        yield* analytics.recordOwners([{ source: "device", ownerId: "a".repeat(64) }], "client");
+        assert.isTrue(yield* analytics.record("ideas.sent", { section: "tools" }, { anonymous: true }));
+        yield* analytics.flush;
+        assert.deepEqual(
+          bodies.map((body) => body.name),
+          ["ideas.sent"],
+        );
+        assert.deepEqual(bodies[0]?.props, { section: "tools", version: packageJson.version });
+        assert.isFalse(yield* fs.exists(anonymousIdPath));
       }).pipe(Effect.provide(runtime));
     }),
   );

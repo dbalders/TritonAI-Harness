@@ -1,21 +1,22 @@
 import { describe, expect, it } from "vite-plus/test";
-import { ProviderInstanceId, type ModelCapabilities } from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId, type ModelCapabilities } from "@t3tools/contracts";
 import {
   applyClaudePromptEffortPrefix,
   buildExplicitProviderOptionSelectionsFromDescriptors,
   buildProviderOptionSelectionsFromDescriptors,
   createModelCapabilities,
   createModelSelection,
+  DEFAULT_VARIANT_CHOICE_ID,
   getProviderOptionCurrentLabel,
+  getProviderOptionCurrentValue,
   getProviderOptionDescriptors,
   readCustomModelEntries,
-  modelSelectionsEqual,
-} from "./model.ts";
-import { ProviderDriverKind } from "@t3tools/contracts";
-import {
-  toCustomModelSetting,
   modelCapabilitiesAreExplicitlyTextOnly,
+  modelSelectionsEqual,
+  pickModelSelection,
   resolveSelectableModel,
+  toCustomModelSetting,
+  withImplicitFastModeDefault,
 } from "./model.ts";
 
 const codexCaps: ModelCapabilities = createModelCapabilities({
@@ -102,6 +103,27 @@ describe("descriptor helpers", () => {
       }),
     ).toBe(false);
     expect(modelSelectionsEqual(left, { ...reordered, model: "gpt-5.5" })).toBe(false);
+  });
+
+  it("keeps the options when the current model is picked again", () => {
+    const codex = ProviderInstanceId.make("codex");
+    const current = createModelSelection(codex, "gpt-5.4", [
+      { id: "reasoningEffort", value: "high" },
+    ]);
+
+    expect(pickModelSelection(current, codex, "gpt-5.4")).toBe(current);
+    expect(pickModelSelection(current, codex, "gpt-5.5")).toEqual({
+      instanceId: "codex",
+      model: "gpt-5.5",
+    });
+    expect(pickModelSelection(current, ProviderInstanceId.make("codex_work"), "gpt-5.4")).toEqual({
+      instanceId: "codex_work",
+      model: "gpt-5.4",
+    });
+    expect(pickModelSelection(null, codex, "gpt-5.4")).toEqual({
+      instanceId: "codex",
+      model: "gpt-5.4",
+    });
   });
 });
 
@@ -224,6 +246,22 @@ describe("provider-reported option display", () => {
     ).toBe("Unknown");
   });
 
+  it("shows the catalog's Default choice while no variant is chosen", () => {
+    const withDefault = {
+      ...descriptor,
+      options: [{ id: DEFAULT_VARIANT_CHOICE_ID, label: "Default" }, ...descriptor.options],
+      currentValue: DEFAULT_VARIANT_CHOICE_ID,
+    };
+    expect(getProviderOptionCurrentValue(withDefault, selection)).toBe(DEFAULT_VARIANT_CHOICE_ID);
+    expect(getProviderOptionCurrentLabel(withDefault, selection)).toBe("Default");
+    expect(
+      getProviderOptionCurrentLabel(withDefault, selection, {
+        ...reported,
+        options: [{ id: "variant", value: "thinking" }],
+      }),
+    ).toBe("Thinking");
+  });
+
   it.each([
     { ...selection, model: "other" },
     { ...selection, instanceId: ProviderInstanceId.make("other") },
@@ -232,6 +270,7 @@ describe("provider-reported option display", () => {
     expect(getProviderOptionCurrentLabel(descriptor, selected, reported)).toBe("Unknown");
   });
 });
+
 describe("resolveSelectableModel", () => {
   it("resolves exact slugs, labels, and aliases", () => {
     const options = [
@@ -249,6 +288,7 @@ describe("resolveSelectableModel", () => {
     );
   });
 });
+
 describe("custom model modality round trips", () => {
   it("retains image support even without custom option descriptors", () => {
     const [model] = readCustomModelEntries([
@@ -258,5 +298,21 @@ describe("custom model modality round trips", () => {
     expect(modelCapabilitiesAreExplicitlyTextOnly(model!.capabilities)).toBe(false);
     const [restored] = readCustomModelEntries([toCustomModelSetting(model!)]);
     expect(restored?.capabilities?.inputModalities).toEqual(["text", "image"]);
+  });
+});
+
+describe("withImplicitFastModeDefault", () => {
+  // regression: #2981 a remembered Fast mode choice must survive the implicit default on new chats
+  it("injects fastMode false only when the model exposes fastMode and no selection exists", () => {
+    const caps = createModelCapabilities({
+      optionDescriptors: [{ id: "fastMode", label: "Fast", type: "boolean", currentValue: true }],
+    });
+
+    expect(withImplicitFastModeDefault(caps, undefined)).toEqual([
+      { id: "fastMode", value: false },
+    ]);
+    expect(withImplicitFastModeDefault(caps, [{ id: "fastMode", value: true }])).toEqual([
+      { id: "fastMode", value: true },
+    ]);
   });
 });

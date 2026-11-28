@@ -17,6 +17,7 @@ import {
 import { loadManagedHarnessConfigForBuild } from "../../scripts/lib/managed-harness-config.ts";
 import { loadHelpDocumentationForBuild } from "../../scripts/lib/help-documentation.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
+import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-version.ts";
 import rootPackageJson from "../../package.json" with { type: "json" };
 import packageJson from "./package.json" with { type: "json" };
 import { WeightedShardSequencer } from "./src/testUtils/weightedShardSequencer.ts";
@@ -44,9 +45,12 @@ const microsoftOAuthConfiguration =
   (repoEnv.TRITONAI_MICROSOFT_OAUTH_JSON?.trim()
     ? (JSON.parse(repoEnv.TRITONAI_MICROSOFT_OAUTH_JSON) as unknown)
     : null);
-const cliBuildChannel = /^[^-+]+-(?:nightly|preview)\./.test(packageJson.version)
-  ? "nightly"
-  : "latest";
+const serverManifestPath = NodePath.join(import.meta.dirname, "package.json");
+// The desktop packager passes APP_VERSION; it can equal the manifest at a commit tagged otherwise.
+const buildVersion =
+  process.env.APP_VERSION?.trim() ||
+  resolveTaggedSourceVersion(NodePath.join(import.meta.dirname, "../.."), packageJson.version);
+const cliBuildChannel = /^[^-+]+-(?:nightly|preview)\./.test(buildVersion) ? "nightly" : "latest";
 // Official release workflows set the telemetry channel; local builds and forks use "dev".
 const TELEMETRY_CHANNELS = ["stable", "nightly", "preview", "dev"];
 const telemetryChannel = process.env.T3CODE_TELEMETRY_CHANNEL?.trim() || "dev";
@@ -121,15 +125,54 @@ export default mergeConfig(
           dependsOn: ["@t3tools/web#build"],
           cache: false,
         },
+        // A local tsbuildinfo is leftover build state, not a typecheck input.
+        typecheck: {
+          command: "effect-tsgo tsrs --noEmit",
+          cache: { input: [{ auto: true }, "!*.tsbuildinfo"] },
+        },
       },
     },
     pack: {
-      // SEA embeds one entry; expose the history worker as a hidden subcommand.
+      plugins: [
+        {
+          // Every server module reads its version from this manifest import.
+          name: "t3code:build-version",
+          load(id) {
+            if (NodePath.resolve(id) !== serverManifestPath) return;
+            return {
+              code: JSON.stringify({ ...packageJson, version: buildVersion }),
+              moduleType: "json",
+            };
+          },
+        },
+        // SEA only imports builtins. Bridge every disk-backed dependency,
+        // including transitive imports such as platform-node's Undici,
+        // through require while preserving the shared plugin runtime.
+        ...(packExecutable
+          ? [
+              {
+                name: "sea-external-runtime",
+                resolveId(id, _importer, options) {
+                  if (!isExternalCliDependency(id)) return;
+                  return options.kind === "require-call"
+                    ? { id, external: true }
+                    : `\0sea-external-runtime:${id}.cjs`;
+                },
+                load(id) {
+                  const prefix = "\0sea-external-runtime:";
+                  if (!id.startsWith(prefix)) return;
+                  return `module.exports = require(${JSON.stringify(id.slice(prefix.length, -4))});`;
+                },
+              },
+            ]
+          : []),
+      ],
+      // SEA embeds one entry; expose the workers as hidden subcommands.
       entry: packBootstrap
         ? ["src/bin.ts"]
         : packExecutable
           ? ["src/binMain.ts"]
-          : ["src/bin.ts", "src/claude-history-worker.ts"],
+          : ["src/bin.ts", "src/claude-history-worker.ts", "src/process-launcher.ts"],
       outDir: packBootstrap ? "dist-exe" : packExecutable ? cliAssetDir : "dist",
       sourcemap: !packExecutable,
       clean: true,
@@ -151,29 +194,8 @@ export default mergeConfig(
             },
           }
         : {}),
-      ...(packExecutable
-        ? {
-            // SEA only imports builtins. Bridge every disk-backed dependency,
-            // including transitive imports such as platform-node's Undici,
-            // through require while preserving the shared plugin runtime.
-            plugins: [
-              {
-                name: "sea-external-runtime",
-                resolveId(id, _importer, options) {
-                  if (!isExternalCliDependency(id)) return;
-                  return options.kind === "require-call"
-                    ? { id, external: true }
-                    : `\0sea-external-runtime:${id}.cjs`;
-                },
-                load(id) {
-                  const prefix = "\0sea-external-runtime:";
-                  if (!id.startsWith(prefix)) return;
-                  return `module.exports = require(${JSON.stringify(id.slice(prefix.length, -4))});`;
-                },
-              },
-            ],
-          }
-        : {}),
+      // jsonc-parser's UMD main requires its own files at runtime, which the bundle cannot follow.
+      alias: { "jsonc-parser": "jsonc-parser/lib/esm/main.js" },
       deps: {
         // alwaysBundle forces JavaScript dependencies in; false only means no opinion.
         // neverBundle must exclude native packages even when reached transitively.

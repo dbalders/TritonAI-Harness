@@ -41,40 +41,25 @@ import { validateManagedPluginBuildConfiguration } from "./build-desktop-artifac
 
 // @effect-diagnostics nodeBuiltinImport:off - Tests use Node's glob matcher to verify electron-builder exclusions.
 import * as NodeCrypto from "node:crypto";
-
 import * as NodePath from "node:path";
 import * as NodeZlib from "node:zlib";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { createPackageWithOptions, extractFile } from "@electron/asar";
 import { assert, it } from "@effect/vitest";
-
 import * as ConfigProvider from "effect/ConfigProvider";
-
 import * as Deferred from "effect/Deferred";
-
 import * as Fiber from "effect/Fiber";
-
 import * as Exit from "effect/Exit";
-
 import * as FileSystem from "effect/FileSystem";
-
 import * as Effect from "effect/Effect";
-
 import * as Layer from "effect/Layer";
-
 import * as PlatformError from "effect/PlatformError";
-
 import * as Option from "effect/Option";
-
 import * as Path from "effect/Path";
-
 import * as Sink from "effect/Sink";
-
 import * as Schema from "effect/Schema";
-
 import * as Stream from "effect/Stream";
-
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import {
@@ -104,8 +89,10 @@ import {
   ancestorNodeModulesPaths,
   copyDirectoryPreservingSymlinks,
   LinuxBrowserSecretHostError,
+  LinuxPackagedAppMissingError,
   MacPackagedAppMissingError,
   stageBrowserSecret,
+  validateLinuxPackagedPayload,
   validateMacPackagedPayload,
   validateWindowsPackagedPayload,
   verifyPackagedBundleIsSelfContained,
@@ -122,39 +109,14 @@ import {
   WSL_RUNTIME_ARCHIVE_NAME,
   wslRuntimeArchiveStem,
 } from "./build-desktop-artifact.ts";
-
 import {
   ReleasePackageManifestError,
   releasePackageFiles,
 } from "./update-release-package-versions.ts";
-
 import * as HostProcess from "@t3tools/shared/HostProcess";
-
 import { symlinksSupported } from "@t3tools/shared/testing/symlinks";
 
-function iconResizeSpawnerLayer(
-  commands: Array<{ readonly command: string; readonly args: ReadonlyArray<string> }>,
-  exitCodes: ReadonlyArray<number>,
-) {
-  let commandIndex = 0;
-  return Layer.succeed(
-    ChildProcessSpawner.ChildProcessSpawner,
-    ChildProcessSpawner.make((command) => {
-      const childProcess = command as unknown as {
-        readonly command: string;
-        readonly args: ReadonlyArray<string>;
-      };
-      commands.push({
-        command: childProcess.command,
-        args: childProcess.args,
-      });
-      return Effect.succeed(mockProcess(exitCodes[commandIndex++] ?? 0));
-    }),
-  );
-}
-
 const encodeModuleUrl = Schema.encodeEffect(Schema.fromJsonString(Schema.String));
-
 const decodePackageVersion = Schema.decodeUnknownEffect(
   Schema.fromJsonString(Schema.Struct({ version: Schema.String })),
 );
@@ -183,16 +145,18 @@ const makeLinuxCliArchiveFixture = Effect.fn("test.makeLinuxCliArchiveFixture")(
     yield* fs.makeDirectory(path.dirname(memberPath), { recursive: true });
     yield* fs.writeFileString(memberPath, member);
   }
-  const archivePath = path.join(input.root, `${input.stem}.tar.gz`);
+  const archiveName = `${input.stem}.tar.gz`;
   const tar = yield* spawner.spawn(
-    ChildProcess.make("tar", ["-czf", archivePath, "-C", contentRoot, "."], {
+    // GNU tar reads a drive letter in an absolute archive path as a remote host.
+    ChildProcess.make("tar", ["-czf", archiveName, "-C", contentRoot, "."], {
+      cwd: input.root,
       stdin: "ignore",
       stdout: "ignore",
       stderr: "pipe",
     }),
   );
   assert.equal(Number(yield* tar.exitCode), 0);
-  return archivePath;
+  return path.join(input.root, archiveName);
 });
 
 function mockProcess(exitCode: number, stdout = "") {
@@ -210,6 +174,27 @@ function mockProcess(exitCode: number, stdout = "") {
     getInputFd: () => Sink.drain,
     getOutputFd: () => Stream.empty,
   });
+}
+
+function iconResizeSpawnerLayer(
+  commands: Array<{ readonly command: string; readonly args: ReadonlyArray<string> }>,
+  exitCodes: ReadonlyArray<number>,
+) {
+  let commandIndex = 0;
+  return Layer.succeed(
+    ChildProcessSpawner.ChildProcessSpawner,
+    ChildProcessSpawner.make((command) => {
+      const childProcess = command as unknown as {
+        readonly command: string;
+        readonly args: ReadonlyArray<string>;
+      };
+      commands.push({
+        command: childProcess.command,
+        args: childProcess.args,
+      });
+      return Effect.succeed(mockProcess(exitCodes[commandIndex++] ?? 0));
+    }),
+  );
 }
 
 // regression: #145 fix(desktop): harden packaged runtime releases
@@ -314,9 +299,9 @@ it("removes ambient managed plugin inputs from builds without a frozen compositi
 const WINDOWS_PAYLOAD_FIXTURE_VERSION = "1.2.3";
 
 const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(function* (input: {
+  readonly pluginRuntimeVersion?: string;
   readonly copyUnpackedNatives: boolean;
   readonly serverEntrySource?: string;
-  readonly pluginRuntimeVersion?: string;
   readonly wslRuntime?: "valid" | "loose-server-tree" | "missing-pty" | "bad-digest";
   readonly targetArch?: "x64" | "arm64";
   readonly ptyPrebuildArch?: "x64" | "arm64";
@@ -345,7 +330,6 @@ const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(fu
       "export const Effect = {};\n",
     );
   }
-
   const generatedAsarPath = path.join(tempDir, WINDOWS_SERVER_ASAR_RESOURCE);
   yield* packWindowsServerAsar({ sourceDir, asarPath: generatedAsarPath, arch: "x64" });
 
@@ -409,8 +393,9 @@ const makeWindowsPayloadFixture = Effect.fn("test.makeWindowsPayloadFixture")(fu
   } as const;
 });
 
-const makeMacPayloadFixture = Effect.fn("test.makeMacPayloadFixture")(function* (input: {
+const makePackagedAppFixture = Effect.fn("test.makePackagedAppFixture")(function* (input: {
   readonly serverEntrySource?: string;
+  readonly resourcesPath?: string;
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -421,7 +406,10 @@ const makeMacPayloadFixture = Effect.fn("test.makeMacPayloadFixture")(function* 
   yield* fs.writeFileString(serverEntryPath, input.serverEntrySource ?? "console.log('server');\n");
 
   const stageDistDir = path.join(tempDir, "dist");
-  const resourcesDir = path.join(stageDistDir, "mac-arm64/T3 Code.app/Contents/Resources");
+  const resourcesDir = path.join(
+    stageDistDir,
+    input.resourcesPath ?? "mac-arm64/T3 Code.app/Contents/Resources",
+  );
   yield* fs.makeDirectory(resourcesDir, { recursive: true });
   yield* Effect.promise(() =>
     createPackageWithOptions(sourceDir, path.join(resourcesDir, "app.asar"), {}),
@@ -691,53 +679,6 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     }),
   );
 
-  it.effect(
-    "rejects a nightly label over stable sources and mismatched nightly source packages",
-    () =>
-      Effect.gen(function* () {
-        const nightly = "0.3.4-nightly.20260912.1";
-        yield* assertNightlySourceVersions(nightly, {
-          desktop: nightly,
-          server: nightly,
-          web: nightly,
-        });
-        yield* assertNightlySourceVersions("0.3.4", {
-          desktop: "0.3.3",
-          server: "0.3.4",
-          web: "0.3.3",
-        });
-        for (const [artifact, packages] of [
-          [nightly, { desktop: "0.3.3", server: "0.3.3", web: "0.3.3" }],
-          [nightly, { desktop: nightly, server: nightly, web: "0.3.3" }],
-          ["0.3.4", { desktop: nightly, server: nightly, web: nightly }],
-        ] as const) {
-          const error = yield* Effect.flip(assertNightlySourceVersions(artifact, packages));
-          assert.equal(error._tag, "NightlySourceVersionMismatchError");
-        }
-      }),
-  );
-
-  // regression: #155 fix(release): require packaged updater config
-  it.effect(
-    "fails before macOS and Windows packaging when updater publishing is unconfigured",
-    () =>
-      Effect.gen(function* () {
-        for (const platform of ["mac", "win"] as const) {
-          const error = yield* assertDesktopUpdatePublishConfiguration({
-            platform,
-            updateChannel: "latest",
-            mockUpdates: false,
-          }).pipe(Effect.flip);
-
-          assert.instanceOf(error, DesktopUpdatePublishConfigurationMissingError);
-          assert.equal(error.platform, platform);
-          assert.equal(error.updateChannel, "latest");
-          assert.include(error.message, "T3CODE_DESKTOP_UPDATE_REPOSITORY=owner/repo");
-          assert.include(error.message, "--mock-updates");
-        }
-      }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })))),
-  );
-
   it.effect("omits update feeds for pull request preview builds", () =>
     Effect.gen(function* () {
       const preview = yield* createBuildConfig(
@@ -788,111 +729,97 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     ),
   );
 
-  // regression: #391 fix(build): align executable and desktop runtime packaging
-  it.effect("keeps the checked-in desktop runtime manifest aligned with the packaged runtime", () =>
+  it.effect("names the Electron window class in the Linux desktop entry", () =>
     Effect.gen(function* () {
-      const { catalog = {} } = yield* readWorkspaceConfig();
-      assert.deepStrictEqual(
-        resolveCatalogDependencies(
-          desktopRuntimePackageJson.dependencies,
-          catalog,
-          "apps/desktop-runtime",
-        ),
-        {
-          ...resolveCatalogDependencies(serverPackageJson.dependencies, catalog, "apps/server"),
-          ...resolveDesktopRuntimeDependencies(desktopPackageJson.dependencies, catalog),
-        },
+      const linux = yield* createBuildConfig(
+        "linux",
+        "AppImage",
+        "0.0.33",
+        false,
+        false,
+        undefined,
+        undefined,
       );
-      assert.deepStrictEqual(
-        desktopRuntimePackageJson.optionalDependencies,
-        resolveDesktopRuntimeNativeDependencies(),
-      );
+
+      assert.nestedPropertyVal(linux, "linux.desktop.entry.StartupWMClass", "tritonai-harness");
     }),
   );
 
-  it("finds staged packages whose os or cpu excludes the target", () => {
-    const manifests = [
-      { name: "plain", version: "1.0.0" },
-      {
-        name: "@trycua/cua-driver-darwin-arm64",
-        version: "0.19.3",
-        os: ["darwin"],
-        cpu: ["arm64"],
-      },
-      { name: "@trycua/cua-driver-darwin-x64", version: "0.19.3", os: ["darwin"], cpu: ["x64"] },
-      { name: "@napi-rs/keyring-win32-x64-msvc", version: "1.3.0", os: ["win32"], cpu: ["x64"] },
-      { name: "@cursor/sdk-linux-arm64", version: "1.0.35", os: ["linux"], cpu: ["arm64"] },
-      { name: "not-windows", version: "1.0.0", os: ["!win32"] },
-      { name: "not-darwin", version: "1.0.0", os: ["!darwin"] },
-      { name: "fsevents", version: "2.3.3", os: ["darwin"] },
-    ];
-    assert.deepStrictEqual(
-      findForeignNativePackages(manifests, { os: ["darwin"], cpu: ["arm64"] }),
-      [
-        "@cursor/sdk-linux-arm64@1.0.35",
-        "@napi-rs/keyring-win32-x64-msvc@1.3.0",
-        "@trycua/cua-driver-darwin-x64@0.19.3",
-        "not-darwin@1.0.0",
-      ],
-    );
-    assert.deepStrictEqual(
-      findForeignNativePackages(manifests, { os: ["darwin"], cpu: ["arm64", "x64"] }),
-      [
-        "@cursor/sdk-linux-arm64@1.0.35",
-        "@napi-rs/keyring-win32-x64-msvc@1.3.0",
-        "not-darwin@1.0.0",
-      ],
-    );
-  });
-
-  it.effect("reads real packages from a pnpm store and skips links and store files", () =>
+  it.effect("packages every platform with Node inspector flags off and run-as-Node left on", () =>
     Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const stageAppDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-stage-manifests-" });
-      const store = path.join(stageAppDir, "node_modules", ".pnpm");
-      const writePackage = (entry: string, name: string, manifest: object) =>
-        Effect.gen(function* () {
-          const packageDir = path.join(store, entry, "node_modules", name);
-          yield* fs.makeDirectory(packageDir, { recursive: true });
-          yield* fs.writeFileString(
-            path.join(packageDir, "package.json"),
-            JSON.stringify({ name, ...manifest }),
-          );
-          return packageDir;
-        });
-      yield* fs.makeDirectory(store, { recursive: true });
-      yield* fs.writeFileString(path.join(store, "lock.yaml"), "lockfileVersion: '9.0'\n");
-      const keyring = yield* writePackage("@napi-rs+keyring@1.3.0", "@napi-rs/keyring", {
-        version: "1.3.0",
-      });
-      const windows = yield* writePackage(
-        "@napi-rs+keyring-win32-x64-msvc@1.3.0",
-        "@napi-rs/keyring-win32-x64-msvc",
-        { version: "1.3.0", os: ["win32"], cpu: ["x64"] },
-      );
-      // pnpm links each dependency beside the package that requires it.
-      yield* fs.symlink(windows, path.join(path.dirname(keyring), "keyring-win32-x64-msvc"));
-      yield* writePackage("odd@1.0.0", "odd", { version: 1, os: "darwin", cpu: [7, "arm64"] });
+      const fuses = (platform: "mac" | "linux" | "win", target: string, signed: boolean) =>
+        createBuildConfig(platform, target, "0.0.33", signed, false, undefined, undefined).pipe(
+          Effect.map((config) => config.electronFuses),
+        );
 
-      const manifests = yield* readStagedPackageManifests(stageAppDir);
-      assert.deepStrictEqual(
-        manifests.toSorted((left, right) => left.name.localeCompare(right.name)),
-        [
-          { name: "@napi-rs/keyring", version: "1.3.0", os: undefined, cpu: undefined },
-          {
-            name: "@napi-rs/keyring-win32-x64-msvc",
-            version: "1.3.0",
-            os: ["win32"],
-            cpu: ["x64"],
-          },
-          { name: "odd", version: undefined, os: ["darwin"], cpu: ["arm64"] },
-        ],
-      );
-      assert.deepStrictEqual(
-        findForeignNativePackages(manifests, { os: ["darwin"], cpu: ["arm64"] }),
-        ["@napi-rs/keyring-win32-x64-msvc@1.3.0"],
-      );
+      // The desktop app starts its server and the `t3` shim by running its own binary as Node.
+      assert.deepEqual(yield* fuses("linux", "AppImage", false), {
+        enableNodeCliInspectArguments: false,
+        resetAdHocDarwinSignature: false,
+      });
+      assert.deepEqual(yield* fuses("win", "nsis", false), {
+        enableNodeCliInspectArguments: false,
+        resetAdHocDarwinSignature: false,
+      });
+      // Nothing signs an unsigned macOS build after the flip, so the flip re-signs it ad hoc.
+      assert.deepEqual(yield* fuses("mac", "dmg", false), {
+        enableNodeCliInspectArguments: false,
+        resetAdHocDarwinSignature: true,
+      });
+      assert.deepEqual(yield* fuses("mac", "dmg", true), {
+        enableNodeCliInspectArguments: false,
+        resetAdHocDarwinSignature: false,
+      });
+    }),
+  );
+
+  it.effect("names updatable AppImages without a version and apart per channel", () =>
+    Effect.gen(function* () {
+      const appImageName = (version: string) =>
+        createBuildConfig("linux", "AppImage", version, false, false, undefined, undefined).pipe(
+          Effect.map((config) => (config.appImage as { artifactName: string }).artifactName),
+        );
+
+      const stable = yield* appImageName("0.0.37");
+      const nightly = yield* appImageName("0.0.38-nightly.20261026.3740");
+
+      assert.notInclude(stable, "${version}");
+      assert.notInclude(nightly, "${version}");
+      assert.notEqual(stable, nightly);
+    }).pipe(
+      Effect.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromEnv({ env: { GITHUB_REPOSITORY: "dbalders/TritonAI-Harness" } }),
+        ),
+      ),
+    ),
+  );
+
+  it.effect("declares Calendar and Apple Events access for hosted commands in macOS builds", () =>
+    Effect.gen(function* () {
+      for (const version of ["0.1.0", "0.1.1-nightly.20261019.1"]) {
+        for (const signed of [false, true]) {
+          const config = yield* createBuildConfig(
+            "mac",
+            "dmg",
+            version,
+            signed,
+            false,
+            undefined,
+            undefined,
+          );
+          const mac = config.mac as { extendInfo: Record<string, unknown> };
+          for (const key of [
+            "NSCalendarsUsageDescription",
+            "NSCalendarsFullAccessUsageDescription",
+            "NSCalendarsWriteOnlyAccessUsageDescription",
+            "NSAppleEventsUsageDescription",
+          ]) {
+            assert.isString(mac.extendInfo[key], `${version}, signed=${signed}: ${key}`);
+            assert.isNotEmpty(mac.extendInfo[key]);
+          }
+        }
+      }
     }),
   );
 
@@ -1338,35 +1265,6 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     ),
   );
 
-  // regression: #224 fix(windows): restore managed plugins in packaged builds
-  it.effect("requires the matching plugin host runtime in the final Windows archive", () =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        for (const pluginRuntimeVersion of [undefined, "4.0.0-beta.78", "4.0.0-rc.112"]) {
-          const fixture = yield* makeWindowsPayloadFixture({
-            copyUnpackedNatives: true,
-            ...(pluginRuntimeVersion ? { pluginRuntimeVersion } : {}),
-          });
-          const check = validateWindowsPackagedPayload({
-            stageDistDir: fixture.stageDistDir,
-            appExecutableName: fixture.appExecutableName,
-            targetArch: "x64",
-            appVersion: WINDOWS_PAYLOAD_FIXTURE_VERSION,
-            managedPluginRuntimeVersion: "4.0.0-rc.112",
-          });
-          if (pluginRuntimeVersion === "4.0.0-rc.112") {
-            const result = yield* check;
-            assert.isBelow(result.fileCount, WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT);
-          } else {
-            const error = yield* check.pipe(Effect.flip);
-            assert.instanceOf(error, WindowsPackagedPayloadValidationError);
-            assert.equal(error.reason, "sidecar-invalid");
-          }
-        }
-      }),
-    ),
-  );
-
   it.effect("rejects a Windows package missing its expected WSL runtime", () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -1556,159 +1454,6 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     );
   });
 
-  describe.each(Array.from(["win", "mac"] as const, (scenario) => ({ scenario })))(
-    "case $scenario",
-    ({ scenario: platform }) => {
-      it.effect(
-        `preserves update-compatible app IDs and separate Nightly names on ${platform}`,
-        () =>
-          Effect.gen(function* () {
-            const stable = yield* createBuildConfig(
-              platform,
-              platform === "win" ? "nsis" : "dmg",
-              "0.3.3",
-              false,
-              false,
-              undefined,
-              undefined,
-            );
-            const nightly = yield* createBuildConfig(
-              platform,
-              platform === "win" ? "nsis" : "dmg",
-              "0.3.4-nightly.20260912.12",
-              false,
-              false,
-              undefined,
-              undefined,
-            );
-            assert.equal(stable.appId, "edu.ucsd.tritonai.harness");
-            assert.equal(
-              nightly.appId,
-              platform === "mac"
-                ? "edu.ucsd.tritonai.harness"
-                : "edu.ucsd.tritonai.harness.nightly",
-            );
-            assert.deepEqual(stable.extraMetadata, { name: "tritonai-harness" });
-            assert.deepEqual(nightly.extraMetadata, { name: "tritonai-harness-nightly" });
-            assert.equal(stable.productName, "TritonAI Harness");
-            assert.equal(nightly.productName, "TritonAI Harness (Nightly)");
-            if (platform === "mac") {
-              assert.deepEqual((nightly.mac as Record<string, unknown>).protocols, [
-                { name: "TritonAI Harness", schemes: ["tritonai-harness-nightly"] },
-                { name: "Web site URL", schemes: ["http", "https"], role: "Viewer" },
-              ]);
-            }
-          }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })))),
-      );
-    },
-  );
-
-  // regression: #8206 fix(desktop): sign Windows native addons
-  it.effect("configures Windows executable metadata and native signing extensions", () =>
-    Effect.gen(function* () {
-      const config = yield* createBuildConfig(
-        "win",
-        "nsis",
-        "1.2.3",
-        false,
-        false,
-        undefined,
-        undefined,
-      );
-
-      const win = config.win as Record<string, unknown>;
-      const nsis = config.nsis as Record<string, unknown>;
-      assert.equal(win.icon, "icon.ico");
-      assert.deepStrictEqual(win.signExts, [".node", ".dll"]);
-      assert.equal(win.signAndEditExecutable, true);
-      assert.notProperty(win, "azureSignOptions");
-      assert.equal(nsis.include, "apps/desktop/resources/installer.nsh");
-    }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })))),
-  );
-
-  it.effect("fails closed when a signed Windows build is missing Azure configuration", () =>
-    Effect.gen(function* () {
-      const error = yield* resolveAzureTrustedSigningConfiguration().pipe(Effect.flip);
-
-      assert.instanceOf(error, MissingAzureTrustedSigningConfigurationError);
-      assert.deepStrictEqual(error.missingVariables, [
-        "AZURE_TENANT_ID",
-        "AZURE_CLIENT_ID",
-        "AZURE_CLIENT_SECRET",
-        "AZURE_TRUSTED_SIGNING_ENDPOINT",
-        "AZURE_TRUSTED_SIGNING_ACCOUNT_NAME",
-        "AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME",
-        "AZURE_TRUSTED_SIGNING_PUBLISHER_NAME",
-      ]);
-    }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })))),
-  );
-
-  it.effect("forces Azure signing for signed Windows builds", () =>
-    Effect.gen(function* () {
-      const config = yield* createBuildConfig(
-        "win",
-        "nsis",
-        "0.3.0",
-        true,
-        false,
-        undefined,
-        undefined,
-      );
-
-      const win = config.win as Record<string, unknown>;
-      assert.equal(config.forceCodeSigning, true);
-      assert.deepStrictEqual(win.azureSignOptions, {
-        publisherName: "University of California San Diego",
-        endpoint: "https://eus.codesigning.azure.net",
-        certificateProfileName: "tritonai-release",
-        codeSigningAccountName: "ucsd-tritonai",
-        fileDigest: "SHA256",
-        timestampDigest: "SHA256",
-        timestampRfc3161: "http://timestamp.acs.microsoft.com",
-      });
-    }).pipe(
-      Effect.provideService(HostProcess.Platform, "win32"),
-      Effect.provide(
-        ConfigProvider.layer(
-          ConfigProvider.fromEnv({
-            env: {
-              AZURE_TENANT_ID: "tenant",
-              AZURE_CLIENT_ID: "client",
-              AZURE_CLIENT_SECRET: "secret",
-              AZURE_TRUSTED_SIGNING_ENDPOINT: "https://eus.codesigning.azure.net",
-              AZURE_TRUSTED_SIGNING_ACCOUNT_NAME: "ucsd-tritonai",
-              AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME: "tritonai-release",
-              AZURE_TRUSTED_SIGNING_PUBLISHER_NAME: "University of California San Diego",
-            },
-          }),
-        ),
-      ),
-    ),
-  );
-
-  it.effect("rejects non-HTTPS Azure Trusted Signing endpoints", () =>
-    Effect.gen(function* () {
-      const error = yield* resolveAzureTrustedSigningConfiguration().pipe(Effect.flip);
-      assert.instanceOf(error, InvalidAzureTrustedSigningEndpointError);
-    }).pipe(
-      Effect.provide(
-        ConfigProvider.layer(
-          ConfigProvider.fromEnv({
-            env: {
-              AZURE_TENANT_ID: "tenant",
-              AZURE_CLIENT_ID: "client",
-              AZURE_CLIENT_SECRET: "secret",
-              AZURE_TRUSTED_SIGNING_ENDPOINT: "http://insecure.example",
-              AZURE_TRUSTED_SIGNING_ACCOUNT_NAME: "ucsd-tritonai",
-              AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME: "tritonai-release",
-              AZURE_TRUSTED_SIGNING_PUBLISHER_NAME: "University of California San Diego",
-            },
-          }),
-        ),
-      ),
-    ),
-  );
-
   it.effect("rejects a cross-architecture Windows payload without its primary executable", () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -1807,63 +1552,6 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     ),
   );
 
-  it.effect(
-    "budgets only manifest-backed server cache files separately from the Windows payload",
-    () =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const fs = yield* FileSystem.FileSystem;
-          const path = yield* Path.Path;
-          const fixture = yield* makeWindowsPayloadFixture({ copyUnpackedNatives: true });
-          const input = {
-            stageDistDir: fixture.stageDistDir,
-            appExecutableName: fixture.appExecutableName,
-            targetArch: "x64" as const,
-            appVersion: WINDOWS_PAYLOAD_FIXTURE_VERSION,
-          };
-          const baseline = yield* validateWindowsPackagedPayload(input);
-          const cache = path.join(fixture.packagedAppDir, "resources/server-compile-cache");
-          yield* fs.makeDirectory(cache);
-          yield* fs.writeFileString(path.join(cache, "12345678"), "prepared bytecode");
-          const manifest = {
-            format: 1,
-            entries: [{ file: "12345678", module: "server.asar/apps/server/dist/bin.mjs" }],
-          };
-          yield* fs.writeFileString(path.join(cache, "manifest.json"), JSON.stringify(manifest));
-          const result = yield* validateWindowsPackagedPayload({
-            ...input,
-            fileLimit: baseline.fileCount,
-          });
-          assert.equal(result.fileCount, baseline.fileCount + 2);
-
-          yield* fs.writeFileString(path.join(cache, "unexpected.bin"), "unaccounted payload");
-          const extra = yield* validateWindowsPackagedPayload({
-            ...input,
-            fileLimit: baseline.fileCount,
-          }).pipe(Effect.flip);
-          assert.instanceOf(extra, WindowsPackagedPayloadValidationError);
-          assert.equal(extra.reason, "file-limit-exceeded");
-          yield* fs.remove(path.join(cache, "unexpected.bin"));
-
-          manifest.entries[0]!.module = "server.asar/apps/server/dist/missing.mjs";
-          yield* fs.writeFileString(path.join(cache, "manifest.json"), JSON.stringify(manifest));
-          const invalid = yield* validateWindowsPackagedPayload({
-            ...input,
-            fileLimit: baseline.fileCount,
-          }).pipe(Effect.flip);
-          assert.instanceOf(invalid, WindowsPackagedPayloadValidationError);
-          assert.equal(invalid.reason, "file-limit-exceeded");
-          yield* fs.writeFileString(path.join(cache, "manifest.json"), "invalid JSON");
-          const malformed = yield* validateWindowsPackagedPayload({
-            ...input,
-            fileLimit: baseline.fileCount,
-          }).pipe(Effect.flip);
-          assert.instanceOf(malformed, WindowsPackagedPayloadValidationError);
-          assert.equal(malformed.reason, "file-limit-exceeded");
-        }),
-      ).pipe(Effect.provideService(HostProcess.Platform, "linux")),
-  );
-
   it.effect("rejects a Windows payload that regresses above the file-count budget", () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -1910,7 +1598,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
   it.effect("rejects a macOS app whose packaged server bundle cannot resolve", () =>
     Effect.scoped(
       Effect.gen(function* () {
-        const fixture = yield* makeMacPayloadFixture({
+        const fixture = yield* makePackagedAppFixture({
           serverEntrySource: 'import "t3code-deliberately-missing-package";\n',
         });
         const error = yield* validateMacPackagedPayload({
@@ -1926,11 +1614,33 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
   it.effect("accepts a macOS app whose packaged server bundle resolves", () =>
     Effect.scoped(
       Effect.gen(function* () {
-        const fixture = yield* makeMacPayloadFixture({});
+        const fixture = yield* makePackagedAppFixture({});
         yield* validateMacPackagedPayload({ stageDistDir: fixture.stageDistDir });
       }),
     ),
   );
+
+  it.effect("never runs an untrusted macOS bundle", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const marker = path.join(yield* fs.makeTempDirectoryScoped(), "ran");
+        const fixture = yield* makePackagedAppFixture({
+          serverEntrySource: `import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(marker)}, "");\n`,
+        });
+        yield* validateMacPackagedPayload({ stageDistDir: fixture.stageDistDir });
+        assert.isFalse(yield* fs.exists(marker));
+      }),
+    ).pipe(
+      Effect.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromEnv({ env: { T3CODE_DESKTOP_UNTRUSTED_BUNDLE: "true" } }),
+        ),
+      ),
+    ),
+  );
+
 
   it.effect("rejects a macOS stage without a packaged app", () =>
     Effect.scoped(
@@ -1959,6 +1669,29 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     ),
   );
 
+  it.effect("rejects a Linux app whose packaged server bundle cannot resolve", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const fixture = yield* makePackagedAppFixture({
+          resourcesPath: "linux-arm64-unpacked/resources",
+          serverEntrySource: 'import "t3code-deliberately-missing-package";\n',
+        });
+        const error = yield* validateLinuxPackagedPayload({
+          stageDistDir: fixture.stageDistDir,
+        }).pipe(Effect.flip);
+        assert.instanceOf(error, BundleNotSelfContainedError);
+        assert.include(error.output, "t3code-deliberately-missing-package");
+
+        const emptyStage = yield* fs.makeTempDirectoryScoped({ prefix: "t3-linux-payload-test-" });
+        const missing = yield* validateLinuxPackagedPayload({ stageDistDir: emptyStage }).pipe(
+          Effect.flip,
+        );
+        assert.instanceOf(missing, LinuxPackagedAppMissingError);
+      }),
+    ),
+  );
+
   it.effect("leaves the bundle self-check of a cross-built payload to the verify job", () =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -1981,27 +1714,6 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         ),
       ),
     ),
-  );
-
-  // regression: #145 fix(desktop): harden packaged runtime releases
-  it.effect("fails closed when Electron Builder did not assemble the expected macOS app", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const stageDistDir = yield* fs.makeTempDirectoryScoped({ prefix: "tritonai-dmg-test-" });
-      const commands: Array<{ readonly command: string; readonly args: ReadonlyArray<string> }> =
-        [];
-
-      const error = yield* buildMacDmg({
-        stageDistDir,
-        version: "1.2.3",
-        arch: "universal",
-        verbose: false,
-      }).pipe(Effect.provide(iconResizeSpawnerLayer(commands, [])), Effect.flip);
-
-      assert.instanceOf(error, MacDesktopAppBundleMissingError);
-      assert.include(error.appPath, "mac-universal/TritonAI Harness.app");
-      assert.lengthOf(commands, 0);
-    }),
   );
 
   it("derives macOS passkey signing configuration from the Clerk publishable key", () => {
@@ -2039,6 +1751,10 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     assert.include(entitlements, "<string>webcredentials:clerk.example.com</string>");
     assert.include(entitlements, "<string>webcredentials:example.clerk.accounts.dev</string>");
     assert.include(entitlements, "<key>com.apple.security.cs.allow-jit</key>");
+    assert.match(
+      entitlements,
+      /<key>com\.apple\.security\.automation\.apple-events<\/key>\s*<true\/>/u,
+    );
     assert.match(entitlements, /<key>com\.apple\.security\.device\.camera<\/key>\s*<true\/>/u);
     assert.match(entitlements, /<key>com\.apple\.security\.device\.audio-input<\/key>\s*<true\/>/u);
     assert.notInclude(entitlements, "keychain-access-groups");
@@ -2182,22 +1898,6 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
     assert.notInclude(error.message, secret);
   });
 
-  // regression: #193 fix(desktop): retain microphone entitlements in release stages
-  it.effect("keeps microphone entitlements in unsigned macOS release stages", () =>
-    Effect.gen(function* () {
-      const config = yield* createBuildConfig("mac", "dmg", "1.2.3", false, false, undefined, {
-        entitlementsPath: "/tmp/entitlements.mac.plist",
-        entitlementsInheritPath: "/tmp/entitlements.mac.inherit.plist",
-      });
-
-      const mac = config.mac as Record<string, unknown>;
-      assert.equal(mac.entitlements, "/tmp/entitlements.mac.plist");
-      assert.equal(mac.entitlementsInherit, "/tmp/entitlements.mac.inherit.plist");
-      assert.notProperty(mac, "provisioningProfile");
-      assert.notProperty(mac, "sign");
-    }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })))),
-  );
-
   it.effect("signs Windows builds with signtool on Windows and the jsign hook elsewhere", () =>
     Effect.gen(function* () {
       const signedWinConfig = (hostPlatform: string) =>
@@ -2267,6 +1967,512 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         assert.equal(hash, `${NodeCrypto.createHash("sha256").update(source).digest("hex")}\n`);
       }),
     ),
+  );
+
+  it.effect("rejects universal builds on Linux and Windows before staging binaries", () =>
+    Effect.gen(function* () {
+      for (const platform of ["linux", "win"] as const) {
+        const error = yield* Effect.flip(
+          resolveBuildOptions({
+            platform: Option.some(platform),
+            target: Option.none(),
+            arch: Option.some("universal"),
+            buildVersion: Option.none(),
+            outputDir: Option.none(),
+            skipBuild: Option.none(),
+            pluginConfigurationPrevalidated: Option.none(),
+            pluginValidationReceipt: Option.none(),
+            keepStage: Option.none(),
+            stageOnly: Option.none(),
+            signed: Option.none(),
+            verbose: Option.none(),
+            mockUpdates: Option.none(),
+            mockUpdateServerPort: Option.none(),
+            wslRuntime: Option.none(),
+          }),
+        );
+
+        assert.instanceOf(error, UnsupportedDesktopBuildArchitectureError);
+        assert.deepStrictEqual(error.supportedArchitectures, ["x64", "arm64"]);
+      }
+    }),
+  );
+
+  it.effect("preserves explicit false boolean flags over true env defaults", () =>
+    Effect.gen(function* () {
+      const resolved = yield* resolveBuildOptions({
+        platform: Option.some("mac"),
+        target: Option.none(),
+        arch: Option.some("arm64"),
+        buildVersion: Option.none(),
+        outputDir: Option.some("release-test"),
+        skipBuild: Option.some(false),
+        pluginConfigurationPrevalidated: Option.some(false),
+        pluginValidationReceipt: Option.none(),
+        keepStage: Option.some(false),
+        stageOnly: Option.some(false),
+        signed: Option.some(false),
+        verbose: Option.some(false),
+        mockUpdates: Option.some(false),
+        mockUpdateServerPort: Option.none(),
+        wslRuntime: Option.none(),
+      }).pipe(
+        Effect.provide(
+          ConfigProvider.layer(
+            ConfigProvider.fromEnv({
+              env: {
+                T3CODE_DESKTOP_SKIP_BUILD: "true",
+                T3CODE_DESKTOP_PLUGIN_CONFIGURATION_PREVALIDATED: "true",
+                T3CODE_DESKTOP_KEEP_STAGE: "true",
+                T3CODE_DESKTOP_STAGE_ONLY: "true",
+                T3CODE_DESKTOP_SIGNED: "true",
+                T3CODE_DESKTOP_VERBOSE: "true",
+                T3CODE_DESKTOP_MOCK_UPDATES: "true",
+              },
+            }),
+          ),
+        ),
+      );
+
+      assert.equal(resolved.skipBuild, false);
+      assert.equal(resolved.pluginConfigurationPrevalidated, false);
+      assert.equal(resolved.keepStage, false);
+      assert.equal(resolved.stageOnly, false);
+      assert.equal(resolved.signed, false);
+      assert.equal(resolved.verbose, false);
+      assert.equal(resolved.mockUpdates, false);
+    }),
+  );
+
+  describe.each(Array.from(["win", "mac"] as const, (scenario) => ({ scenario })))(
+    "case $scenario",
+    ({ scenario: platform }) => {
+      it.effect(
+        `preserves update-compatible app IDs and separate Nightly names on ${platform}`,
+        () =>
+          Effect.gen(function* () {
+            const stable = yield* createBuildConfig(
+              platform,
+              platform === "win" ? "nsis" : "dmg",
+              "0.3.3",
+              false,
+              false,
+              undefined,
+              undefined,
+            );
+            const nightly = yield* createBuildConfig(
+              platform,
+              platform === "win" ? "nsis" : "dmg",
+              "0.3.4-nightly.20260912.12",
+              false,
+              false,
+              undefined,
+              undefined,
+            );
+            assert.equal(stable.appId, "edu.ucsd.tritonai.harness");
+            assert.equal(
+              nightly.appId,
+              platform === "mac"
+                ? "edu.ucsd.tritonai.harness"
+                : "edu.ucsd.tritonai.harness.nightly",
+            );
+            assert.deepEqual(stable.extraMetadata, { name: "tritonai-harness" });
+            assert.deepEqual(nightly.extraMetadata, { name: "tritonai-harness-nightly" });
+            assert.equal(stable.productName, "TritonAI Harness");
+            assert.equal(nightly.productName, "TritonAI Harness (Nightly)");
+            if (platform === "mac") {
+              assert.deepEqual((nightly.mac as Record<string, unknown>).protocols, [
+                { name: "TritonAI Harness", schemes: ["tritonai-harness-nightly"] },
+                { name: "Web site URL", schemes: ["http", "https"], role: "Viewer" },
+              ]);
+            }
+          }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })))),
+      );
+    },
+  );
+
+  it.effect(
+    "rejects a nightly label over stable sources and mismatched nightly source packages",
+    () =>
+      Effect.gen(function* () {
+        const nightly = "0.3.4-nightly.20260912.1";
+        yield* assertNightlySourceVersions(nightly, {
+          desktop: nightly,
+          server: nightly,
+          web: nightly,
+        });
+        yield* assertNightlySourceVersions("0.3.4", {
+          desktop: "0.3.3",
+          server: "0.3.4",
+          web: "0.3.3",
+        });
+        for (const [artifact, packages] of [
+          [nightly, { desktop: "0.3.3", server: "0.3.3", web: "0.3.3" }],
+          [nightly, { desktop: nightly, server: nightly, web: "0.3.3" }],
+          ["0.3.4", { desktop: nightly, server: nightly, web: nightly }],
+        ] as const) {
+          const error = yield* Effect.flip(assertNightlySourceVersions(artifact, packages));
+          assert.equal(error._tag, "NightlySourceVersionMismatchError");
+        }
+      }),
+  );
+
+  // regression: #155 fix(release): require packaged updater config
+  it.effect(
+    "fails before macOS and Windows packaging when updater publishing is unconfigured",
+    () =>
+      Effect.gen(function* () {
+        for (const platform of ["mac", "win"] as const) {
+          const error = yield* assertDesktopUpdatePublishConfiguration({
+            platform,
+            updateChannel: "latest",
+            mockUpdates: false,
+          }).pipe(Effect.flip);
+
+          assert.instanceOf(error, DesktopUpdatePublishConfigurationMissingError);
+          assert.equal(error.platform, platform);
+          assert.equal(error.updateChannel, "latest");
+          assert.include(error.message, "T3CODE_DESKTOP_UPDATE_REPOSITORY=owner/repo");
+          assert.include(error.message, "--mock-updates");
+        }
+      }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })))),
+  );
+
+  // regression: #391 fix(build): align executable and desktop runtime packaging
+  it.effect("keeps the checked-in desktop runtime manifest aligned with the packaged runtime", () =>
+    Effect.gen(function* () {
+      const { catalog = {} } = yield* readWorkspaceConfig();
+      assert.deepStrictEqual(
+        resolveCatalogDependencies(
+          desktopRuntimePackageJson.dependencies,
+          catalog,
+          "apps/desktop-runtime",
+        ),
+        {
+          ...resolveCatalogDependencies(serverPackageJson.dependencies, catalog, "apps/server"),
+          ...resolveDesktopRuntimeDependencies(desktopPackageJson.dependencies, catalog),
+        },
+      );
+      assert.deepStrictEqual(
+        desktopRuntimePackageJson.optionalDependencies,
+        resolveDesktopRuntimeNativeDependencies(),
+      );
+    }),
+  );
+
+  it("finds staged packages whose os or cpu excludes the target", () => {
+    const manifests = [
+      { name: "plain", version: "1.0.0" },
+      {
+        name: "@trycua/cua-driver-darwin-arm64",
+        version: "0.19.3",
+        os: ["darwin"],
+        cpu: ["arm64"],
+      },
+      { name: "@trycua/cua-driver-darwin-x64", version: "0.19.3", os: ["darwin"], cpu: ["x64"] },
+      { name: "@napi-rs/keyring-win32-x64-msvc", version: "1.3.0", os: ["win32"], cpu: ["x64"] },
+      { name: "@cursor/sdk-linux-arm64", version: "1.0.35", os: ["linux"], cpu: ["arm64"] },
+      { name: "not-windows", version: "1.0.0", os: ["!win32"] },
+      { name: "not-darwin", version: "1.0.0", os: ["!darwin"] },
+      { name: "fsevents", version: "2.3.3", os: ["darwin"] },
+    ];
+    assert.deepStrictEqual(
+      findForeignNativePackages(manifests, { os: ["darwin"], cpu: ["arm64"] }),
+      [
+        "@cursor/sdk-linux-arm64@1.0.35",
+        "@napi-rs/keyring-win32-x64-msvc@1.3.0",
+        "@trycua/cua-driver-darwin-x64@0.19.3",
+        "not-darwin@1.0.0",
+      ],
+    );
+    assert.deepStrictEqual(
+      findForeignNativePackages(manifests, { os: ["darwin"], cpu: ["arm64", "x64"] }),
+      [
+        "@cursor/sdk-linux-arm64@1.0.35",
+        "@napi-rs/keyring-win32-x64-msvc@1.3.0",
+        "not-darwin@1.0.0",
+      ],
+    );
+  });
+
+  it.effect("reads real packages from a pnpm store and skips links and store files", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const stageAppDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-stage-manifests-" });
+      const store = path.join(stageAppDir, "node_modules", ".pnpm");
+      const writePackage = (entry: string, name: string, manifest: object) =>
+        Effect.gen(function* () {
+          const packageDir = path.join(store, entry, "node_modules", name);
+          yield* fs.makeDirectory(packageDir, { recursive: true });
+          yield* fs.writeFileString(
+            path.join(packageDir, "package.json"),
+            JSON.stringify({ name, ...manifest }),
+          );
+          return packageDir;
+        });
+      yield* fs.makeDirectory(store, { recursive: true });
+      yield* fs.writeFileString(path.join(store, "lock.yaml"), "lockfileVersion: '9.0'\n");
+      const keyring = yield* writePackage("@napi-rs+keyring@1.3.0", "@napi-rs/keyring", {
+        version: "1.3.0",
+      });
+      const windows = yield* writePackage(
+        "@napi-rs+keyring-win32-x64-msvc@1.3.0",
+        "@napi-rs/keyring-win32-x64-msvc",
+        { version: "1.3.0", os: ["win32"], cpu: ["x64"] },
+      );
+      // pnpm links each dependency beside the package that requires it.
+      yield* fs.symlink(windows, path.join(path.dirname(keyring), "keyring-win32-x64-msvc"));
+      yield* writePackage("odd@1.0.0", "odd", { version: 1, os: "darwin", cpu: [7, "arm64"] });
+
+      const manifests = yield* readStagedPackageManifests(stageAppDir);
+      assert.deepStrictEqual(
+        manifests.toSorted((left, right) => left.name.localeCompare(right.name)),
+        [
+          { name: "@napi-rs/keyring", version: "1.3.0", os: undefined, cpu: undefined },
+          {
+            name: "@napi-rs/keyring-win32-x64-msvc",
+            version: "1.3.0",
+            os: ["win32"],
+            cpu: ["x64"],
+          },
+          { name: "odd", version: undefined, os: ["darwin"], cpu: ["arm64"] },
+        ],
+      );
+      assert.deepStrictEqual(
+        findForeignNativePackages(manifests, { os: ["darwin"], cpu: ["arm64"] }),
+        ["@napi-rs/keyring-win32-x64-msvc@1.3.0"],
+      );
+    }),
+  );
+
+  // regression: #224 fix(windows): restore managed plugins in packaged builds
+  it.effect("requires the matching plugin host runtime in the final Windows archive", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        for (const pluginRuntimeVersion of [undefined, "4.0.0-beta.78", "4.0.0-rc.112"]) {
+          const fixture = yield* makeWindowsPayloadFixture({
+            copyUnpackedNatives: true,
+            ...(pluginRuntimeVersion ? { pluginRuntimeVersion } : {}),
+          });
+          const check = validateWindowsPackagedPayload({
+            stageDistDir: fixture.stageDistDir,
+            appExecutableName: fixture.appExecutableName,
+            targetArch: "x64",
+            appVersion: WINDOWS_PAYLOAD_FIXTURE_VERSION,
+            managedPluginRuntimeVersion: "4.0.0-rc.112",
+          });
+          if (pluginRuntimeVersion === "4.0.0-rc.112") {
+            const result = yield* check;
+            assert.isBelow(result.fileCount, WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT);
+          } else {
+            const error = yield* check.pipe(Effect.flip);
+            assert.instanceOf(error, WindowsPackagedPayloadValidationError);
+            assert.equal(error.reason, "sidecar-invalid");
+          }
+        }
+      }),
+    ),
+  );
+
+  // regression: #8206 fix(desktop): sign Windows native addons
+  it.effect("configures Windows executable metadata and native signing extensions", () =>
+    Effect.gen(function* () {
+      const config = yield* createBuildConfig(
+        "win",
+        "nsis",
+        "1.2.3",
+        false,
+        false,
+        undefined,
+        undefined,
+      );
+
+      const win = config.win as Record<string, unknown>;
+      const nsis = config.nsis as Record<string, unknown>;
+      assert.equal(win.icon, "icon.ico");
+      assert.deepStrictEqual(win.signExts, [".node", ".dll"]);
+      assert.equal(win.signAndEditExecutable, true);
+      assert.notProperty(win, "azureSignOptions");
+      assert.equal(nsis.include, "apps/desktop/resources/installer.nsh");
+    }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })))),
+  );
+
+  it.effect("fails closed when a signed Windows build is missing Azure configuration", () =>
+    Effect.gen(function* () {
+      const error = yield* resolveAzureTrustedSigningConfiguration().pipe(Effect.flip);
+
+      assert.instanceOf(error, MissingAzureTrustedSigningConfigurationError);
+      assert.deepStrictEqual(error.missingVariables, [
+        "AZURE_TENANT_ID",
+        "AZURE_CLIENT_ID",
+        "AZURE_CLIENT_SECRET",
+        "AZURE_TRUSTED_SIGNING_ENDPOINT",
+        "AZURE_TRUSTED_SIGNING_ACCOUNT_NAME",
+        "AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME",
+        "AZURE_TRUSTED_SIGNING_PUBLISHER_NAME",
+      ]);
+    }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })))),
+  );
+
+  it.effect("forces Azure signing for signed Windows builds", () =>
+    Effect.gen(function* () {
+      const config = yield* createBuildConfig(
+        "win",
+        "nsis",
+        "0.3.0",
+        true,
+        false,
+        undefined,
+        undefined,
+      );
+
+      const win = config.win as Record<string, unknown>;
+      assert.equal(config.forceCodeSigning, true);
+      assert.deepStrictEqual(win.azureSignOptions, {
+        publisherName: "University of California San Diego",
+        endpoint: "https://eus.codesigning.azure.net",
+        certificateProfileName: "tritonai-release",
+        codeSigningAccountName: "ucsd-tritonai",
+        fileDigest: "SHA256",
+        timestampDigest: "SHA256",
+        timestampRfc3161: "http://timestamp.acs.microsoft.com",
+      });
+    }).pipe(
+      Effect.provideService(HostProcess.Platform, "win32"),
+      Effect.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromEnv({
+            env: {
+              AZURE_TENANT_ID: "tenant",
+              AZURE_CLIENT_ID: "client",
+              AZURE_CLIENT_SECRET: "secret",
+              AZURE_TRUSTED_SIGNING_ENDPOINT: "https://eus.codesigning.azure.net",
+              AZURE_TRUSTED_SIGNING_ACCOUNT_NAME: "ucsd-tritonai",
+              AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME: "tritonai-release",
+              AZURE_TRUSTED_SIGNING_PUBLISHER_NAME: "University of California San Diego",
+            },
+          }),
+        ),
+      ),
+    ),
+  );
+
+  it.effect("rejects non-HTTPS Azure Trusted Signing endpoints", () =>
+    Effect.gen(function* () {
+      const error = yield* resolveAzureTrustedSigningConfiguration().pipe(Effect.flip);
+      assert.instanceOf(error, InvalidAzureTrustedSigningEndpointError);
+    }).pipe(
+      Effect.provide(
+        ConfigProvider.layer(
+          ConfigProvider.fromEnv({
+            env: {
+              AZURE_TENANT_ID: "tenant",
+              AZURE_CLIENT_ID: "client",
+              AZURE_CLIENT_SECRET: "secret",
+              AZURE_TRUSTED_SIGNING_ENDPOINT: "http://insecure.example",
+              AZURE_TRUSTED_SIGNING_ACCOUNT_NAME: "ucsd-tritonai",
+              AZURE_TRUSTED_SIGNING_CERTIFICATE_PROFILE_NAME: "tritonai-release",
+              AZURE_TRUSTED_SIGNING_PUBLISHER_NAME: "University of California San Diego",
+            },
+          }),
+        ),
+      ),
+    ),
+  );
+
+  it.effect(
+    "budgets only manifest-backed server cache files separately from the Windows payload",
+    () =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const fixture = yield* makeWindowsPayloadFixture({ copyUnpackedNatives: true });
+          const input = {
+            stageDistDir: fixture.stageDistDir,
+            appExecutableName: fixture.appExecutableName,
+            targetArch: "x64" as const,
+            appVersion: WINDOWS_PAYLOAD_FIXTURE_VERSION,
+          };
+          const baseline = yield* validateWindowsPackagedPayload(input);
+          const cache = path.join(fixture.packagedAppDir, "resources/server-compile-cache");
+          yield* fs.makeDirectory(cache);
+          yield* fs.writeFileString(path.join(cache, "12345678"), "prepared bytecode");
+          const manifest = {
+            format: 1,
+            entries: [{ file: "12345678", module: "server.asar/apps/server/dist/bin.mjs" }],
+          };
+          yield* fs.writeFileString(path.join(cache, "manifest.json"), JSON.stringify(manifest));
+          const result = yield* validateWindowsPackagedPayload({
+            ...input,
+            fileLimit: baseline.fileCount,
+          });
+          assert.equal(result.fileCount, baseline.fileCount + 2);
+
+          yield* fs.writeFileString(path.join(cache, "unexpected.bin"), "unaccounted payload");
+          const extra = yield* validateWindowsPackagedPayload({
+            ...input,
+            fileLimit: baseline.fileCount,
+          }).pipe(Effect.flip);
+          assert.instanceOf(extra, WindowsPackagedPayloadValidationError);
+          assert.equal(extra.reason, "file-limit-exceeded");
+          yield* fs.remove(path.join(cache, "unexpected.bin"));
+
+          manifest.entries[0]!.module = "server.asar/apps/server/dist/missing.mjs";
+          yield* fs.writeFileString(path.join(cache, "manifest.json"), JSON.stringify(manifest));
+          const invalid = yield* validateWindowsPackagedPayload({
+            ...input,
+            fileLimit: baseline.fileCount,
+          }).pipe(Effect.flip);
+          assert.instanceOf(invalid, WindowsPackagedPayloadValidationError);
+          assert.equal(invalid.reason, "file-limit-exceeded");
+          yield* fs.writeFileString(path.join(cache, "manifest.json"), "invalid JSON");
+          const malformed = yield* validateWindowsPackagedPayload({
+            ...input,
+            fileLimit: baseline.fileCount,
+          }).pipe(Effect.flip);
+          assert.instanceOf(malformed, WindowsPackagedPayloadValidationError);
+          assert.equal(malformed.reason, "file-limit-exceeded");
+        }),
+      ).pipe(Effect.provideService(HostProcess.Platform, "linux")),
+  );
+
+  // regression: #145 fix(desktop): harden packaged runtime releases
+  it.effect("fails closed when Electron Builder did not assemble the expected macOS app", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const stageDistDir = yield* fs.makeTempDirectoryScoped({ prefix: "tritonai-dmg-test-" });
+      const commands: Array<{ readonly command: string; readonly args: ReadonlyArray<string> }> =
+        [];
+
+      const error = yield* buildMacDmg({
+        stageDistDir,
+        version: "1.2.3",
+        arch: "universal",
+        verbose: false,
+      }).pipe(Effect.provide(iconResizeSpawnerLayer(commands, [])), Effect.flip);
+
+      assert.instanceOf(error, MacDesktopAppBundleMissingError);
+      assert.include(error.appPath, "mac-universal/TritonAI Harness.app");
+      assert.lengthOf(commands, 0);
+    }),
+  );
+
+  // regression: #193 fix(desktop): retain microphone entitlements in release stages
+  it.effect("keeps microphone entitlements in unsigned macOS release stages", () =>
+    Effect.gen(function* () {
+      const config = yield* createBuildConfig("mac", "dmg", "1.2.3", false, false, undefined, {
+        entitlementsPath: "/tmp/entitlements.mac.plist",
+        entitlementsInheritPath: "/tmp/entitlements.mac.inherit.plist",
+      });
+
+      const mac = config.mac as Record<string, unknown>;
+      assert.equal(mac.entitlements, "/tmp/entitlements.mac.plist");
+      assert.equal(mac.entitlementsInherit, "/tmp/entitlements.mac.inherit.plist");
+      assert.notProperty(mac, "provisioningProfile");
+      assert.notProperty(mac, "sign");
+    }).pipe(Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })))),
   );
 
   // regression: #279 fix(desktop): keep the CUA asar loader patch in Windows packages
@@ -2470,81 +2676,6 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       }
     }),
   );
-
-  it.effect("rejects universal builds on Linux and Windows before staging binaries", () =>
-    Effect.gen(function* () {
-      for (const platform of ["linux", "win"] as const) {
-        const error = yield* Effect.flip(
-          resolveBuildOptions({
-            platform: Option.some(platform),
-            target: Option.none(),
-            arch: Option.some("universal"),
-            buildVersion: Option.none(),
-            outputDir: Option.none(),
-            skipBuild: Option.none(),
-            pluginConfigurationPrevalidated: Option.none(),
-            pluginValidationReceipt: Option.none(),
-            keepStage: Option.none(),
-            stageOnly: Option.none(),
-            signed: Option.none(),
-            verbose: Option.none(),
-            mockUpdates: Option.none(),
-            mockUpdateServerPort: Option.none(),
-            wslRuntime: Option.none(),
-          }),
-        );
-
-        assert.instanceOf(error, UnsupportedDesktopBuildArchitectureError);
-        assert.deepStrictEqual(error.supportedArchitectures, ["x64", "arm64"]);
-      }
-    }),
-  );
-
-  it.effect("preserves explicit false boolean flags over true env defaults", () =>
-    Effect.gen(function* () {
-      const resolved = yield* resolveBuildOptions({
-        platform: Option.some("mac"),
-        target: Option.none(),
-        arch: Option.some("arm64"),
-        buildVersion: Option.none(),
-        outputDir: Option.some("release-test"),
-        skipBuild: Option.some(false),
-        pluginConfigurationPrevalidated: Option.some(false),
-        pluginValidationReceipt: Option.none(),
-        keepStage: Option.some(false),
-        stageOnly: Option.some(false),
-        signed: Option.some(false),
-        verbose: Option.some(false),
-        mockUpdates: Option.some(false),
-        mockUpdateServerPort: Option.none(),
-        wslRuntime: Option.none(),
-      }).pipe(
-        Effect.provide(
-          ConfigProvider.layer(
-            ConfigProvider.fromEnv({
-              env: {
-                T3CODE_DESKTOP_SKIP_BUILD: "true",
-                T3CODE_DESKTOP_PLUGIN_CONFIGURATION_PREVALIDATED: "true",
-                T3CODE_DESKTOP_KEEP_STAGE: "true",
-                T3CODE_DESKTOP_STAGE_ONLY: "true",
-                T3CODE_DESKTOP_SIGNED: "true",
-                T3CODE_DESKTOP_VERBOSE: "true",
-                T3CODE_DESKTOP_MOCK_UPDATES: "true",
-              },
-            }),
-          ),
-        ),
-      );
-
-      assert.equal(resolved.skipBuild, false);
-      assert.equal(resolved.pluginConfigurationPrevalidated, false);
-      assert.equal(resolved.keepStage, false);
-      assert.equal(resolved.stageOnly, false);
-      assert.equal(resolved.signed, false);
-      assert.equal(resolved.verbose, false);
-      assert.equal(resolved.mockUpdates, false);
-    }),
-  );
 });
 
 it("keeps the prefix of a UNC path instead of going relative", () => {
@@ -2598,6 +2729,60 @@ it.effect.skipIf(!symlinksSupported)("rebases packaged links into the isolated t
       resolvedCopiedPackage,
     );
   }).pipe(Effect.provide(NodeServices.layer)),
+);
+
+it.effect("preserves packaged app directories from the dir target", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-dir-artifact-" });
+    const stage = path.join(root, "stage");
+    const output = path.join(root, "output");
+    const app = path.join("mac-arm64", "T3 Code.app", "Contents");
+    yield* fs.makeDirectory(path.join(stage, app), { recursive: true });
+    yield* fs.writeFileString(path.join(stage, app, "Info.plist"), "built-app");
+    yield* fs.writeFileString(path.join(stage, "builder-debug.yml"), "debug");
+    const copied = yield* copyDesktopBuildArtifacts(stage, output, true);
+    assert.include(copied, path.join(output, "mac-arm64"));
+    assert.equal(yield* fs.readFileString(path.join(output, app, "Info.plist")), "built-app");
+    assert.equal(yield* fs.readFileString(path.join(stage, app, "Info.plist")), "built-app");
+    yield* fs.remove(path.join(stage, app, "Info.plist"));
+    yield* fs.writeFileString(path.join(stage, app, "New.plist"), "rebuilt-app");
+    yield* copyDesktopBuildArtifacts(stage, output, true);
+    assert.isFalse(yield* fs.exists(path.join(output, app, "Info.plist")));
+    assert.equal(yield* fs.readFileString(path.join(output, app, "New.plist")), "rebuilt-app");
+    const filesOnly = yield* copyDesktopBuildArtifacts(stage, path.join(root, "files-only"));
+    assert.deepEqual(filesOnly, [path.join(root, "files-only", "builder-debug.yml")]);
+    assert.isFalse(yield* fs.exists(path.join(root, "files-only", "mac-arm64")));
+    yield* fs.remove(path.join(stage, "mac-arm64"), { recursive: true });
+    yield* fs.writeFileString(path.join(stage, "mac-arm64"), "flattened");
+    yield* copyDesktopBuildArtifacts(stage, output, true);
+    assert.equal(yield* fs.readFileString(path.join(output, "mac-arm64")), "flattened");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+);
+
+it.effect.skipIf(!symlinksSupported)("preserves relative links when replacing dir artifacts", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-dir-artifact-links-" });
+    const stage = path.join(root, "stage");
+    const output = path.join(root, "output");
+    const app = path.join("mac-arm64", "T3 Code.app", "Contents");
+    yield* fs.makeDirectory(path.join(stage, app), { recursive: true });
+    yield* fs.writeFileString(path.join(stage, app, "Info.plist"), "built-app");
+    yield* fs.symlink("Info.plist", path.join(stage, app, "Current"));
+    yield* copyDesktopBuildArtifacts(stage, output, true);
+    assert.equal(yield* fs.readLink(path.join(output, app, "Current")), "Info.plist");
+    assert.equal(yield* fs.readFileString(path.join(output, app, "Current")), "built-app");
+
+    yield* fs.remove(path.join(stage, app, "Current"));
+    yield* fs.writeFileString(path.join(stage, app, "New.plist"), "rebuilt-app");
+    yield* fs.symlink("New.plist", path.join(stage, app, "Current"));
+    yield* copyDesktopBuildArtifacts(stage, output, true);
+    assert.equal(yield* fs.readLink(path.join(output, app, "Current")), "New.plist");
+    assert.equal(yield* fs.readFileString(path.join(output, app, "Current")), "rebuilt-app");
+  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );
 
 // regression: #206 fix(release): unblock Windows builds and managed plugin startup
@@ -2702,58 +2887,4 @@ it.effect("extracts a deflated Windows helper archive without stalling", () =>
     });
     assert.deepEqual(yield* fs.readFile(path.join(destination, "cua-driver.exe")), payload);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
-);
-
-it.effect("preserves packaged app directories from the dir target", () =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-dir-artifact-" });
-    const stage = path.join(root, "stage");
-    const output = path.join(root, "output");
-    const app = path.join("mac-arm64", "T3 Code.app", "Contents");
-    yield* fs.makeDirectory(path.join(stage, app), { recursive: true });
-    yield* fs.writeFileString(path.join(stage, app, "Info.plist"), "built-app");
-    yield* fs.writeFileString(path.join(stage, "builder-debug.yml"), "debug");
-    const copied = yield* copyDesktopBuildArtifacts(stage, output, true);
-    assert.include(copied, path.join(output, "mac-arm64"));
-    assert.equal(yield* fs.readFileString(path.join(output, app, "Info.plist")), "built-app");
-    assert.equal(yield* fs.readFileString(path.join(stage, app, "Info.plist")), "built-app");
-    yield* fs.remove(path.join(stage, app, "Info.plist"));
-    yield* fs.writeFileString(path.join(stage, app, "New.plist"), "rebuilt-app");
-    yield* copyDesktopBuildArtifacts(stage, output, true);
-    assert.isFalse(yield* fs.exists(path.join(output, app, "Info.plist")));
-    assert.equal(yield* fs.readFileString(path.join(output, app, "New.plist")), "rebuilt-app");
-    const filesOnly = yield* copyDesktopBuildArtifacts(stage, path.join(root, "files-only"));
-    assert.deepEqual(filesOnly, [path.join(root, "files-only", "builder-debug.yml")]);
-    assert.isFalse(yield* fs.exists(path.join(root, "files-only", "mac-arm64")));
-    yield* fs.remove(path.join(stage, "mac-arm64"), { recursive: true });
-    yield* fs.writeFileString(path.join(stage, "mac-arm64"), "flattened");
-    yield* copyDesktopBuildArtifacts(stage, output, true);
-    assert.equal(yield* fs.readFileString(path.join(output, "mac-arm64")), "flattened");
-  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
-);
-
-it.effect.skipIf(!symlinksSupported)("preserves relative links when replacing dir artifacts", () =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-dir-artifact-links-" });
-    const stage = path.join(root, "stage");
-    const output = path.join(root, "output");
-    const app = path.join("mac-arm64", "T3 Code.app", "Contents");
-    yield* fs.makeDirectory(path.join(stage, app), { recursive: true });
-    yield* fs.writeFileString(path.join(stage, app, "Info.plist"), "built-app");
-    yield* fs.symlink("Info.plist", path.join(stage, app, "Current"));
-    yield* copyDesktopBuildArtifacts(stage, output, true);
-    assert.equal(yield* fs.readLink(path.join(output, app, "Current")), "Info.plist");
-    assert.equal(yield* fs.readFileString(path.join(output, app, "Current")), "built-app");
-
-    yield* fs.remove(path.join(stage, app, "Current"));
-    yield* fs.writeFileString(path.join(stage, app, "New.plist"), "rebuilt-app");
-    yield* fs.symlink("New.plist", path.join(stage, app, "Current"));
-    yield* copyDesktopBuildArtifacts(stage, output, true);
-    assert.equal(yield* fs.readLink(path.join(output, app, "Current")), "New.plist");
-    assert.equal(yield* fs.readFileString(path.join(output, app, "Current")), "rebuilt-app");
-  }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
 );

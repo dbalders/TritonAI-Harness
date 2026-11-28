@@ -43,19 +43,10 @@ unattended until it finishes or asks a question of its own.
 Approvals appear inline in the conversation. Approve or reject one and the agent continues from
 there.
 
-Choose an app or project default in **Settings > General > Permissions**. Saved overrides keep
+Choose an app or project default in **Settings → Threads → New threads → Permissions**. Saved overrides keep
 their selected mode and supply the fallback before you choose a composer mode. With no saved
 override or remembered choice, new threads use **Auto**, including after an upgrade;
 existing threads are unchanged.
-
-For Grok, **Always allow this session** remembers the matching command or tool input. Other
-actions still ask for approval. It does not change the thread to **Full access**.
-Claude can still ask in **Full access** when its settings disable bypass permissions or require
-approval for an action. Dangerous-removal safety checks in bypass mode reject the command with
-the original warning. Claude can use a safe rewrite when the warning supplies one; otherwise it
-continues without the removal and tells you what it skipped.
-While a Claude approval is pending, type a text reply to decline that request and give feedback
-directly to the agent that asked, including a subagent. Other pending requests stay unanswered.
 
 ## Opening Websites in the Browser
 
@@ -84,6 +75,18 @@ has loaded. It does not block the
 forwarding, and it does not stop a site or tracker from seeing your network address. Opening any
 website reveals your network address to that site.
 
+## Git Push Hooks Below Full Access
+
+When an agent below **Full access** opens a pull request with TritonAI Harness's built-in pull
+request tool and the push would run local Git hooks (`pre-push`, `reference-transaction`, or
+`hook.<name>.command`), TritonAI Harness asks you every time, naming the branch and the hook files
+or commands, before pushing.
+
+- Declining cancels the push. There is no "always allow" option, and Plan mode asks too.
+- Providers that can't show this prompt push without running hooks and tell the agent.
+- Direct shell commands (`git push`, `gh pr create`) follow the provider's normal command approval
+  rules instead.
+
 ## Choosing a Mode
 
 Use **Full access** for work in a worktree or a sandbox you can throw away.
@@ -100,13 +103,33 @@ Each provider maps these modes onto its own approval and sandbox settings. For C
 **Supervised** uses the `untrusted` approval policy and a read-only sandbox. A limited allowlist of
 safe read-only commands may run inside that sandbox without a separate approval; commands needing
 additional permissions, file-changing operations, and write tools ask first. **Full access**
-disables approval prompts and sandbox restrictions for Codex. Grok threads map **Supervised** to
-ask mode even if the Grok CLI config is set to always-approve, and **Full access** to
-always-approve. The labels above describe the shared boundary; the exact per-provider translation
-is internal and may change.
+disables approval prompts and sandbox restrictions for Codex. The labels above describe the shared
+boundary; the exact per-provider translation is internal and may change.
+
+- **Auto mode**: Supported by Codex, Claude, Cursor, Grok, Antigravity (account-dependent; falls
+  back to Supervised if unavailable), and fx. Providers without an equivalent (including OpenCode)
+  fall back to asking.
+- **Claude**: In **Auto**, asks about actions its review leaves open (unavailable if disabled in
+  Claude settings or by the model). In **Full access**, Claude's own settings can still require
+  approval or block dangerous removals. Dangerous-removal safety checks reject the command with
+  the original warning; Claude can use a safe rewrite when the warning supplies one, otherwise it
+  continues without the removal and tells you what it skipped. While a Claude approval is
+  pending, type a text reply to decline that request and give feedback directly to the agent that
+  asked, including a subagent. Other pending requests stay unanswered.
+- **Codex**: In **Full access**, skips dangerous-command prompts, though managed network
+  restrictions can still prompt unless commands were allowed for the session.
+- **Grok**: No **Auto-accept edits** (falls back to Supervised). **Supervised** maps to ask mode
+  even if the Grok CLI config is set to always-approve, and **Full access** to always-approve.
+  File approvals offer a session-wide allow; command approvals do not.
+- **fx**: No **Auto-accept edits**; **Full access** requires fx 0.0.14 or later (otherwise it falls
+  back to Supervised).
+- **Muse Code and Kiro**: Only **Supervised** and **Full access** (other modes fall back to
+  Supervised). In **Supervised**, Kiro also asks you to review a turn's file changes; see
+  [Kiro permissions](./providers-kiro.md#permission-modes).
+- **Antigravity**: May still send native approval prompts in **Full access**.
+- **ACP Registry agents**: TritonAI Harness answers their approval requests according to the
+  selected mode; see [ACP Registry permissions](./providers-acp.md#permissions-and-terminals).
 
 Mobile offers the same four modes with the same labels and descriptions.
-Kiro offers only **Supervised** and **Full access**. In **Supervised** Kiro also asks you to
-review a turn's file changes. See [Kiro permissions](./providers-kiro.md#permission-modes).
 
 See the [provider guides](./install.md#providers) for setup and provider-specific limits.

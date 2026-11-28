@@ -1,28 +1,29 @@
-import { act, render } from "../../../test/render";
+import { AsyncResult } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
-import { PairingRouteSurface } from "./PairingRouteSurface";
 
+import { act, render } from "../../../test/render";
+
+const state = vi.hoisted(() => ({ connect: vi.fn() }));
 const pairing = vi.hoisted(() => ({
   token: null as string | null,
   submit: vi.fn(),
   strip: vi.fn(),
 }));
+
+vi.mock("../../connection/onboarding", () => ({ connectPairing: {} }));
+vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => state.connect }));
 vi.mock("../../environments/primary", () => ({
   peekPairingTokenFromUrl: () => pairing.token,
   stripPairingTokenFromUrl: pairing.strip,
   submitServerAuthCredential: pairing.submit,
 }));
-vi.mock("../../connection/onboarding", () => ({ connectPairing: {} }));
-vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: vi.fn() }));
-vi.mock("../ui/button", () => ({ Button: "button" }));
-vi.mock("../ui/input", () => ({ Input: "input" }));
-vi.mock("../ui/standalone-page", () => ({
-  StandalonePage: "main",
-  StandalonePageHeader: "header",
+vi.mock("../../hostedPairing", () => ({
+  readHostedPairingRequest: () => ({ host: "backend.example.com", token: "one-time", label: "" }),
 }));
-vi.mock("../ui/alert", () => ({ Alert: "aside", AlertDescription: "p" }));
 
-function setup() {
+import { HostedPairingRouteSurface, PairingRouteSurface } from "./PairingRouteSurface";
+
+function resetPairing() {
   pairing.token = null;
   pairing.submit.mockReset().mockResolvedValue(undefined);
   pairing.strip.mockReset().mockImplementation(() => {
@@ -30,8 +31,26 @@ function setup() {
   });
 }
 
+it("sends a link's pairing token only after the user confirms the backend", async () => {
+  resetPairing();
+  state.connect.mockReset();
+  state.connect.mockResolvedValue(AsyncResult.success(undefined));
+  await using screen = await render(<HostedPairingRouteSurface />);
+
+  await expect.element(screen.getByText("https://backend.example.com")).toBeVisible();
+  expect(state.connect).not.toHaveBeenCalled();
+
+  await screen.getByRole("button", { name: "Add backend" }).click();
+  await vi.waitFor(() =>
+    expect(state.connect).toHaveBeenCalledExactlyOnceWith({
+      host: "backend.example.com",
+      pairingCode: "one-time",
+    }),
+  );
+});
+
 it("pairs late links without a reload and never replays an already submitted URL token", async () => {
-  setup();
+  resetPairing();
   const authenticated = vi.fn();
   await using screen = await render(
     <PairingRouteSurface
@@ -53,12 +72,14 @@ it("pairs late links without a reload and never replays an already submitted URL
     });
   };
   await navigate("first-one-time-token");
-  expect(pairing.submit).toHaveBeenCalledExactlyOnceWith("first-one-time-token");
-  expect(authenticated).toHaveBeenCalledTimes(1);
+  await vi.waitFor(() =>
+    expect(pairing.submit).toHaveBeenCalledExactlyOnceWith("first-one-time-token"),
+  );
+  await vi.waitFor(() => expect(authenticated).toHaveBeenCalledTimes(1));
   await navigate("first-one-time-token");
   expect(pairing.submit).toHaveBeenCalledTimes(1);
   await navigate("fresh-one-time-token");
-  expect(pairing.submit).toHaveBeenLastCalledWith("fresh-one-time-token");
-  expect(authenticated).toHaveBeenCalledTimes(2);
+  await vi.waitFor(() => expect(pairing.submit).toHaveBeenLastCalledWith("fresh-one-time-token"));
+  await vi.waitFor(() => expect(authenticated).toHaveBeenCalledTimes(2));
   expect(pairing.strip).toHaveBeenCalledTimes(2);
 });
