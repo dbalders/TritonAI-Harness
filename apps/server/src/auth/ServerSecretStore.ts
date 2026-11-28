@@ -745,10 +745,9 @@ export const make = Effect.gen(function* () {
             getUnlocked(name).pipe(
               // Older builds could persist a 0-byte secret, which is never a usable key. The secret
               // lock is held, so no other caller can observe the removal before the replacement.
-              Effect.flatMap((secret) =>
-                Option.isSome(secret) && secret.value.byteLength === 0
-                  ? removeUnlocked(name).pipe(Effect.as(Option.none<Uint8Array>()))
-                  : Effect.succeed(secret),
+              Effect.filterOrElse(
+                (secret) => Option.isNone(secret) || secret.value.byteLength > 0,
+                () => removeUnlocked(name).pipe(Effect.as(Option.none<Uint8Array>())),
               ),
               Effect.flatMap(
                 Option.match({

@@ -1001,7 +1001,8 @@ it.live.each([
           markDisconnected: () => Effect.void,
           awaitInvalidation: () => Effect.never,
         }),
-        Layer.mock(AnalyticsService.AnalyticsService)({ recordOwners: () => Effect.void }),
+        // TritonAI Harness records `client.connected` to Plausible and sends no install owners.
+        Layer.mock(AnalyticsService.AnalyticsService)({ record: () => Effect.succeed(true) }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           namedProjectsRoot: process.cwd(),
         }),

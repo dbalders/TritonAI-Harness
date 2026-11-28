@@ -8,6 +8,7 @@ import type { ExecutionEnvironmentDescriptor } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NetService from "@t3tools/shared/Net";
 import { expect, it } from "@effect/vitest";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -21,6 +22,22 @@ import { descriptorOf, servePeer } from "../peer/PeerLinks.testkit.ts";
 const layerCliRuntime = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer);
 
 const runCli = (args: ReadonlyArray<string>) => Command.runWith(cli, { version: "0.0.0" })(args);
+
+// TritonAI Harness encrypts linked-environment credentials, so the CLI needs a secret-store key.
+const withSecretStoreKey = (baseDir: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const keyFile = NodePath.join(baseDir, "secret-store-key.json");
+    yield* fs.writeFileString(
+      keyFile,
+      JSON.stringify({ version: 1, active: Buffer.alloc(32, 7).toString("base64") }),
+      { mode: 0o600 },
+    );
+    return ConfigProvider.layerAdd(
+      ConfigProvider.fromEnv({ env: { TRITONAI_SECRET_STORE_KEY_FILE: keyFile } }),
+      { asPrimary: true },
+    );
+  });
 
 /** The batch reports printed so far; the logger writes to the same console. */
 const reports = TestConsole.logLines.pipe(
@@ -61,8 +78,18 @@ it.effect("links a file of environments, reports each line, and fails when one d
         file,
         `# fleet\n${one.url} ${firstCode}\n\n${two.url} not-a-code\n${three.url} ${thirdCode}\n`,
       );
+      const secretStoreKey = yield* withSecretStoreKey(baseDir);
       const link = (from: string) =>
-        runCli(["environment", "link", "--from", from, "--access", "auto", "--base-dir", baseDir]);
+        runCli([
+          "environment",
+          "link",
+          "--from",
+          from,
+          "--access",
+          "auto",
+          "--base-dir",
+          baseDir,
+        ]).pipe(Effect.provide(secretStoreKey));
 
       const conflict = yield* runCli([
         "environment",

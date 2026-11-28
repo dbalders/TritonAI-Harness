@@ -1,5 +1,3 @@
-import { type SourceControlProviderDiscoveryItem } from "@t3tools/contracts";
-
 export interface ChangeRequestPresentation {
   readonly icon:
     | "github"
@@ -21,12 +19,6 @@ export interface ChangeRequestPresentation {
 export interface ChangeRequestTerminology {
   readonly shortLabel: string;
   readonly singular: string;
-}
-
-export function isSourceControlProviderReady(
-  provider: SourceControlProviderDiscoveryItem,
-): boolean {
-  return provider.status === "available" && provider.auth.status === "authenticated";
 }
 
 const SCP_SSH_REMOTE_PATTERN = /^[a-zA-Z0-9._-]+@([^:/]+):/;

@@ -115,6 +115,8 @@ interface FakeCodexInput {
   requireReasoningEffort?: string;
   forbidReasoningEffort?: boolean;
   requireArg?: string;
+  /** Each must appear after the previous one; other arguments may sit between them. */
+  requireArgsInOrder?: ReadonlyArray<string>;
   forbidArg?: string;
   stdinMustContain?: string;
   stdinMustNotContain?: string;
@@ -141,6 +143,7 @@ function makeFakeCodexBinary(dir: string, input: FakeCodexInput) {
     requireReasoningEffort: input.requireReasoningEffort ?? null,
     forbidReasoningEffort: input.forbidReasoningEffort ?? false,
     requireArg: input.requireArg ?? null,
+    requireArgsInOrder: input.requireArgsInOrder ?? [],
     forbidArg: input.forbidArg ?? null,
     stdinMustContain: input.stdinMustContain ?? null,
     stdinMustNotContain: input.stdinMustNotContain ?? null,
@@ -330,6 +333,12 @@ function makeFakeCodexBinary(dir: string, input: FakeCodexInput) {
         'if (check.requireInstructions !== null && !instructions.includes(check.requireInstructions)) fail("missing writer task", 11);',
         "if (check.requireArg !== null && !originalArgs.includes(` ${check.requireArg} `)) {",
         '  fail("missing arg: " + check.requireArg, 8);',
+        "}",
+        "let orderedFrom = 0;",
+        "for (const expected of check.requireArgsInOrder) {",
+        "  const at = originalArgs.indexOf(` ${expected} `, orderedFrom);",
+        '  if (at === -1) fail("missing ordered arg: " + expected, 27);',
+        "  orderedFrom = at + expected.length;",
         "}",
         "if (check.forbidArg !== null && originalArgs.includes(` ${check.forbidArg} `)) {",
         '  fail("forbidden arg: " + check.forbidArg, 9);',
@@ -704,8 +713,11 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
         output: JSON.stringify({ title: "Remove default shapes" }),
         launchArgs:
           "--config features.plugins=true --config features.apps=true --config features.connectors=true",
-        requireArg:
-          "--config features.plugins=true --config features.apps=true --config features.connectors=true --config features.connectors=false --config features.plugins=false --config features.apps=false --ephemeral",
+        // The TritonAI gateway config sits between the launch args and the trailing overrides.
+        requireArgsInOrder: [
+          "--config features.plugins=true --config features.apps=true --config features.connectors=true",
+          "--config features.connectors=false --config features.plugins=false --config features.apps=false --ephemeral",
+        ],
       },
       (textGeneration) =>
         Effect.gen(function* () {
@@ -1608,6 +1620,7 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
             }),
             ServerSettings.layerTest(),
             Layer.mock(TextGenerators.TextGenerators)({ runner: () => Effect.undefined }),
+            ProviderInstallationGate.layer,
           ),
         ),
       );

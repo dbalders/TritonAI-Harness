@@ -228,7 +228,8 @@ export const CodexDriver: ProviderDriver<
         true;
     const configuredHomePath = config.homePath.trim();
     // A shadow home shares the instance environment's CODEX_HOME; managed gateways use their own.
-    const environmentHome = !isManagedGateway ? processEnv.CODEX_HOME?.trim() : undefined;
+    // Kept verbatim: a path may end in whitespace, and each distinct home is its own account.
+    const environmentHome = !isManagedGateway ? processEnv.CODEX_HOME : undefined;
     const binaryPath = enabled
       ? yield* resolveManagedCodexBinary({
           binaryPath: expandHomePath(config.binaryPath, yield* HostProcess.HomeDirectory),
@@ -254,7 +255,9 @@ export const CodexDriver: ProviderDriver<
       homePath:
         configuredHomePath.length > 0
           ? config.homePath
-          : environmentHome || path.join(serverConfig.baseDir, "codex"),
+          : environmentHome?.trim()
+            ? environmentHome
+            : path.join(serverConfig.baseDir, "codex"),
     } satisfies CodexSettings;
     const homeLayout = yield* resolveCodexHomeLayout(managedConfig);
     // Managed gateways share runtime files, but their models cannot consume

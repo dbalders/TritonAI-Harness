@@ -227,13 +227,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("service commands
       }),
   );
 
+  // TritonAI Harness names no install step for a missing service: it does not support
+  // upstream's service path.
   it.effect.each([
-    {
-      label: "a missing service",
-      status: { ...status, installed: false },
-      hint: "service install",
-      args: [],
-    },
     { label: "a newer service", status: newerServiceStatus, hint: "update", args: ["999.0.0"] },
     {
       label: "a stopped service",

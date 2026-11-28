@@ -926,7 +926,13 @@ it.layer(layerTest)("CodexDriver", (it) => {
         displayName: "Codex auth watch",
         enabled: true,
         environment: [],
-        config: { ...CodexDriver.defaultConfig(), homePath: codexHome },
+        // TritonAI Harness probes the bare `codex` for a working managed runtime before it starts;
+        // an explicit command is used as given, so the fixture spawner sees the app-server probe.
+        config: {
+          ...CodexDriver.defaultConfig(),
+          binaryPath: NodePath.join(codexHome, "codex"),
+          homePath: codexHome,
+        },
       }).pipe(
         // OS watchers can miss events written right after they start, so the test supplies them.
         Effect.provideService(FileSystem.FileSystem, {

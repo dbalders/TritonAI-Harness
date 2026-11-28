@@ -563,6 +563,7 @@ export const layerAssetRoute = HttpRouter.add(
     const disposition = "disposition" in asset ? asset.disposition : undefined;
     const downloadName = "downloadName" in asset ? asset.downloadName : undefined;
     const fileName = "fileName" in asset ? asset.fileName : undefined;
+    const mimeType = "mimeType" in asset ? asset.mimeType : undefined;
     return yield* assetFileResponse(
       {
         path: asset.path,
@@ -572,7 +573,7 @@ export const layerAssetRoute = HttpRouter.add(
           : fileName !== undefined
             ? { fileName }
             : {}),
-        ...(asset.mimeType !== undefined ? { mimeType: asset.mimeType } : {}),
+        ...(mimeType !== undefined ? { mimeType } : {}),
         ...("file" in asset && asset.file !== undefined ? { file: asset.file } : {}),
       },
       request.method === "GET" ? request.headers.range : undefined,

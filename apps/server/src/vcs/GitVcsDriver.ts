@@ -783,10 +783,12 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
     if (platform !== "darwin") return false;
     const resolveExecutable = yield* SpawnExecutableResolution;
     const env = yield* HostProcessEnvironment;
-    const gitPath = resolveExecutable("git", platform, {
-      ...env,
-      PATH: env.PATH ?? "/usr/bin:/bin",
-    });
+    const gitPath = yield* Effect.promise(async () =>
+      resolveExecutable("git", platform, {
+        ...env,
+        PATH: env.PATH ?? "/usr/bin:/bin",
+      }),
+    );
     const realGitPath =
       gitPath === undefined
         ? undefined

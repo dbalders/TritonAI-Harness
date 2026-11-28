@@ -8099,9 +8099,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           if (input.status !== "completed" && !input.continueRun) {
             yield* Ref.update(terminalizedNonCompletedNativeTurns, (current) => {
               const updated = new Set(current);
-              for (const turn of continuedRuns.get(input.context.providerTurnId) ?? [
-                input.context,
-              ])
+              for (const turn of continuedRuns.get(input.context.providerTurnId) ?? [input.context])
                 updated.add(turn.nativeTurnId);
               return updated;
             });
@@ -8144,8 +8142,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             id: input.context.providerTurnId,
             providerThreadId: input.context.providerThread.id,
             nodeId: input.context.providerNodeId,
-            runAttemptId:
-              input.context.subagent === null ? input.context.input.attemptId : null,
+            runAttemptId: input.context.subagent === null ? input.context.input.attemptId : null,
             nativeTurnRef: {
               driver: CODEX_PROVIDER,
               nativeId: input.nativeTurnId,
@@ -8242,12 +8239,10 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
               parent.subagent === null &&
               (input.status === "completed" || input.status === "failed") &&
               !(yield* Ref.get(terminalizedNonCompletedNativeTurns)).has(parent.nativeTurnId) &&
-              (parentNativeThreadId == null ||
-                !capacityContinuations.has(parentNativeThreadId)) &&
+              (parentNativeThreadId == null || !capacityContinuations.has(parentNativeThreadId)) &&
               ![...(yield* Ref.get(activeTurns)).values()].some(
                 (active) =>
-                  active.subagent === null &&
-                  active.providerThread.id === parent.providerThread.id,
+                  active.subagent === null && active.providerThread.id === parent.providerThread.id,
               )
             ) {
               const task = input.context.subagent.task;
@@ -8334,11 +8329,9 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             !holdsForGoal &&
             nativeThreadId != null
           ) {
-            yield* samplePromptSuggestion(
-              input.context,
-              nativeThreadId,
-              input.nativeTurnId,
-            ).pipe(Effect.forkIn(scope));
+            yield* samplePromptSuggestion(input.context, nativeThreadId, input.nativeTurnId).pipe(
+              Effect.forkIn(scope),
+            );
           }
           if (retainSettledContext) {
             yield* Ref.update(settledTurns, (current) => {
@@ -8348,9 +8341,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             });
             // Recheck after recording settlement; background work may have finished before a settled turn existed to release.
             yield* releaseSettledTurnIfIdle(input.nativeTurnId);
-            const commands = (yield* Ref.get(runningCommandItemsByTurn)).get(
-              input.nativeTurnId,
-            );
+            const commands = (yield* Ref.get(runningCommandItemsByTurn)).get(input.nativeTurnId);
             if (nativeThreadId != null && commands !== undefined && commands.size > 0) {
               // Fork requests off the notification reader so it can read their responses.
               yield* settleExitedCommandItems(nativeThreadId, input.nativeTurnId).pipe(
@@ -8445,6 +8436,9 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                       ? "failed"
                       : "interrupted",
                   completedAt: codexTimestamp(completion.turn.completedAt),
+                  ...(codexTurnDroppedPrompt(context, completion)
+                    ? { promptDropped: true as const }
+                    : {}),
                   ...(completion.turn.error?.message === undefined
                     ? {}
                     : {
@@ -8707,7 +8701,9 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   nativeTurnId: payload.turn.id,
                   status,
                   completedAt: codexTimestamp(payload.turn.completedAt),
-                  ...(codexTurnDroppedPrompt(context, payload) ? { promptDropped: true as const } : {}),
+                  ...(codexTurnDroppedPrompt(context, payload)
+                    ? { promptDropped: true as const }
+                    : {}),
                   ...(payload.turn.error?.message === undefined
                     ? {}
                     : {
@@ -9028,7 +9024,9 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             ]);
             const started = yield* withPluginSkillLease(
               pluginSkillLease,
-              client.request("turn/start", turnStartParams).pipe(withAppServerDeadline("turn/start")),
+              client
+                .request("turn/start", turnStartParams)
+                .pipe(withAppServerDeadline("turn/start")),
             );
             const previousTurn =
               previousTurns.get(started.turn.id) ??
@@ -10199,6 +10197,11 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                             nativeCompletion === undefined
                               ? completedAt
                               : codexTimestamp(nativeCompletion.turn.completedAt),
+                          // Stop finalizes a completion it held back, so carry its dropped prompt.
+                          ...(nativeCompletion !== undefined &&
+                          codexTurnDroppedPrompt(context, nativeCompletion)
+                            ? { promptDropped: true as const }
+                            : {}),
                           ...(nativeCompletion?.turn.error?.message === undefined
                             ? {}
                             : {

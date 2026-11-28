@@ -17,8 +17,10 @@ import * as Option from "effect/Option";
 import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
 
+import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { makeCli } from "../binCli.ts";
 import { CLOUD_CLI_DESIRED_LINK_SECRET } from "../cloud/CliState.ts";
+import * as ServerConfig from "../config.ts";
 import {
   CLOUD_ENDPOINT_RUNTIME_CONFIG,
   CLOUD_LINKED_USER_ID,
@@ -30,6 +32,38 @@ import {
 } from "../serverRuntimeState.ts";
 import { acquireRelayClientForLink } from "./connect.ts";
 import { resolveHostCliCommand } from "./invocation.ts";
+
+// TritonAI Harness encrypts secrets at rest, so the CLI reads them only with a key it is given.
+const TEST_SECRET_STORE_KEY = Buffer.alloc(32, 7).toString("base64");
+
+const writeSecretStoreKeyFile = (baseDir: string) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const keyFile = `${baseDir}/test-secret-key.json`;
+    yield* fs.writeFileString(
+      keyFile,
+      JSON.stringify({ version: 1, active: TEST_SECRET_STORE_KEY }),
+      { mode: 0o600 },
+    );
+    return keyFile;
+  });
+
+/** Stores secrets the way the server does, encrypted with the test key. */
+const seedSecrets = (baseDir: string, secrets: Readonly<Record<string, string>>) =>
+  Effect.gen(function* () {
+    const store = yield* ServerSecretStore.ServerSecretStore;
+    for (const [name, value] of Object.entries(secrets)) {
+      yield* store.set(name, new TextEncoder().encode(value));
+    }
+  }).pipe(
+    Effect.provide(
+      ServerSecretStore.layer.pipe(
+        Layer.provide(
+          ServerConfig.layerTest(baseDir, baseDir, { secretStoreKeys: [TEST_SECRET_STORE_KEY] }),
+        ),
+      ),
+    ),
+  );
 
 const managedExecutable = {
   status: "available",
@@ -77,13 +111,20 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-connect-hint-test-" });
+        const keyFile = yield* writeSecretStoreKeyFile(baseDir);
 
         yield* Command.runWith(makeCli({ cloudEnabled: true }), { version: "0.0.0" })([
           "connect",
           subcommand,
           "--base-dir",
           baseDir,
-        ]);
+        ]).pipe(
+          Effect.provide(
+            ConfigProvider.layer(
+              ConfigProvider.fromEnv({ env: { TRITONAI_SECRET_STORE_KEY_FILE: keyFile } }),
+            ),
+          ),
+        );
 
         const { command } = yield* resolveHostCliCommand(hint, ["--base-dir", baseDir]);
         assert.include((yield* TestConsole.logLines).join("\n"), `\`${command}\``);
@@ -142,12 +183,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         const baseDir = yield* fs.makeTempDirectoryScoped({
           prefix: "t3-connect-unlink-test-",
         });
-        const keyFile = `${baseDir}/test-secret-key.json`;
-        yield* fs.writeFileString(
-          keyFile,
-          JSON.stringify({ version: 1, active: Buffer.alloc(32, 7).toString("base64") }),
-          { mode: 0o600 },
-        );
+        const keyFile = yield* writeSecretStoreKeyFile(baseDir);
         const state = yield* makePersistedServerRuntimeState({
           config: { host: "127.0.0.1", devUrl: undefined },
           port: address.port,
@@ -158,26 +194,16 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         });
         if (options?.command === "status") {
           // Status asks the server for reachability only for a managed link.
-          yield* fs.makeDirectory(`${baseDir}/userdata/secrets`, { recursive: true });
-          yield* options.linkedByApp
-            ? Effect.all([
-                fs.writeFileString(
-                  `${baseDir}/userdata/secrets/${CLOUD_LINKED_USER_ID}.bin`,
-                  "user_app_linked",
-                ),
-                fs.writeFileString(
-                  `${baseDir}/userdata/secrets/${CLOUD_ENDPOINT_RUNTIME_CONFIG}.bin`,
-                  "{}",
-                ),
-                fs.writeFileString(
-                  `${baseDir}/userdata/secrets/${RELAY_ENVIRONMENT_CREDENTIAL_SECRET}.bin`,
-                  "relay_credential",
-                ),
-              ])
-            : fs.writeFileString(
-                `${baseDir}/userdata/secrets/${CLOUD_CLI_DESIRED_LINK_SECRET}.bin`,
-                options.linkMode ?? "managed",
-              );
+          yield* seedSecrets(
+            baseDir,
+            options.linkedByApp
+              ? {
+                  [CLOUD_LINKED_USER_ID]: "user_app_linked",
+                  [CLOUD_ENDPOINT_RUNTIME_CONFIG]: "{}",
+                  [RELAY_ENVIRONMENT_CREDENTIAL_SECRET]: "relay_credential",
+                }
+              : { [CLOUD_CLI_DESIRED_LINK_SECRET]: options.linkMode ?? "managed" },
+          );
         }
 
         yield* Command.runWith(makeCli({ cloudEnabled: true }), { version: "0.0.0" })([
@@ -307,16 +333,15 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
           `#!/bin/sh\necho "cloudflared version ${RelayClient.CLOUDFLARED_VERSION}"\n`,
         );
         yield* fs.chmod(relayClientPath, 0o755);
-        yield* fs.makeDirectory(`${baseDir}/userdata/secrets`, { recursive: true });
-        yield* fs.writeFileString(
-          `${baseDir}/userdata/secrets/cloud-cli-oauth-token.bin`,
-          JSON.stringify({
+        const keyFile = yield* writeSecretStoreKeyFile(baseDir);
+        yield* seedSecrets(baseDir, {
+          "cloud-cli-oauth-token": JSON.stringify({
             accessToken: "access",
             refreshToken: "refresh",
             expiresAtEpochMs: 4_102_444_800_000,
             identity: "user@example.com",
           }),
-        );
+        });
         const state = yield* makePersistedServerRuntimeState({
           config: { host: "127.0.0.1", devUrl: undefined },
           port: 3773,
@@ -335,7 +360,12 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
         ]).pipe(
           Effect.provide(
             ConfigProvider.layer(
-              ConfigProvider.fromEnv({ env: { T3CODE_CLOUDFLARED_PATH: relayClientPath } }),
+              ConfigProvider.fromEnv({
+                env: {
+                  T3CODE_CLOUDFLARED_PATH: relayClientPath,
+                  TRITONAI_SECRET_STORE_KEY_FILE: keyFile,
+                },
+              }),
             ),
           ),
         );

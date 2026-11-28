@@ -326,11 +326,10 @@ const layerProjectBriefProvided = ProjectBriefService.layer.pipe(
     ProjectBriefRuntime.layer.pipe(
       Layer.provide(
         Layer.mergeAll(
-          layerProjectService,
           layerThreadLaunchProvided,
           layerThreadManagementProvided,
           layerOrchestratorProvided,
-        ),
+        ).pipe(Layer.provideMerge(layerProjectService)),
       ),
     ),
   ),

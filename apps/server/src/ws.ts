@@ -15,6 +15,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import type * as Digest from "effect/crypto/Digest";
 import type * as Signature from "effect/crypto/Signature";
 import type * as AssetSigner from "./assets/AssetSigner.ts";
+import type * as WorkspacePreviewRevisions from "./assets/WorkspacePreviewRevisions.ts";
 import { GitCommandError } from "@t3tools/contracts";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
@@ -131,7 +132,6 @@ import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
-import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 import { rpcInitialItems } from "./rpcInitialItems.ts";
 import { subscribeChatGptHandoff } from "./provider/CodexChatGptHandoff.ts";
@@ -937,7 +937,6 @@ function readClientAnalyticsProps(request: HttpServerRequest.HttpServerRequest) 
   };
 }
 
-
 const enrichProjectShells = Effect.fn("ws.orchestrationV2.enrichProjectShells")(
   (projects: ReadonlyArray<OrchestrationProjectShell>) =>
     Effect.flatMap(ProjectEnrichmentService.ProjectEnrichmentService, (projectEnrichment) =>
@@ -1588,7 +1587,6 @@ type WsRpcServices =
   | MemorySync.MemorySync
   | Ideas.Ideas
   | Help.Help
-  | EventLoopMonitor.EventLoopMonitor
   | McpSignIn.McpSignIn
   | ThreadViewers.ThreadViewers
   | Workflows.Workflows
@@ -1611,6 +1609,7 @@ type WsRpcHandlerServices =
   | Digest.Digest
   | Signature.Signature
   | AssetSigner.AssetSigner
+  | WorkspacePreviewRevisions.WorkspacePreviewRevisions
   | DocumentText.DocumentText
   | Scope.Scope
   | ServerSecretStore.ServerSecretStore
@@ -1670,7 +1669,7 @@ export const layerWsRpc = (
         requestServices,
         ScratchThreadPromotion.ScratchThreadPromotion,
       );
-      const eventLoopMonitor = Context.get(requestServices, EventLoopMonitor.EventLoopMonitor);
+      const eventLoopMonitor = yield* EventLoopMonitor.EventLoopMonitor;
       const threadSearch = Context.get(requestServices, ThreadSearch.ThreadSearch);
 
       const providerSessionsV2 = Context.get(
@@ -4127,10 +4126,12 @@ export const layerWsRpc = (
         [WS_METHODS.ideasSuggestMore]: (_input) => ideas.suggestMore,
         [WS_METHODS.ideasFeedback]: (input) => ideas.feedback(input),
         [WS_METHODS.gettingStartedRecord]: ({ event, chapter }) =>
-          analytics.record(`onboarding.${event}`, {
-            ...originProps,
-            ...(chapter === undefined ? {} : { chapter }),
-          }),
+          analytics
+            .record(`onboarding.${event}`, {
+              ...originProps,
+              ...(chapter === undefined ? {} : { chapter }),
+            })
+            .pipe(Effect.asVoid),
         [WS_METHODS.serverListProviderSkillCatalog]: (input) =>
           CodexManagement.listProviderSkillCatalog(input),
         [WS_METHODS.serverInstallProviderSkill]: (input) =>
@@ -4299,7 +4300,6 @@ export const layer = Layer.unwrap(
               Layer.provide(DefectReporter.layer),
               Layer.provide(AcpRegistrySessions.layer),
               Layer.provide(Layer.succeed(SqlClient.SqlClient, sql)),
-              Layer.provide(AgentSessionScanner.layer),
               // Installs outlive the connection that started them and lock across clients.
               Layer.provide(
                 Layer.succeed(

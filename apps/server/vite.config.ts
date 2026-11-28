@@ -148,24 +148,20 @@ export default mergeConfig(
         // SEA only imports builtins. Bridge every disk-backed dependency,
         // including transitive imports such as platform-node's Undici,
         // through require while preserving the shared plugin runtime.
-        ...(packExecutable
-          ? [
-              {
-                name: "sea-external-runtime",
-                resolveId(id, _importer, options) {
-                  if (!isExternalCliDependency(id)) return;
-                  return options.kind === "require-call"
-                    ? { id, external: true }
-                    : `\0sea-external-runtime:${id}.cjs`;
-                },
-                load(id) {
-                  const prefix = "\0sea-external-runtime:";
-                  if (!id.startsWith(prefix)) return;
-                  return `module.exports = require(${JSON.stringify(id.slice(prefix.length, -4))});`;
-                },
-              },
-            ]
-          : []),
+        packExecutable && {
+          name: "sea-external-runtime",
+          resolveId(id, _importer, options) {
+            if (!isExternalCliDependency(id)) return;
+            return options.kind === "require-call"
+              ? { id, external: true }
+              : `\0sea-external-runtime:${id}.cjs`;
+          },
+          load(id) {
+            const prefix = "\0sea-external-runtime:";
+            if (!id.startsWith(prefix)) return;
+            return `module.exports = require(${JSON.stringify(id.slice(prefix.length, -4))});`;
+          },
+        },
       ],
       // SEA embeds one entry; expose the workers as hidden subcommands.
       entry: packBootstrap

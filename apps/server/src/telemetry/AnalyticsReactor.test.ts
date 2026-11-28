@@ -38,10 +38,12 @@ it.effect("records canonical thread creation without identifiers", () =>
             record: (event, properties) =>
               Effect.sync(() => {
                 recorded.push({ event, properties });
+                return true;
               }),
             flush: Effect.sync(() => {
               flushCount += 1;
             }),
+            recordOwners: () => Effect.void,
           }),
         ),
       ),

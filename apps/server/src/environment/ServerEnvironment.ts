@@ -309,7 +309,8 @@ export const make = Effect.gen(function* () {
       mcpHostedApproval: true,
       shellThreadFamilies: true,
       shellOlderSettled: true,
-      agentFeedback: true,
+      // TritonAI: agent feedback reports go to the T3 Code team, so Harness leaves the setting
+      // hidden and off. Plausible also refuses the `agent.feedback` event.
     },
   };
 

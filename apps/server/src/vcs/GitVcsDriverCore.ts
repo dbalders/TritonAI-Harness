@@ -3961,7 +3961,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
       yield* runGit(
         "GitVcsDriver.commit.addSelected",
         cwd,
-        // Selected files are staged even when an ignore rule matches them (#187).
+        // Selected files are staged even when an ignore rule matches them.
         fromStdin
           ? [...config, "add", "-A", "--force", "--pathspec-from-file=-", "--pathspec-file-nul"]
           : [...config, "add", "-A", "--force", "--", ...pathspecs],

@@ -1809,5 +1809,3 @@ export const makeLayer = (
     ),
   );
 };
-
-export const layer = makeLayer();

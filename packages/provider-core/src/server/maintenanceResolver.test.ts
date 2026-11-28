@@ -2947,9 +2947,10 @@ it.layer(NodeServices.layer)("approved provider updates", (it) => {
     "case $scenario",
     ({ scenario: responseVersion }) => {
       it.effect(`queries the exact pin and validates response ${responseVersion}`, () =>
-        resolveProviderMaintenanceCapabilitiesEffect({
-          resolve: () => Effect.succeed(capabilities),
-        }).pipe(
+        resolveProviderMaintenanceCapabilitiesEffect(
+          { resolve: () => Effect.succeed(capabilities) },
+          {},
+        ).pipe(
           Effect.flatMap(resolveLatestProviderVersion),
           Effect.provideService(
             ChildProcessSpawner.ChildProcessSpawner,

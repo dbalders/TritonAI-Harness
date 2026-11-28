@@ -138,6 +138,7 @@ const layerAnalytics = Layer.effectContext(
               Effect.as(true),
             ),
           flush: Effect.void,
+          recordOwners: () => Effect.void,
         }),
       ),
     );
@@ -662,7 +663,7 @@ it.effect("gives a fork's guest the commands the fork shows from its source thre
       { kind: "replace", text: "/work/src/auth.ts\n", truncated: false, running: false },
     ]);
     assert.deepEqual(yield* guestShares.render(session, render), {
-      path: resolveAttachmentPathById({ attachmentsDir, attachmentId: page })!,
+      path: (yield* resolveAttachmentPathById({ attachmentsDir, attachmentId: page }))!,
       title: "Plan",
     });
   }).pipe(Effect.provide(layerTest)),

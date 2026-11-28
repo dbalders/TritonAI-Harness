@@ -630,6 +630,7 @@ it.effect("handoff analytics read only the caller's active run and its message",
             AnalyticsService.AnalyticsService.of({
               record: () => Deferred.succeed(recorded, undefined).pipe(Effect.as(true)),
               flush: Effect.void,
+              recordOwners: () => Effect.void,
             }),
           ),
         ),

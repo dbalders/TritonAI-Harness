@@ -72,8 +72,10 @@ const TRITONAI_GLM_5_2_RATE: ModelRate = {
   outputCostPerToken: 4.4e-6,
   cacheReadCostPerToken: 2.6e-7,
   cacheCreationCostPerToken: 0,
+  cacheCreation1hCostPerToken: 0,
   fast: null,
   ultrafast: null,
+  contextTiers: [],
 };
 
 function finiteNumber(value: unknown): number | null {
