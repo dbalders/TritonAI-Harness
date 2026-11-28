@@ -34,7 +34,7 @@ vi.mock("../../state/use-atom-command", () => ({
 vi.mock("../../localApi", () => ({
   ensureLocalApi: () => ({ shell: { openExternal: async () => {} } }),
 }));
-vi.mock("../settings/PluginsSettings", () => ({ integrationNeedsConnectionAction: () => false }));
+vi.mock("../settings/pluginStatus", () => ({ integrationNeedsConnectionAction: () => false }));
 
 const outlook = (connectionState: "not_connected" | "connected") => ({
   id: "microsoft-365",

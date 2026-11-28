@@ -20,7 +20,7 @@ import {
   withIntegrationPollDelay,
   type ScheduledIntegrationFlow,
 } from "../settings/integrationPolling";
-import { integrationNeedsConnectionAction } from "../settings/PluginsSettings";
+import { integrationNeedsConnectionAction } from "../settings/pluginStatus";
 
 /**
  * One plugin's connection for the guided tour. It turns the plugin on when needed,
