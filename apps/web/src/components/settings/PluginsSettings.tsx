@@ -737,9 +737,8 @@ function PluginRow({
                     <h4 className="mr-auto px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                       Sign-in
                     </h4>
-                    {integration.connectionState === "connected" &&
-                    integration.enabled &&
-                    !status.action ? (
+                    {/* Only a working sign-in offers another; one in progress must not be replaced. */}
+                    {integration.enabled && status.tone === "ready" ? (
                       <Button size="xs" variant="ghost" disabled={busy} onClick={onConnect}>
                         <RefreshCwIcon /> Sign in again
                       </Button>

@@ -145,6 +145,29 @@ describe("PluginsSettingsPanel", () => {
     await expect.element(screen.getByText("Finishing sign-in")).toBeVisible();
   });
 
+  it("does not offer another sign-in while one is in progress", async () => {
+    const commands = setup(microsoft());
+    commands.connect.mockResolvedValue(
+      success({
+        kind: "device_code",
+        flowId: "flow-1",
+        verificationUri: "https://login.microsoft.com/device",
+        verificationUriComplete: null,
+        userCode: "ABCD-1234",
+        message: "Enter the code.",
+        expiresAt: "2099-01-01T00:00:00Z",
+        intervalSeconds: 600,
+      }),
+    );
+    await using screen = await render(<PluginsSettingsPanel />);
+
+    await userEvent.click(screen.getByRole("button", { name: /^Access & sign-in/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Sign in again" }));
+
+    await expect.element(screen.getByText("ABCD-1234")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Sign in again" }).query()).toBeNull();
+  });
+
   it("keeps Disconnect reachable on an off plugin that kept its sign-in", async () => {
     setup(microsoft({ enabled: false }));
     await using screen = await render(<PluginsSettingsPanel />);
