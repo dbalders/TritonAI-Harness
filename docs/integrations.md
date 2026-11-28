@@ -198,7 +198,7 @@ use another flow's fields.
 Host contract level 3 adds service environments. A plugin whose service has more than one
 deployment, such as n8n Prod and Dev, lists two to four `serviceEnvironments` (`id`, `displayName`,
 `description`) in its manifest; the first is the default. Settings → Plugins shows them as a
-segmented control above the connection row. The user's choice is saved per plugin in `state.json` as
+segmented control on the plugin's row. The user's choice is saved per plugin in `state.json` as
 `serviceEnvironment`, and every provider call (`status`, `prepare`, `connect`, `poll`, `disconnect`,
 and `invoke`) receives it as `context.serviceEnvironment`. The provider keeps a separate connection
 for each environment, so switching never signs the user out of the other one. Switching stops the
@@ -358,12 +358,18 @@ marketplace.
 
 ## Plugins screen
 
-Settings → Plugins renders one row per included package, keeping a catalog of many plugins
-scannable. The top-level switch remains the master control. Expanding a row shows its connection,
-one **Access** switch per Harness-managed capability, the sign-in ownership of provider-authorized
-capabilities, and read-only derived Tool and Skill status. Write abilities are marked as following
-task access. Enabled plugins with an unresolved connection expand automatically and keep a
-persistent, accessible Connect action visible.
+Settings → Plugins renders one row per included package. Each row shows its status, account, and
+at most one next action, derived from the plugin summary in
+`apps/web/src/components/settings/pluginStatus.ts`, which onboarding shares, so nothing has to be
+expanded to see whether a plugin works. The switch remains the master control. Connect turns an off
+plugin on, starts its sign-in, copies a device code, and opens the provider's page, as onboarding
+does.
+
+Turning on a Harness-managed capability only records the choice. When the service must consent to
+it, the row offers one approval sign-in for every capability waiting, instead of starting a sign-in
+per switch, so a code the person is already entering is never replaced. Provider-authorized
+capabilities have no switch and follow the sign-in grant. The **Access** panel holds the capability
+switches and the derived tool and skill status; write abilities follow task access.
 
 ## Deliberate follow-up work
 
