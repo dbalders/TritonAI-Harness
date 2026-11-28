@@ -4,6 +4,8 @@ import {
   selectProjectGroupingSettings,
 } from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import { DEFAULT_SERVER_SETTINGS, type RuntimeMode } from "@t3tools/contracts";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 
 import {
   composerDraftHasUserContent,
@@ -11,9 +13,27 @@ import {
   useComposerDraftStore,
 } from "../composerDraftStore";
 import { getClientSettings } from "../hooks/useSettings";
+import { readEnvironment } from "../state/environments";
 import { trackPendingWorkspaceDefault } from "./draftWorkspaceDefaults";
 import { retargetDraftWorkspace } from "./retargetDraftWorkspace";
 import { seedDraftModelSelection } from "./seedDraftModelSelection";
+
+/**
+ * Harness: a moved draft keeps a mode the user picked in its composer, then the remembered
+ * composer choice, then the destination project's default, never the old project's default.
+ */
+function movedDraftRuntimeMode(draftId: DraftId, project: EnvironmentProject): RuntimeMode {
+  const store = useComposerDraftStore.getState();
+  return (
+    store.getComposerDraft(draftId)?.runtimeMode ??
+    store.stickyRuntimeMode ??
+    resolveProjectSettings(
+      readEnvironment(project.environmentId)?.serverConfig?.settings ?? DEFAULT_SERVER_SETTINGS,
+      project.id,
+      project,
+    ).settings.defaultRuntimeMode
+  );
+}
 
 /**
  * Moves an unsent draft the user wrote in to `project`, keeping its content. Returns false for an
@@ -38,6 +58,7 @@ export function moveDraftToProject(draftId: DraftId, project: EnvironmentProject
     ),
     projectRef,
     draftId,
+    { runtimeMode: movedDraftRuntimeMode(draftId, project) },
   );
   if (session.environmentId !== project.environmentId || session.projectId !== project.id) {
     const current = { envMode: session.envMode, startFromOrigin: session.startFromOrigin };

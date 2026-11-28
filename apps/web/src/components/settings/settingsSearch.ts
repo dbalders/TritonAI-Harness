@@ -1802,18 +1802,22 @@ export function searchSettings(
       if (!queryTokens.every((token) => fields.some((field) => field.includes(token)))) return [];
 
       const exactPhraseField = fields.findIndex((field) => field.includes(normalizedQuery));
+      // Harness: a whole first word outranks a partial one, so "git" finds Git rows before the
+      // GitHub rows Harness adds ahead of them.
       const rank =
         title === normalizedQuery
-          ? 5
-          : title.startsWith(normalizedQuery)
-            ? 4
-            : title.includes(normalizedQuery)
-              ? 3
-              : queryTokens.every((token) => title.includes(token))
-                ? 2
-                : exactPhraseField >= 0
-                  ? 1
-                  : 0;
+          ? 6
+          : title.startsWith(`${normalizedQuery} `)
+            ? 5
+            : title.startsWith(normalizedQuery)
+              ? 4
+              : title.includes(normalizedQuery)
+                ? 3
+                : queryTokens.every((token) => title.includes(token))
+                  ? 2
+                  : exactPhraseField >= 0
+                    ? 1
+                    : 0;
       return [{ item, index, rank }];
     })
     .toSorted(

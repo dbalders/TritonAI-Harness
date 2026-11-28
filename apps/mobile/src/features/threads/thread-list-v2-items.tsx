@@ -430,7 +430,7 @@ export const ThreadListV2ShowMoreRow = memo(function ThreadListV2ShowMoreRow(pro
             : "text-xs font-t3-medium text-foreground-muted"
         }
       >
-        Show more ({props.hiddenCount} done hidden)
+        {label}
       </Text>
     </Pressable>
   );

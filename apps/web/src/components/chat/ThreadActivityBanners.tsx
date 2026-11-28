@@ -106,7 +106,6 @@ export function goalNowItem(
   const presentation = presentProviderGoal(input.goal, isWorking, resolve);
   return {
     id: `goal:${input.threadId}`,
-    variant: "info",
     icon: <TargetIcon />,
     title: (
       <Popover>

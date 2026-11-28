@@ -6,6 +6,9 @@ import {
   TrimmedString,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+// Harness: the web settings registry offers only managed Codex; these helper tests use the
+// shared registry, which keeps every adapter's settings schema.
+import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import { DRIVER_OPTION_BY_VALUE } from "./providerDriverMeta";
 import {
   deriveProviderSettingsFields,

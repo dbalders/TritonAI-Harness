@@ -22,7 +22,7 @@ import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { DeviceCodePrompt } from "./PluginsSettings";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
-import { searchableSetting } from "./settingsSearch";
+import { useSearchableSetting } from "./settingsSearch";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { useMemorySyncActions, type MemoryDeviceCodeFlow } from "./useMemorySyncActions";
 import { useScopedSettingsMixed, useUpdateScopedSettings } from "./useScopedSettings";
@@ -149,6 +149,7 @@ function MemorySignIn({
 }
 
 export function MemorySettingsSection() {
+  const searchableSetting = useSearchableSetting();
   const { scope, environments, connectedEnvironments } = useSettingsScope();
   const updateSettings = useUpdateScopedSettings();
   const memoryMixed = useScopedSettingsMixed(["memoryEnabled"]);

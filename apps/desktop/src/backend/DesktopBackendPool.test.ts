@@ -209,6 +209,7 @@ function layerPool(
         Layer.succeed(ElectronDialog.ElectronDialog, {
           pickFolder: () => Effect.die("unexpected folder picker"),
           pickFiles: () => Effect.die("unexpected file picker"),
+          confirm: () => Effect.die("unexpected confirmation"),
           showMessageBox: () => Effect.die("unexpected message box"),
           showErrorBox: options.showErrorBox ?? (() => Effect.void),
         } satisfies ElectronDialog.ElectronDialog["Service"]),

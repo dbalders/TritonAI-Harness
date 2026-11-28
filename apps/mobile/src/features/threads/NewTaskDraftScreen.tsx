@@ -1050,18 +1050,22 @@ export function NewTaskDraftScreen(props: {
         <>
           <Text accessibilityRole="alert" className="px-2 pb-2 text-sm text-muted-foreground">
             {flow.composerPermissionsReady
-              ? "Saved preferences could not load. This task uses the permission mode shown above."
-              : "Saved preferences could not load. Retry, or choose a permission mode to continue."}
+              ? gt(
+                  "Saved preferences could not load. This task uses the permission mode shown above.",
+                )
+              : gt(
+                  "Saved preferences could not load. Retry, or choose a permission mode to continue.",
+                )}
           </Text>
           {!flow.composerPermissionsReady ? (
             <Button
-              label="Retry loading saved preferences"
+              label={gt("Retry loading saved preferences")}
               tone="text"
               onPress={() => {
                 void waitForComposerDraftsLoaded().catch(() =>
                   Dialog.alert(
-                    "Could not load saved preferences",
-                    "Saved preferences are still unavailable. Try again.",
+                    gt("Could not load saved preferences"),
+                    gt("Saved preferences are still unavailable. Try again."),
                   ),
                 );
               }}

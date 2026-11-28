@@ -696,7 +696,9 @@ export function EnvironmentProviderSettings({
       .catch(() => {
         if (!cancelled) {
           setTritonAiCredentialStatus(null);
-          setTritonAiCredentialStatusError(gt("Could not load the saved TritonAI access setup."));
+          setTritonAiCredentialStatusError(
+            resolveNow(msg("Could not load the saved TritonAI access setup.")),
+          );
         }
       });
     return () => {

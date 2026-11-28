@@ -895,9 +895,13 @@ export function useComposerSend(input: ComposerSendInput) {
     if (isComputerUseRequest(rawTrimmed) && !directAnnotation) {
       if (ctxSelectedProvider !== "codex") {
         setComputerUseNotice({
-          label: "Computer use needs Codex",
-          detail:
-            "Choose the Codex provider to use desktop apps. Other providers do not support computer use yet.",
+          label: m(msg("Computer use needs {provider}", { provider: "Codex" })),
+          detail: m(
+            msg(
+              "Choose the {provider} provider to use desktop apps. Other providers do not support computer use yet.",
+              { provider: "Codex" },
+            ),
+          ),
         });
         return;
       }
@@ -913,8 +917,10 @@ export function useComposerSend(input: ComposerSendInput) {
           );
         if (primaryUsesWsl) {
           setComputerUseNotice({
-            label: "Computer use unavailable in WSL",
-            detail: "Choose this computer's native desktop environment to use desktop apps.",
+            label: m(msg("Computer use unavailable in {platform}", { platform: "WSL" })),
+            detail: m(
+              msg("Choose this computer's native desktop environment to use desktop apps."),
+            ),
           });
           return;
         }
@@ -936,27 +942,31 @@ export function useComposerSend(input: ComposerSendInput) {
               return false;
             if (!readiness.ready) {
               setComputerUseNotice({
-                label: `Computer use · ${readiness.label}`,
+                label: m(msg("Computer use · {status}", { status: readiness.label })),
                 detail: readiness.detail,
               });
               return false;
             }
             if (isBareComputerUseRequest(rawTrimmed)) {
               setComputerUseNotice({
-                label: "Computer use · Ready",
-                detail:
-                  "Add what you want to do after /computer-use, for example: open Notes and create a note.",
+                label: m(msg("Computer use · Ready")),
+                detail: m(
+                  msg(
+                    "Add what you want to do after {command}, for example: open Notes and create a note.",
+                    { command: "/computer-use" },
+                  ),
+                ),
               });
               return false;
             }
             return true;
           } catch (cause) {
             setComputerUseNotice({
-              label: "Could not check computer use",
+              label: m(msg("Could not check computer use")),
               detail:
                 cause instanceof Error
                   ? cause.message
-                  : "Open Settings > General to check permissions.",
+                  : m(msg("Open Settings > Maintenance to check permissions.")),
             });
             return false;
           }

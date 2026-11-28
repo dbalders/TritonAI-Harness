@@ -43,7 +43,6 @@ beforeEach(() => {
     sidebarProjectScopeKeys: [],
     pullRequestMergeMethod: "squash",
     threadLastVisitedAtById: {},
-    threadChangedFilesExpandedById: {},
     defaultAdvertisedEndpointKey: null,
   };
 });

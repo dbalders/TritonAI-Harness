@@ -201,7 +201,7 @@ function SidebarBrandIdentity({ onBackdrop }: { onBackdrop: boolean }) {
         onBackdrop ? "text-white/85" : "text-foreground",
       )}
     >
-      {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
+      {/* The product wordmark, shown as-is in every language. */}
       {"TritonAI"}
     </span>
   );

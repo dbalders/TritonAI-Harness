@@ -324,7 +324,11 @@ describe("DesktopClerk", () => {
       createClerkBridgeMock.mockReturnValue(bridge);
 
       assert.equal(
-        DesktopClerk.createDesktopClerkBridge(clerkStateDir, isDevelopment, ".", appVersion),
+        DesktopClerk.createDesktopClerkBridge(
+          NodePath.join(NodePath.resolve(clerkStateDir), "clerk"),
+          isDevelopment,
+          appVersion,
+        ),
         bridge,
       );
       assert.deepEqual(storageMock.mock.calls, [

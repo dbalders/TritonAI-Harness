@@ -242,50 +242,50 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Create\nCreating\nCreated\nT3 threads",
+    "Create\nCreating\nCreated\nTritonAI threads",
     {
       detail: msg(
-        "{status, select, inProgress {Creating T3 threads} completed {Created T3 threads} failed {Failed to create T3 threads} declined {Declined to create T3 threads} stopped {Stopped creating T3 threads} other {Creating T3 threads}}",
+        "{status, select, inProgress {Creating TritonAI threads} completed {Created TritonAI threads} failed {Failed to create TritonAI threads} declined {Declined to create TritonAI threads} stopped {Stopped creating TritonAI threads} other {Creating TritonAI threads}}",
       ),
     },
   ],
   [
-    "Start\nStarting\nStarted\na T3 thread",
+    "Start\nStarting\nStarted\na TritonAI thread",
     {
       detail: msg(
-        "{status, select, inProgress {Starting a T3 thread} completed {Started a T3 thread} failed {Failed to start a T3 thread} declined {Declined to start a T3 thread} stopped {Stopped starting a T3 thread} other {Starting a T3 thread}}",
+        "{status, select, inProgress {Starting a TritonAI thread} completed {Started a TritonAI thread} failed {Failed to start a TritonAI thread} declined {Declined to start a TritonAI thread} stopped {Stopped starting a TritonAI thread} other {Starting a TritonAI thread}}",
       ),
     },
   ],
   [
-    "List\nListing\nListed\nT3 threads",
+    "List\nListing\nListed\nTritonAI threads",
     {
       detail: msg(
-        "{status, select, inProgress {Listing T3 threads} completed {Listed T3 threads} failed {Failed to list T3 threads} declined {Declined to list T3 threads} stopped {Stopped listing T3 threads} other {Listing T3 threads}}",
+        "{status, select, inProgress {Listing TritonAI threads} completed {Listed TritonAI threads} failed {Failed to list TritonAI threads} declined {Declined to list TritonAI threads} stopped {Stopped listing TritonAI threads} other {Listing TritonAI threads}}",
       ),
     },
   ],
   [
-    "Read\nReading\nRead\na T3 thread",
+    "Read\nReading\nRead\na TritonAI thread",
     {
       detail: msg(
-        "{status, select, inProgress {Reading a T3 thread} completed {Read a T3 thread} failed {Failed to read a T3 thread} declined {Declined to read a T3 thread} stopped {Stopped reading a T3 thread} other {Reading a T3 thread}}",
+        "{status, select, inProgress {Reading a TritonAI thread} completed {Read a TritonAI thread} failed {Failed to read a TritonAI thread} declined {Declined to read a TritonAI thread} stopped {Stopped reading a TritonAI thread} other {Reading a TritonAI thread}}",
       ),
     },
   ],
   [
-    "Send\nSending\nSent\nto a T3 thread",
+    "Send\nSending\nSent\nto a TritonAI thread",
     {
       detail: msg(
-        "{status, select, inProgress {Sending to a T3 thread} completed {Sent to a T3 thread} failed {Failed to send to a T3 thread} declined {Declined to send to a T3 thread} stopped {Stopped sending to a T3 thread} other {Sending to a T3 thread}}",
+        "{status, select, inProgress {Sending to a TritonAI thread} completed {Sent to a TritonAI thread} failed {Failed to send to a TritonAI thread} declined {Declined to send to a TritonAI thread} stopped {Stopped sending to a TritonAI thread} other {Sending to a TritonAI thread}}",
       ),
     },
   ],
   [
-    "Wait\nWaiting\nWaited\nfor a T3 thread",
+    "Wait\nWaiting\nWaited\nfor a TritonAI thread",
     {
       detail: msg(
-        "{status, select, inProgress {Waiting for a T3 thread} completed {Waited for a T3 thread} failed {Failed to wait for a T3 thread} declined {Declined to wait for a T3 thread} stopped {Stopped waiting for a T3 thread} other {Waiting for a T3 thread}}",
+        "{status, select, inProgress {Waiting for a TritonAI thread} completed {Waited for a TritonAI thread} failed {Failed to wait for a TritonAI thread} declined {Declined to wait for a TritonAI thread} stopped {Stopped waiting for a TritonAI thread} other {Waiting for a TritonAI thread}}",
       ),
     },
   ],
@@ -306,10 +306,10 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Interrupt\nInterrupting\nRequested an interrupt of\na T3 thread",
+    "Interrupt\nInterrupting\nRequested an interrupt of\na TritonAI thread",
     {
       detail: msg(
-        "{status, select, inProgress {Interrupting a T3 thread} completed {Requested an interrupt of a T3 thread} failed {Failed to interrupt a T3 thread} declined {Declined to interrupt a T3 thread} stopped {Stopped interrupting a T3 thread} other {Interrupting a T3 thread}}",
+        "{status, select, inProgress {Interrupting a TritonAI thread} completed {Requested an interrupt of a TritonAI thread} failed {Failed to interrupt a TritonAI thread} declined {Declined to interrupt a TritonAI thread} stopped {Stopped interrupting a TritonAI thread} other {Interrupting a TritonAI thread}}",
       ),
     },
   ],
@@ -682,10 +682,10 @@ const T3_TOOL_SENTENCES: ReadonlyMap<string, T3ToolSentence> = new Map<string, T
     },
   ],
   [
-    "Update\nUpdating\nUpdated\nT3 thread metadata",
+    "Update\nUpdating\nUpdated\nTritonAI thread metadata",
     {
       detail: msg(
-        "{status, select, inProgress {Updating T3 thread metadata} completed {Updated T3 thread metadata} failed {Failed to update T3 thread metadata} declined {Declined to update T3 thread metadata} stopped {Stopped updating T3 thread metadata} other {Updating T3 thread metadata}}",
+        "{status, select, inProgress {Updating TritonAI thread metadata} completed {Updated TritonAI thread metadata} failed {Failed to update TritonAI thread metadata} declined {Declined to update TritonAI thread metadata} stopped {Stopped updating TritonAI thread metadata} other {Updating TritonAI thread metadata}}",
       ),
     },
   ],

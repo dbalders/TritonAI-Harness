@@ -390,7 +390,7 @@ function serverUpdateFailureMessage(error: unknown, resolve: MFunctionType = mFa
 }
 
 /** The failed state's `message` and, when the text is ours, its marked text. */
-export function serverUpdateFailure(error: unknown): {
+function serverUpdateFailure(error: unknown): {
   readonly message: string;
   readonly i18nMessage?: MarkedText;
 } {

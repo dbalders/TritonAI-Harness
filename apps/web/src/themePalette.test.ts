@@ -9,7 +9,6 @@ import {
   applyThemePalette,
   canonicalThemePreference,
   contextChipVariables,
-  getThemeDefinition,
   getThemeColorsForMode,
   getThemeDefinition,
   themeAllowsSidebarArtwork,

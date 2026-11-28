@@ -1,6 +1,6 @@
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { DEFAULT_RUNTIME_MODE, EnvironmentId, ProjectId } from "@t3tools/contracts";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { DraftId, useComposerDraftStore } from "../composerDraftStore";
@@ -42,6 +42,7 @@ beforeEach(() => {
     draftsByThreadKey: {},
     draftThreadsByThreadKey: {},
     logicalProjectDraftThreadKeyByLogicalProjectKey: {},
+    stickyRuntimeMode: null,
   });
   useComposerDraftStore.getState().setProjectDraftThreadId(currentRef, draftId);
 });
@@ -64,6 +65,21 @@ describe("moveDraftToProject", () => {
     const store = useComposerDraftStore.getState();
     expect(store.getDraftSessionByProjectRef(currentRef)?.draftId).toBe(draftId);
     expect(store.getDraftSessionByProjectRef(addedRef)).toBeNull();
+  });
+
+  // regression: #374 fix(permissions): default to Supervised and remember composer choices
+  it("gives a moved draft the destination's default mode unless the user picked one", () => {
+    const store = useComposerDraftStore.getState();
+    store.setPrompt(draftId, "Plan the next project");
+    // The old project's default reached the session without the user picking it.
+    store.setDraftThreadContext(draftId, { runtimeMode: "full-access" });
+
+    moveDraftToProject(draftId, added);
+    expect(store.getDraftSession(draftId)?.runtimeMode).toBe(DEFAULT_RUNTIME_MODE);
+
+    store.setRuntimeMode(draftId, "approval-required");
+    moveDraftToProject(draftId, current);
+    expect(store.getDraftSession(draftId)?.runtimeMode).toBe("approval-required");
   });
 
   it("applies the destination's workspace default, which a send waits for", async () => {

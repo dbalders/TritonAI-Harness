@@ -435,9 +435,20 @@ describe("EnvironmentProviderSettings routing", () => {
 describe("EnvironmentProviderSettings provider list", () => {
   it("selects a provider when its row is clicked near the edge", async () => {
     await setup();
+    // Harness offers only the managed Codex driver, so a second instance is the unselected row.
+    state.settings = {
+      ...DEFAULT_UNIFIED_SETTINGS,
+      providerInstances: {
+        [customId]: {
+          driver: ProviderDriverKind.make("codex"),
+          enabled: true,
+          displayName: "Work",
+        },
+      },
+    };
     await setProviders([provider()]);
     await using _screen = await render(panel());
-    const select = page.getByRole("button", { name: "Select Claude" });
+    const select = page.getByRole("button", { name: "Select Work" });
     await expect.element(select).toHaveAttribute("aria-pressed", "false");
     const row = page.elementLocator(select.element().closest('[data-slot="settings-row"]')!);
 

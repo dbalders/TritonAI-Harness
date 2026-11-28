@@ -302,7 +302,7 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
         className="mt-2 flex list-none items-center px-2.5 pb-1 pt-1"
       >
         <span className="min-w-0 flex-1 text-3xs font-medium tracking-widest text-sidebar-muted-foreground uppercase">
-          Draft threads
+          <T>Draft threads</T>
         </span>
       </li>
       {drafts.map(({ composer, draftId, session }) => {

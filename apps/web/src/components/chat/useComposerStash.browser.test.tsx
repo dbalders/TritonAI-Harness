@@ -2,7 +2,7 @@ import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { expect, it, vi } from "vite-plus/test";
 
 import { act, render } from "../../../test/render";
-import { DraftId, useComposerDraftStore } from "../../composerDraftStore";
+import { DraftId, useComposerDraftStore, useComposerThreadDraft } from "../../composerDraftStore";
 import { removeLocalStorageItem } from "../../hooks/useLocalStorage";
 import { isMacPlatform } from "../../lib/utils";
 import {
@@ -18,10 +18,12 @@ import {
 import { BackgroundThreadContext } from "./backgroundThread";
 import { useComposerStash } from "./useComposerStash";
 
-type StashInput = Parameters<typeof useComposerStash>[0];
+type StashInput = Omit<Parameters<typeof useComposerStash>[0], "composerDraft">;
 
+/** Reads the live draft the way ChatComposer does. */
 function Harness({ input }: { input: StashInput }) {
-  useComposerStash(input);
+  const composerDraft = useComposerThreadDraft(input.composerDraftTarget);
+  useComposerStash({ ...input, composerDraft });
   return null;
 }
 
@@ -52,6 +54,10 @@ it("keeps the draft when stashing while a pasted image is still compressing", as
   const input = {
     environmentId,
     composerDraftTarget: target,
+    canOperateThread: true,
+    attachmentUploadsCapabilityKnown: true,
+    supportsAttachmentUploads: true,
+    maxFileAttachmentBytes: null,
     promptRef,
     readAttachmentDraft: () => ({ images: [], files: [] }),
     readTerminalContexts: () => [],
@@ -105,6 +111,10 @@ it("stashes a side chat's prompt when Mod+S is pressed inside its pane", async (
   const input = {
     environmentId,
     composerDraftTarget: target,
+    canOperateThread: true,
+    attachmentUploadsCapabilityKnown: true,
+    supportsAttachmentUploads: true,
+    maxFileAttachmentBytes: null,
     promptRef,
     readAttachmentDraft: () => ({ images: [], files: [] }),
     readTerminalContexts: () => [],

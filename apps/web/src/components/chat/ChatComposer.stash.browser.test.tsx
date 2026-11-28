@@ -32,6 +32,23 @@ vi.mock("@t3tools/client-runtime/state/runtime", async (original) => ({
   runAtomCommand: (...args: unknown[]) => network.command(...args),
   executeAtomQuery: (...args: unknown[]) => network.query(...args),
 }));
+// Minting runs as an Effect through the command's `run`; route it through the command mock.
+vi.mock("../../state/attachments", async (original) => {
+  const actual = await original<typeof import("../../state/attachments")>();
+  const Effect = await import("effect/Effect");
+  type Minted = import("@t3tools/contracts").AttachmentCreateUploadUrlResult;
+  const createUploadUrl: typeof actual.attachmentEnvironment.createUploadUrl = {
+    ...actual.attachmentEnvironment.createUploadUrl,
+    run: (registry, input) =>
+      Effect.promise((): Promise<{ readonly _tag: "Success"; readonly value: Minted }> =>
+        network.command(registry, createUploadUrl, input),
+      ).pipe(Effect.map((result) => result.value)),
+  };
+  return {
+    ...actual,
+    attachmentEnvironment: { ...actual.attachmentEnvironment, createUploadUrl },
+  };
+});
 vi.mock("../../state/session", async (original) => ({
   ...(await original<typeof import("../../state/session")>()),
   readEnvironmentScope: () => true,
@@ -128,11 +145,11 @@ function setup({ localPath = true, autoComplete = true, uploadStatus = 204 } = {
     projectSelectionRequired: false,
     phase: "ready",
     canInterrupt: false,
+    canSteer: false,
     isSendBusy: false,
     canResume: false,
     sendDisabledReason: null,
     isPreparingWorktree: false,
-    isCompacting: false,
     bannerItems: [],
     resumeCompactionTokens: null,
     keepFullHistory: false,
@@ -141,11 +158,7 @@ function setup({ localPath = true, autoComplete = true, uploadStatus = 204 } = {
     activePendingApproval: null,
     pendingApprovals: [],
     pendingUserInputs: [],
-    activePendingProgress: null,
-    activePendingResolvedAnswers: null,
     activePendingIsResponding: false,
-    activePendingDraftAnswers: {},
-    activePendingQuestionIndex: 0,
     respondingRequestIds: [],
     runtimeMode: "auto",
     lockedProvider: null,
@@ -175,6 +188,14 @@ function setup({ localPath = true, autoComplete = true, uploadStatus = 204 } = {
     resolvedTheme: "light",
     settings: DEFAULT_UNIFIED_SETTINGS,
     keybindings: DEFAULT_RESOLVED_KEYBINDINGS,
+    getShortcutContext: () => ({
+      terminalFocus: false,
+      terminalOpen: false,
+      previewFocus: false,
+      previewOpen: false,
+      isWeb: false,
+      isDesktop: true,
+    }),
     terminalOpen: false,
     gitCwd: null,
     pullRequestProjectId: null,
@@ -361,7 +382,8 @@ it("waits for an existing fallback upload and deduplicates repeated Stash", asyn
     await awaitAttachmentUploads([attachment.id]);
   });
   expect(usePromptStashStore.getState().entries).toHaveLength(1);
-  expect(usePromptStashStore.getState().entries[0]?.prompt).toBe(original.prompt.trim());
+  // The prompt ends with the file's chip, which keeps one trailing space so it parses on restore.
+  expect(usePromptStashStore.getState().entries[0]?.prompt).toBe(`${original.prompt.trim()} `);
   expect(fixture.requests).toHaveLength(1);
 });
 

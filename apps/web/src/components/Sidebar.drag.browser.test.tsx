@@ -57,7 +57,8 @@ it("shows the titled preview inside and outside search results from a collapsed 
   const folder = page.getByRole("treeitem", { name: "render", exact: true });
   await expect.element(folder).toHaveAttribute("aria-expanded", "true");
   // A removed row fades out as a clone without its test id, so match the live row only.
-  const secondRow = page.getByTestId("sidebar-row-folder").filter({ hasText: second.title });
+  // Harness renders single-line folder rows as grouped cards.
+  const secondRow = page.getByTestId("sidebar-row-grouped").filter({ hasText: second.title });
   await expect.element(secondRow).toBeInTheDocument();
   // The shift guard drops pointer presses on a row that appeared under 500ms ago; keys pass.
   folder.element().focus();

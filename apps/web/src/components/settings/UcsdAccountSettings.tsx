@@ -11,7 +11,7 @@ import { usePreparedConnection } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { SettingsRow, SettingsSection } from "./settingsLayout";
-import { searchableSetting } from "./settingsSearch";
+import { useSearchableSetting } from "./settingsSearch";
 
 function AccountConnection({ environmentId }: { readonly environmentId: EnvironmentId }) {
   const preparedConnection = usePreparedConnection(environmentId);
@@ -172,6 +172,7 @@ export function UcsdAccountSettings({
 }: {
   readonly environmentId: EnvironmentId | null;
 }) {
+  const searchableSetting = useSearchableSetting();
   return (
     <SettingsSection {...searchableSetting("ucsd-account")}>
       {environmentId ? (

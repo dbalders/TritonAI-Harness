@@ -135,6 +135,7 @@ it.each(["available", "full", "duplicate"] as const)(
       <>
         <Harness
           input={{
+            desktopLocalBackendId: null,
             activeThreadId: threadId,
             activePendingProgress: null,
             activePendingIsResponding: false,
@@ -257,6 +258,7 @@ it("prepares a repeated paste without a tile, and still keeps a different image"
     return ids;
   };
   const input = {
+    desktopLocalBackendId: null,
     activeThreadId: ThreadId.make("thread"),
     activePendingProgress: null,
     activePendingIsResponding: false,
@@ -342,6 +344,7 @@ it.each(["thread", "session"] as const)(
     });
 
     const input = {
+      desktopLocalBackendId: null,
       activeThreadId: threadId,
       activePendingProgress: null,
       activePendingIsResponding: false,

@@ -2498,7 +2498,7 @@ describe("mobile composer drafts", () => {
       ],
       resolvedPayloads: [],
       fileReader: {
-        readBase64: async () => "",
+        readBase64: async () => null,
         readSize: async () => 42,
         removeOwnedFile: async () => {},
       },

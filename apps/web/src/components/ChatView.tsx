@@ -1,6 +1,6 @@
 import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { useGT, useMessages } from "gt-react";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
 import {
   draftRuntimeModeLimitsInstance,
@@ -3301,8 +3301,8 @@ export default function ChatView(props: ChatViewProps) {
         setPrompt(existing ? `${existing}\n\n${prompt}` : prompt);
         toastManager.add({
           type: "info",
-          title: "Recording added to your message",
-          description: "Your message has attachments, so send it when you're ready.",
+          title: m(msg("Recording added to your message")),
+          description: m(msg("Your message has attachments, so send it when you're ready.")),
         });
         return;
       }
@@ -3315,8 +3315,10 @@ export default function ChatView(props: ChatViewProps) {
       if (unsent.includes(prompt.trim())) {
         toastManager.add({
           type: "info",
-          title: "Recording added to your message",
-          description: "Harness couldn't send it yet, so send it when you're ready.",
+          title: m(msg("Recording added to your message")),
+          description: m(
+            msg("{app} couldn't send it yet, so send it when you're ready.", { app: "Harness" }),
+          ),
         });
       }
       if (!existing) return;
@@ -3922,17 +3924,17 @@ export default function ChatView(props: ChatViewProps) {
                           size="xs"
                           variant="outline"
                           onClick={() =>
-                            void navigate({ to: "/settings/general", hash: "computer-use" })
+                            void navigate({ to: "/settings/maintenance", hash: "computer-use" })
                           }
                         >
-                          Computer use settings
+                          <T>Computer use settings</T>
                         </Button>
                         <Button
                           size="xs"
                           variant="ghost"
                           onClick={() => setComputerUseNotice(null)}
                         >
-                          Dismiss
+                          <T>Dismiss</T>
                         </Button>
                       </div>
                     </div>

@@ -1,3 +1,4 @@
+import { TRITONAI_APP_BASE_NAME } from "@t3tools/contracts";
 import type { ReactNode } from "react";
 
 import { HarnessLogo } from "../HarnessLogo";
@@ -23,10 +24,14 @@ export function StandalonePageHeader({
   return (
     <>
       <div className="flex items-baseline justify-between gap-3 text-muted-foreground">
-        <span className="flex items-baseline gap-1.5" role="img" aria-label="TritonAI Harness">
+        {/* The product name is a wordmark, shown as-is in every language. */}
+        <span
+          className="flex items-baseline gap-1.5"
+          role="img"
+          aria-label={TRITONAI_APP_BASE_NAME}
+        >
           <HarnessLogo className="size-5 shrink-0 text-foreground" />
-          {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
-          <span className="text-lg font-medium tracking-tight">TritonAI Harness</span>
+          <span className="text-lg font-medium tracking-tight">{TRITONAI_APP_BASE_NAME}</span>
         </span>
         {context ? <span className="text-sm">{context}</span> : null}
       </div>

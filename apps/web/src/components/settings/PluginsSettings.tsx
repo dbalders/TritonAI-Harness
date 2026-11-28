@@ -22,6 +22,7 @@ import {
   UnplugIcon,
   WrenchIcon,
 } from "lucide-react";
+import { msg } from "gt-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
@@ -341,7 +342,13 @@ export function DeviceCodePrompt({
   readonly userCode: string;
   readonly verificationUri: string;
 }) {
-  const { copyToClipboard, isCopied } = useCopyToClipboard({ target: "device code" });
+  const { copyToClipboard, isCopied } = useCopyToClipboard({
+    target: {
+      target: "device code",
+      unavailableMessage: msg("Clipboard API is unavailable while copying the device code."),
+      failureMessage: msg("Failed to copy the device code to the clipboard."),
+    },
+  });
 
   return (
     <div

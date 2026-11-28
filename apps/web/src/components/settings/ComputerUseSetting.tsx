@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
 import { SettingsRow } from "./settingsLayout";
-import { searchableSetting } from "./settingsSearch";
+import { useSearchableSetting } from "./settingsSearch";
 import { watchComputerUseState } from "./watchComputerUseState";
 import { GettingStartedContextHint } from "../onboarding/GettingStartedContextHint";
 
 export function ComputerUseSetting() {
+  const searchableSetting = useSearchableSetting();
   const bridge = typeof window === "undefined" ? undefined : window.desktopBridge;
   const [state, setState] = useState<DesktopComputerUseState | null>(null);
   const [pending, setPending] = useState(false);

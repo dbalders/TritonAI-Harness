@@ -1,10 +1,10 @@
-import { movedSettingsPath } from "../settings/settingsSearch";
 import {
+  movedSettingsPath,
   SETTINGS_SEARCH_ITEMS,
   SETTINGS_SECTION_LABELS,
   type SettingsPath,
   type SettingsSearchItem,
-} from "../settings/settingsSearchCatalog";
+} from "../settings/settingsSearch";
 
 export const HELP_SETTINGS_LINKS = [
   { label: "Providers", to: "/settings/providers" },

@@ -7,7 +7,7 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { autoUpdater, MacUpdater } from "electron-updater";
+import { autoUpdater, MacUpdater, type UpdateDownloadedEvent } from "electron-updater";
 import type * as NodeChildProcess from "node:child_process";
 import * as NodeModule from "node:module";
 import { afterEach, beforeEach, vi } from "vite-plus/test";
@@ -123,6 +123,15 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")(
   },
 );
 
+const downloadedUpdate = (version: string): UpdateDownloadedEvent => ({
+  version,
+  files: [],
+  path: `TritonAI-Harness-${version}-mac.zip`,
+  sha512: "",
+  releaseDate: "2026-09-15T00:00:00.000Z",
+  downloadedFile: `/tmp/TritonAI-Harness-${version}-mac.zip`,
+});
+
 describe("ElectronUpdater macOS readiness", () => {
   // The real singleton is the host platform's updater. These cases run it as a MacUpdater
   // with a stubbed transfer, so Squirrel's native events decide when an update is ready.
@@ -199,14 +208,14 @@ describe("ElectronUpdater macOS readiness", () => {
         Effect.gen(function* () {
           const updater = yield* ElectronUpdater.ElectronUpdater;
           yield* updater.on("update-downloaded", listener);
-          autoUpdater.emit("update-downloaded", { version: "1.2.4" });
+          autoUpdater.emit("update-downloaded", downloadedUpdate("1.2.4"));
           assert.equal(listener.mock.calls.length, 0);
           nativeUpdaterMock.emit("error", new Error("invalid ZIP"));
           nativeUpdaterMock.emit("update-downloaded");
           assert.equal(listener.mock.calls.length, 0);
-          autoUpdater.emit("update-downloaded", { version: "1.2.5" });
+          autoUpdater.emit("update-downloaded", downloadedUpdate("1.2.5"));
           nativeUpdaterMock.emit("update-downloaded");
-          assert.deepEqual(listener.mock.calls, [[{ version: "1.2.5" }]]);
+          assert.deepEqual(listener.mock.calls, [[downloadedUpdate("1.2.5")]]);
         }),
       );
       assert.equal(nativeUpdaterMock.listenerCount("update-downloaded"), 0);

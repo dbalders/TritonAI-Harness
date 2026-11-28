@@ -265,21 +265,22 @@ export const ComputerUseActivityRow = memo(function ComputerUseActivityRow({
 }: {
   workEntry: TimelineWorkEntry;
 }) {
+  const gt = useGT();
   const [expanded, setExpanded] = useState(false);
   const activity = computerUseActivity(workEntry);
   const failed = !activity?.refreshNeeded && workEntryDisplayIndicatesToolFailure(workEntry);
   const active = workEntry.toolLifecycleStatus === "inProgress";
   const status = activity?.refreshNeeded
-    ? "Window changed"
+    ? gt("Window changed")
     : failed
-      ? "Failed"
+      ? gt("Failed", { $context: "computer use step status" })
       : active
-        ? "In progress"
+        ? gt("In progress", { $context: "computer use step status" })
         : workEntry.toolLifecycleStatus === "declined"
-          ? "Declined"
+          ? gt("Declined", { $context: "computer use step status" })
           : workEntry.toolLifecycleStatus === "stopped"
-            ? "Stopped"
-            : "Completed";
+            ? gt("Stopped", { $context: "computer use step status" })
+            : gt("Completed", { $context: "computer use step status" });
   if (!activity) return null;
   return (
     <div className="my-1 overflow-hidden rounded-lg border border-info-foreground/25 bg-info-foreground/5">
@@ -292,8 +293,12 @@ export const ComputerUseActivityRow = memo(function ComputerUseActivityRow({
         <MonitorIcon className="size-4 shrink-0 text-info-foreground" aria-hidden />
         <span className="min-w-0 flex-1">
           <span className="block font-medium">
-            Computer use{" "}
-            <span className="font-normal text-muted-foreground">· {activity.action}</span>
+            <T>
+              Computer use{" "}
+              <span className="font-normal text-muted-foreground">
+                · <Var>{activity.action}</Var>
+              </span>
+            </T>
           </span>
           {activity.session && (
             <span className="block truncate text-xs text-muted-foreground">{activity.session}</span>
@@ -309,7 +314,7 @@ export const ComputerUseActivityRow = memo(function ComputerUseActivityRow({
       </button>
       {failed && (
         <p className="px-3 pb-2 text-xs text-destructive">
-          Computer use could not complete this action. Expand this step for details.
+          <T>Computer use could not complete this action. Expand this step for details.</T>
         </p>
       )}
       {expanded && (

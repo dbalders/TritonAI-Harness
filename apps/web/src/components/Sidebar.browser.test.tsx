@@ -1,5 +1,8 @@
 import appCss from "../index.css?inline";
-import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
+import {
+  type EnvironmentServerConfig,
+  PrimaryConnectionTarget,
+} from "@t3tools/client-runtime/connection";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import * as shelfHooks from "../state/olderSettledShelf";
 import { createWorkspaceFocusController, workspaceAreaProps } from "../lib/workspaceFocus";
@@ -26,7 +29,11 @@ import { __setClientSettingsForTests, getClientSettings } from "../hooks/useSett
 import { useThreadRouteTarget } from "../hooks/useThreadRouteTarget";
 import { useProjects, useServerConfigs, useQuietThreadShells } from "../state/entities";
 import { useConnectedEnvironmentIds, usePrimaryEnvironmentId } from "../state/environments";
-import { readEnvironmentScope, useEnvironmentScope } from "../state/session";
+import {
+  readEnvironmentScope,
+  readPreparedConnection,
+  useEnvironmentScope,
+} from "../state/session";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { readLocalApi } from "../localApi";
@@ -171,6 +178,21 @@ describe("sidebar project folder new thread", () => {
     const threadRef = scopeThreadRef(dev1, dev1Thread.id);
     vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef });
     const dev1ProjectRef = scopeProjectRef(dev1, dev1Copy.id);
+    // Harness refuses to start a thread on a machine it cannot reach, so dev1 is reachable here.
+    vi.mocked(readPreparedConnection).mockImplementation((environmentId) => ({
+      environmentId,
+      label: environmentId,
+      httpBaseUrl: `https://${environmentId}.example.test`,
+      socketUrl: `wss://${environmentId}.example.test`,
+      httpAuthorization: null,
+      target: new PrimaryConnectionTarget({
+        environmentId,
+        label: environmentId,
+        httpBaseUrl: `https://${environmentId}.example.test`,
+        wsBaseUrl: `wss://${environmentId}.example.test`,
+      }),
+    }));
+    stack.defer(() => vi.mocked(readPreparedConnection).mockRestore());
     const startThread = vi.fn().mockResolvedValue(null);
     vi.mocked(useHandleNewThread).mockReturnValue({
       activeDraftThread: null,
