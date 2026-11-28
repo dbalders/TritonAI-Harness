@@ -669,7 +669,7 @@ function PluginRow({
               {error}
             </p>
           ) : null}
-          {isOff ? null : (
+          {isOff && !canDisconnect ? null : (
             <div className="-ml-2 mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
               <Button
                 size="xs"
@@ -735,7 +735,9 @@ function PluginRow({
                     <h4 className="mr-auto px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                       Sign-in
                     </h4>
-                    {integration.connectionState === "connected" && !status.action ? (
+                    {integration.connectionState === "connected" &&
+                    integration.enabled &&
+                    !status.action ? (
                       <Button size="xs" variant="ghost" disabled={busy} onClick={onConnect}>
                         <RefreshCwIcon /> Sign in again
                       </Button>

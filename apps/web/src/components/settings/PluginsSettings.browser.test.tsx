@@ -145,6 +145,17 @@ describe("PluginsSettingsPanel", () => {
     await expect.element(screen.getByText("Finishing sign-in")).toBeVisible();
   });
 
+  it("keeps Disconnect reachable on an off plugin that kept its sign-in", async () => {
+    setup(microsoft({ enabled: false }));
+    await using screen = await render(<PluginsSettingsPanel />);
+
+    await userEvent.click(screen.getByRole("button", { name: /^Access & sign-in/ }));
+
+    await expect
+      .element(screen.getByRole("button", { name: "Disconnect Microsoft 365" }))
+      .toBeVisible();
+  });
+
   it("records a change ability without starting a sign-in, then offers one approval", async () => {
     const commands = setup(microsoft());
     const awaiting = microsoft({
