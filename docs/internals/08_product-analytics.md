@@ -30,7 +30,8 @@ installations, count distinct end-user IDs in the reporting window. Filtering `p
 excludes utility generation, but main agent traffic can include scheduled work and delegated
 tasks; it does not establish that a person was active in the UI.
 
-The server's telemetry opt-out suppresses these optional gateway fields too. It does not
+The server's telemetry opt-outs (`T3CODE_TELEMETRY_ENABLED=false`, `DO_NOT_TRACK=1`, and CI
+runs unless explicitly enabled) suppress these optional gateway fields too. They do not
 disable the gateway's operational spend accounting. Reporting permissions are separate from
 the inference key; adding tags does not grant access to analytics APIs. Request counts differ
 from turns, and overlapping tag totals must not be added together.
