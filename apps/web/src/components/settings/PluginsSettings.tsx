@@ -389,7 +389,7 @@ function SignInPanel({
               aria-label={flow.label}
             />
             <Button type="submit" size="sm" disabled={busy || apiKey.length === 0}>
-              Save key
+              Connect
             </Button>
             <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
               Cancel
@@ -1011,14 +1011,13 @@ function EnvironmentPluginsSettingsPanel({
       await operation(targetEnvironmentId, stillMounted);
     } catch (cause) {
       if (stillMounted()) setError(integration.id, errorMessage(cause));
-    } finally {
-      if (stillMounted()) {
-        setBusyIds((current) => {
-          const next = new Set(current);
-          next.delete(integration.id);
-          return next;
-        });
-      }
+    }
+    if (stillMounted()) {
+      setBusyIds((current) => {
+        const next = new Set(current);
+        next.delete(integration.id);
+        return next;
+      });
     }
   };
 
