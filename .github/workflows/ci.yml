@@ -571,7 +571,8 @@ jobs:
       matrix:
         include:
           - label: macOS updater ZIP
-            runner: macos-15
+            # The packaged Apple Speech helper needs the macOS 26 SDK (Xcode 26+).
+            runner: macos-26
             platform: mac
             target: zip
             arch: arm64
