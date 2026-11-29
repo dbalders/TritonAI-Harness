@@ -1,65 +1,20 @@
 {
-  "version": 1,
+  "version": 2,
   "kind": "tritonai-managed-plugin-catalog",
   "source": {
     "repository": "https://github.com/dbalders/TritonAI-Plugins.git",
-    "ref": "09581cb02b5574d7effd83aafb6004c8e9cfcdae",
+    "ref": "refs/heads/main",
     "commit": "09581cb02b5574d7effd83aafb6004c8e9cfcdae"
   },
-  "packages": [
-    {
-      "pluginId": "github",
-      "version": "1.0.3",
-      "digest": "cb2340485f92dd9d76874e98acd6e886c02c53c53bc62108a4d25382725cd100",
-      "manifestDigest": "e39ed2aa3082d03eefbfc5c3ffd3d3a651ff90ddd35eac621d6b613679bc857c"
-    },
-    {
-      "pluginId": "google-workspace",
-      "version": "1.1.2",
-      "digest": "1354dcdce5f21f34d9e25175e6567d0b1b1ba7aed37f9c4834adabc85f47ead2",
-      "manifestDigest": "7192be7fca2692cedeccbab519067f0fb7f6010d0ec529b227267378c4f7e4a1"
-    },
-    {
-      "pluginId": "jira-data-center",
-      "version": "1.1.1",
-      "digest": "641c914f3c894d4aae21ec58fd91348280b34e97b33a901c0d1865e41888e9e9",
-      "manifestDigest": "24d75d9b51e5f62cfd61297d8923759a86ceecfac9c0b1696b27cc86cb2bddab"
-    },
-    {
-      "pluginId": "kuali-build",
-      "version": "1.2.0",
-      "digest": "e5d87afc07077ef6a6a956094b3430d4ea2a200edc76c6a177ce1184e8aab83d",
-      "manifestDigest": "7173f58d44c8b5c76c68237e92c5262548fa5cc3f9ff216edf95497044cfdf55"
-    },
-    {
-      "pluginId": "lucid",
-      "version": "1.0.0",
-      "digest": "c71b1b289798a478d377fe45e09906100ba041f1d85ff5ba6265d270259b1c44",
-      "manifestDigest": "71c338539380211d95fc4e0a43ccf3eeeb48adca549f852317d05fe4505b19b4"
-    },
-    {
-      "pluginId": "microsoft-365",
-      "version": "1.5.0",
-      "digest": "b9c24ca554932e33c91eae4022181f6a639498a65774426d8f733ea8e565e47d",
-      "manifestDigest": "5199dea770525f8a56477f24da5970470fd9ceb0fb9ce65d30d08c84adcebda7"
-    },
-    {
-      "pluginId": "n8n",
-      "version": "1.2.0",
-      "digest": "767dc6ed455f3e847a679d32beaf2ddc3fa049334d88a8dd996790cf479f4c38",
-      "manifestDigest": "0590714605437ff3980b2f7ad85d421d7d9710a3e502aaf4572e4f1b4da29bdc"
-    },
-    {
-      "pluginId": "tableau",
-      "version": "1.2.0",
-      "digest": "1b51eec87f0dc0da69f264b8e3a68fb9220ce02de8067933e4dbea22ce1e77b3",
-      "manifestDigest": "018f69e79685f2e6028359610bb80e1a45a6b7976b2fd6ec10c1ddc83ac501d6"
-    },
-    {
-      "pluginId": "ucsd-assistant",
-      "version": "0.1.0",
-      "digest": "31f9a3ffa466f68332bda199a57f30b10b567a3ee4e93c78da6b3e530214c161",
-      "manifestDigest": "43bafc7dbb8dedf74d66563a7b5417e5c57d3e94c09c1299834639a20a65bf24"
-    }
+  "plugins": [
+    "github",
+    "google-workspace",
+    "jira-data-center",
+    "kuali-build",
+    "lucid",
+    "microsoft-365",
+    "n8n",
+    "tableau",
+    "ucsd-assistant"
   ]
 }

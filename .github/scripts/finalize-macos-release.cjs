@@ -260,8 +260,8 @@ function verifyPluginPayload(appPath, composition, asar, version, parseImports) 
   const metadata = JSON.parse(read("package.json").toString("utf8"));
   if (metadata.version !== version)
     throw new Error("Packaged Harness app version does not match the candidate.");
-  // Harness packages plugin files; the frozen manifest is an external proof.
-  // Share exact inventory/hash checks across both platform artifact formats.
+  // Harness packages plugin files; the external manifest records source and package identity.
+  // Verify the expected plugin directories, manifests, and entrypoints in the archive.
   const verified = verifyPluginArchive(
     archive,
     asar,

@@ -216,7 +216,7 @@ function mockProcess(exitCode: number, stdout = "") {
 it("validates every managed plugin configuration and closes loaded providers", async () => {
   const events: string[] = [];
   const composition = {
-    version: 1,
+    version: 2,
     kind: "tritonai-harness-plugin-composition",
     source: {
       repository: "https://github.com/dbalders/TritonAI-Plugins.git",
@@ -228,15 +228,11 @@ it("validates every managed plugin configuration and closes loaded providers", a
         id: "alpha",
         name: "@tritonai/plugin-alpha",
         version: "1.0.0",
-        digest: "a".repeat(64),
-        files: [],
       },
       {
         id: "beta",
         name: "@tritonai/plugin-beta",
         version: "1.0.0",
-        digest: "b".repeat(64),
-        files: [],
       },
     ],
   } as const;
