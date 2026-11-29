@@ -1,14 +1,16 @@
 // @effect-diagnostics nodeBuiltinImport:off - the persisted tool catalog fingerprint must be synchronous and deterministic.
 import * as NodeCrypto from "node:crypto";
 import * as Effect from "effect/Effect";
-import * as Schema from "effect/Schema";
 import type { ThreadId, ProviderApprovalDecision, RuntimeMode } from "@t3tools/contracts";
 import type * as EffectCodexSchema from "effect-codex-app-server/schema";
+import { describeUnavailableIntegrationTool } from "../integrations/IntegrationToolFailure.ts";
 import {
-  describeIntegrationToolFailure,
-  describeUnavailableIntegrationTool,
-  IntegrationToolUnavailableError,
-} from "../integrations/IntegrationToolFailure.ts";
+  checkIntegrationToolAvailabilitySync,
+  gateIntegrationToolAvailability,
+  invokeGatedIntegrationTool,
+  traceIntegrationToolRejection,
+  type IntegrationToolGateAvailability,
+} from "../integrations/IntegrationToolGate.ts";
 import { describeToolCallForApproval } from "../integrations/IntegrationToolPreview.ts";
 import {
   BROWSER_NAVIGATION_GRANT,
@@ -70,47 +72,7 @@ export function dynamicToolApprovalRequired(
   return requiresApproval === true && runtimeMode !== "full-access" && !approvedForSession;
 }
 
-export type CodexDynamicToolAvailability =
-  | { readonly available: true; readonly canonicalName?: string }
-  | {
-      readonly available: false;
-      /** Integration tool behind the dynamic name, when there is one. */
-      readonly canonicalName?: string;
-      readonly reason: string;
-      readonly detail?: string;
-      /** In-flight provider work (such as a credential refresh) may make the tool available. */
-      readonly transient?: boolean;
-    };
-
-type CodexDynamicToolUnavailable = Extract<CodexDynamicToolAvailability, { available: false }>;
-
-function dynamicToolInvocationAvailable(
-  name: string,
-  check: ((name: string) => CodexDynamicToolAvailability) | undefined,
-): CodexDynamicToolAvailability {
-  if (!check) return { available: true };
-  try {
-    return check(name);
-  } catch {
-    return {
-      available: false,
-      reason: "availability_check_failed",
-      detail: "Harness could not check whether this tool is available.",
-    };
-  }
-}
-
-/** Agent-facing text for a dynamic tool the live catalog refuses. */
-function dynamicToolUnavailableText(
-  name: string,
-  availability: CodexDynamicToolUnavailable,
-): string {
-  return describeUnavailableIntegrationTool({
-    toolName: availability.canonicalName ?? name,
-    reason: availability.reason,
-    ...(availability.detail ? { detail: availability.detail } : {}),
-  });
-}
+export type CodexDynamicToolAvailability = IntegrationToolGateAvailability;
 
 /**
  * Agent-facing text for a call to a tool missing from this session's dynamic tool list. Codex fixes
@@ -121,38 +83,22 @@ function dynamicToolNotInSessionText(
   current: CodexDynamicToolAvailability | undefined,
 ): string {
   if (current && !current.available) {
-    return `${dynamicToolUnavailableText(name, current)} It is also missing from this thread's session (not_in_session), so start a new thread once that is fixed.`;
+    const unavailable = describeUnavailableIntegrationTool({
+      toolName: current.canonicalName ?? name,
+      reason: current.reason,
+      ...(current.detail ? { detail: current.detail } : {}),
+    });
+    return `${unavailable} It is also missing from this thread's session (not_in_session), so start a new thread once that is fixed.`;
   }
   return `${current?.canonicalName ?? name} is unavailable (not_in_session): it was not available when this thread's session started. Start a new thread to pick it up.`;
 }
 
-export interface CodexDynamicToolRejection {
-  readonly threadId: ThreadId;
-  readonly toolName: string;
-  readonly canonicalName?: string | undefined;
-  readonly reason: string;
-  readonly detail?: string | undefined;
-}
-
-/**
- * Records a refused dynamic tool call in the server trace. Logs reach the trace file only as events
- * on an active span, so each rejection gets its own.
- */
-const traceDynamicToolRejection = (rejection: CodexDynamicToolRejection) =>
-  Effect.logWarning("integrations.dynamic-tool.rejected", rejection).pipe(
-    Effect.withSpan("integrations.dynamic-tool.rejected", {
-      attributes: {
-        "thread.id": rejection.threadId,
-        "dynamic_tool.name": rejection.toolName,
-        "dynamic_tool.unavailable.reason": rejection.reason,
-        ...(rejection.canonicalName ? { "integration.tool.name": rejection.canonicalName } : {}),
-        ...(rejection.detail ? { "dynamic_tool.unavailable.detail": rejection.detail } : {}),
-      },
-    }),
-  );
-
 export type CodexDynamicToolGate =
-  | { readonly allowed: true; readonly definition: CodexDynamicToolDefinition }
+  | {
+      readonly allowed: true;
+      readonly definition: CodexDynamicToolDefinition;
+      readonly canonicalName?: string;
+    }
   | { readonly allowed: false; readonly response: EffectCodexSchema.DynamicToolCallResponse };
 
 /**
@@ -184,9 +130,10 @@ export const gateDynamicToolCall = Effect.fn("CodexDynamicTools.gateDynamicToolC
       const current = payload.namespace
         ? undefined
         : options.dynamicToolAvailability
-          ? dynamicToolInvocationAvailable(payload.tool, options.dynamicToolAvailability)
+          ? checkIntegrationToolAvailabilitySync(payload.tool, options.dynamicToolAvailability)
           : undefined;
-      yield* traceDynamicToolRejection({
+      yield* traceIntegrationToolRejection({
+        transport: "codex-dynamic",
         threadId: options.threadId,
         toolName: payload.namespace ? `${payload.namespace}/${payload.tool}` : payload.tool,
         canonicalName: current?.canonicalName,
@@ -203,35 +150,24 @@ export const gateDynamicToolCall = Effect.fn("CodexDynamicTools.gateDynamicToolC
         response: dynamicToolResponse(false, dynamicToolNotInSessionText(payload.tool, current)),
       } as const;
     }
-    let availability = dynamicToolInvocationAvailable(
-      definition.name,
-      options.dynamicToolAvailability,
-    );
-    const awaitAvailability = options.awaitDynamicToolAvailability;
-    if (!availability.available && availability.transient && awaitAvailability) {
-      const initial = availability;
-      // @effect-diagnostics-next-line effectTryWithoutCatch:off -- A failed availability wait retains the initial observed state.
-      availability = yield* Effect.tryPromise((signal) =>
-        awaitAvailability(definition.name, { signal }),
-      ).pipe(Effect.orElseSucceed(() => initial));
-    }
-    if (!availability.available) {
-      yield* traceDynamicToolRejection({
-        threadId: options.threadId,
-        toolName: definition.name,
-        canonicalName: availability.canonicalName,
-        reason: availability.reason,
-        detail: availability.detail,
-      });
+    const gate = yield* gateIntegrationToolAvailability({
+      transport: "codex-dynamic",
+      threadId: options.threadId,
+      toolName: definition.name,
+      checkAvailability: options.dynamicToolAvailability,
+      awaitAvailability: options.awaitDynamicToolAvailability,
+    });
+    if (!gate.available) {
       return {
         allowed: false,
-        response: dynamicToolResponse(
-          false,
-          dynamicToolUnavailableText(definition.name, availability),
-        ),
+        response: dynamicToolResponse(false, gate.text),
       } as const;
     }
-    return { allowed: true, definition } as const;
+    return {
+      allowed: true,
+      definition,
+      ...(gate.canonicalName ? { canonicalName: gate.canonicalName } : {}),
+    } as const;
   },
 );
 
@@ -270,26 +206,6 @@ export function dynamicToolResponse(
     success,
     contentItems: [{ type: "inputText", text }],
   };
-}
-
-function serializeDynamicToolResult(value: unknown): string | undefined {
-  try {
-    return JSON.stringify(value ?? null);
-  } catch {
-    return undefined;
-  }
-}
-
-/** Tell the agent why a dynamic tool call failed without disclosing unsafe error details. */
-function dynamicToolFailureResponse(error: unknown): EffectCodexSchema.DynamicToolCallResponse {
-  return dynamicToolResponse(false, describeIntegrationToolFailure(error).text);
-}
-
-function dynamicToolResultResponse(
-  value: unknown,
-): EffectCodexSchema.DynamicToolCallResponse | undefined {
-  const serialized = serializeDynamicToolResult(value);
-  return serialized === undefined ? undefined : dynamicToolResponse(true, serialized);
 }
 
 /** What the user approves: the tool and the change it will make, never a bare tool name. */
@@ -354,47 +270,31 @@ export function planDynamicToolApproval(input: {
   };
 }
 
-class CodexDynamicToolInvocationError extends Schema.TaggedError<CodexDynamicToolInvocationError>()(
-  "CodexDynamicToolInvocationError",
-  { cause: Schema.Defect() },
-) {}
-
 /**
- * Runs a dynamic tool call the gate admitted. The original failure reaches
- * dynamicToolFailureResponse, so the agent learns why the call failed (reconnect,
- * validation, a public provider message), and refusals found at invoke time are traced.
+ * Runs a dynamic tool call the gate admitted. The original failure reaches the shared failure
+ * classifier, so the agent learns why the call failed (reconnect, validation, a public provider
+ * message), and refusals found at invoke time are traced.
  */
 export const invokeAdmittedDynamicTool = (input: {
   readonly options: Pick<CodexDynamicToolOptions, "threadId" | "invokeDynamicTool">;
   readonly invocation: Omit<CodexDynamicToolInvocation, "signal">;
+  readonly canonicalName?: string;
 }): Effect.Effect<EffectCodexSchema.DynamicToolCallResponse> => {
   const invoke = input.options.invokeDynamicTool;
   if (!invoke)
     return Effect.succeed(dynamicToolResponse(false, "This tool is unavailable in this session."));
-  return Effect.tryPromise({
-    try: (signal) => invoke({ ...input.invocation, signal }),
-    catch: (cause) => new CodexDynamicToolInvocationError({ cause }),
+  return invokeGatedIntegrationTool({
+    transport: "codex-dynamic",
+    threadId: input.options.threadId,
+    toolName: input.invocation.name,
+    canonicalName: input.canonicalName,
+    invoke: (signal) => invoke({ ...input.invocation, signal }),
   }).pipe(
-    Effect.matchEffect({
-      onFailure: ({ cause }) =>
-        (cause instanceof IntegrationToolUnavailableError && cause.details
-          ? traceDynamicToolRejection({
-              threadId: input.options.threadId,
-              toolName: input.invocation.name,
-              canonicalName: cause.details.toolName,
-              reason: cause.details.reason,
-              detail: cause.details.detail,
-            })
-          : Effect.logWarning("dynamic tool invocation failed", {
-              toolName: input.invocation.name,
-            }).pipe(Effect.withSpan("integrations.dynamic-tool.failed"))
-        ).pipe(Effect.as(dynamicToolFailureResponse(cause))),
-      onSuccess: (value) =>
-        Effect.succeed(
-          dynamicToolResultResponse(value) ??
-            dynamicToolResponse(false, "The tool returned an invalid result."),
-        ),
-    }),
+    Effect.map((outcome) =>
+      outcome.ok
+        ? dynamicToolResponse(true, outcome.serialized)
+        : dynamicToolResponse(false, outcome.failure.text),
+    ),
   );
 };
 

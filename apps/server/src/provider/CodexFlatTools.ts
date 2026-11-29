@@ -8,6 +8,12 @@ import * as Schema from "effect/Schema";
 import * as Integrations from "../integrations/IntegrationRegistry.ts";
 import { integrationToolJsonSchema } from "../integrations/IntegrationTool.ts";
 import { IntegrationToolUnavailableError } from "../integrations/IntegrationToolFailure.ts";
+import {
+  awaitRegistryToolAvailability,
+  integrationToolInvocationContext,
+  integrationToolUnavailableError,
+  registryToolAvailability,
+} from "../integrations/IntegrationToolGate.ts";
 import * as PreviewAutomationBroker from "../mcp/PreviewAutomationBroker.ts";
 import {
   invokeTritonAiCommonsTool,
@@ -189,10 +195,7 @@ export const makeCodexFlatToolCatalog = Effect.fn("makeCodexFlatToolCatalog")(fu
         reason: "unknown_tool",
         detail: "No included plugin provides this tool.",
       };
-    const current = registry.toolAvailabilitySync(canonicalName);
-    return current.available
-      ? { available: true, canonicalName }
-      : { ...current, canonicalName, transient: current.reason === "connection_changing" };
+    return registryToolAvailability(registry, canonicalName);
   };
   const options: CodexDynamicToolOptions = {
     threadId: input.threadId,
@@ -207,7 +210,7 @@ export const makeCodexFlatToolCatalog = Effect.fn("makeCodexFlatToolCatalog")(fu
         return unavailable("This thread's provider credential is no longer active.");
       const canonicalName = byName.get(name);
       return canonicalName && registry
-        ? { ...(await registry.awaitToolAvailability(canonicalName, { signal })), canonicalName }
+        ? awaitRegistryToolAvailability(registry, canonicalName, { signal })
         : availability(name);
     },
     invokeDynamicTool: async ({
@@ -253,20 +256,24 @@ export const makeCodexFlatToolCatalog = Effect.fn("makeCodexFlatToolCatalog")(fu
         throw new IntegrationToolUnavailableError(
           "This provider session cannot use that plugin tool.",
         );
-      const currentAvailability = await registry.awaitToolAvailability(canonicalName, { signal });
+      const currentAvailability = await awaitRegistryToolAvailability(registry, canonicalName, {
+        signal,
+      });
       if (!currentAvailability.available)
-        throw new IntegrationToolUnavailableError("The plugin tool is unavailable.", {
+        throw integrationToolUnavailableError({
           toolName: canonicalName,
           reason: currentAvailability.reason,
-          detail: currentAvailability.detail,
+          ...(currentAvailability.detail ? { detail: currentAvailability.detail } : {}),
         });
-      return registry.invokeTool(canonicalName, args, {
-        signal,
-        ...(writeApproved ? { writeApproved: true } : {}),
-        ...(serviceEnvironment === undefined
-          ? {}
-          : { expectedServiceEnvironment: serviceEnvironment }),
-      });
+      return registry.invokeTool(
+        canonicalName,
+        args,
+        integrationToolInvocationContext({
+          signal,
+          writeApproved: writeApproved === true,
+          expectedServiceEnvironment: serviceEnvironment,
+        }),
+      );
     },
   };
   return {
