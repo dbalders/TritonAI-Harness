@@ -28,6 +28,12 @@ module.exports = async function publishNightly({ github, context }) {
   const windows = JSON.parse(
     fs.readFileSync(path.join(directory, "harness-win-verification.json")),
   );
+  const compositionPath = path.join(directory, "tritonai-plugin-composition-mac-arm64.json");
+  const composition = JSON.parse(fs.readFileSync(compositionPath, "utf8"));
+  const pluginsCommit = composition?.source?.commit;
+  if (typeof pluginsCommit !== "string" || !/^[a-f0-9]{40}$/.test(pluginsCommit)) {
+    throw new Error("Nightly plugin composition is missing a valid source commit.");
+  }
   const { data: notes } = await github.rest.repos.generateReleaseNotes({
     ...context.repo,
     tag_name: tag,
@@ -54,7 +60,7 @@ module.exports = async function publishNightly({ github, context }) {
     draft: true,
     prerelease: true,
     make_latest: "false",
-    body: `This is an opt-in nightly testing prerelease.\n\n${notes.body}\n\n## Platform notes\n\nmacOS: available for Apple Silicon Macs.\nWindows: available for x64 PCs.${windows.signingMode === "unsigned" ? " The Windows installer is unsigned, so Microsoft Defender SmartScreen may show a warning." : ""}\n\nSource commit: ${sha}`,
+    body: `This is an opt-in nightly testing prerelease.\n\n${notes.body}\n\n## Platform notes\n\nmacOS: available for Apple Silicon Macs.\nWindows: available for x64 PCs.${windows.signingMode === "unsigned" ? " The Windows installer is unsigned, so Microsoft Defender SmartScreen may show a warning." : ""}\n\nSource commit: ${sha}\nPlugins commit: ${pluginsCommit}`,
   });
   const expectedAssets = new Map();
   for (const name of files) {

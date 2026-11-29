@@ -7,9 +7,10 @@ on or off and choose the user-facing abilities exposed by that plugin under **Ac
 may instead make an ability part of its own sign-in consent flow.
 
 Production connector source and compiled provider entrypoints remain in TritonAI-Plugins. A
-release-only, digest-verified composition is the explicit package allowlist; Harness does not carry
-provider-specific implementations or discover arbitrary packages at runtime. Harness verifies and
-packages the prebuilt bytes supplied by that composition—it does not compile provider code.
+release-only composition pinned to a `TritonAI-Plugins` commit and approved plugin ID list is the
+explicit package allowlist; Harness does not carry provider-specific implementations or discover
+arbitrary packages at runtime. Harness validates and packages the prebuilt bytes supplied by that
+composition—it does not compile provider code.
 Development fixtures still prove the same host supports both a skills-only package and a
 credential-backed package with tools.
 
@@ -111,7 +112,7 @@ marketplace or arbitrary package update mechanism. The build must assemble the c
 before registry construction; post-start package discovery and registration are intentionally not
 supported.
 
-The managed composition validates exact package inventories and source provenance before build.
+The managed composition validates source provenance and plugin selection before build.
 Private build configuration is supplied through one bounded
 `TRITONAI_PLUGIN_CONFIGURATION_JSON` object whose keys must exactly match the selected package IDs.
 The configuration is not included in the public composition proof. The build embeds each selected
@@ -198,7 +199,7 @@ use another flow's fields.
 Host contract level 3 adds service environments. A plugin whose service has more than one
 deployment, such as n8n Prod and Dev, lists two to four `serviceEnvironments` (`id`, `displayName`,
 `description`) in its manifest; the first is the default. Settings → Plugins shows them as a
-segmented control above the connection row. The user's choice is saved per plugin in `state.json` as
+segmented control on the plugin's row. The user's choice is saved per plugin in `state.json` as
 `serviceEnvironment`, and every provider call (`status`, `prepare`, `connect`, `poll`, `disconnect`,
 and `invoke`) receives it as `context.serviceEnvironment`. The provider keeps a separate connection
 for each environment, so switching never signs the user out of the other one. Switching stops the
@@ -232,8 +233,9 @@ cannot complete that sign-in; the resulting connection still serves every client
 
 Connecting requests the plugin's enabled Harness-managed capabilities plus every
 provider-authorized capability offered by its sign-in flow. Enabling an `opt-in` ability whose
-provider grant is missing starts the same explicit authorization flow; the ability remains
-unavailable until both selection persistence and provider authorization succeed. After an explicit
+provider grant is missing only records the selection; the person then starts the explicit
+authorization with **Sign in to approve**, and the ability remains unavailable until that
+authorization succeeds. After an explicit
 sign-in completes, each `authorization` ability becomes selected only when the provider reports
 that the user granted it. A declined optional grant does not create a persistent Harness
 action-required state. Device-code/native-browser polling and API-key
@@ -302,17 +304,17 @@ Production providers use one Harness-owned Effect runtime. The released Microsof
 exact `4.0.0-beta.78` dependency is a narrow legacy exception; new provider packages declare the
 reviewed `>=4.0.0-beta.78 <5.0.0` peer contract instead. Composition and startup reject every other
 exact build pin, extra runtime dependencies, broader peers, and stable or next-major Effect
-versions. Package provenance, file inventory, digests, and immutable snapshots remain exact; only
-the already-verified runtime link is supplied by the host.
+versions. The signed application bundle owns on-disk integrity; legacy Effect providers are staged
+with the host-supplied runtime link at startup.
 
 Additive SDK artifacts are curated, fully trusted Harness backend code. Their sealed descriptor
 proves identity, payload integrity, compatibility, and the exact static ESM import inventory; it is
 not a JavaScript capability sandbox, and `nodeBuiltins` does not police access through Node globals.
-After the complete package bytes pass composition verification, SDK descriptor, compatibility,
-schema, configuration, module, and provider-factory admission failures quarantine only that plugin.
-Package inventory or digest failure remains composition-fatal. An admission timeout stops waiting
-and quarantines the plugin, but native module import is not abortable: evaluation, timers, or handles
-started before the timeout may continue in the process. Admission also cannot preempt hostile or
+Individual plugin load, descriptor, compatibility, schema, configuration, module, and
+provider-factory failures disable only that plugin so healthy sibling plugins stay available.
+Top-level composition provenance or configuration mismatches disable all managed integrations. An
+admission timeout stops waiting and quarantines the plugin, but native module import is not
+abortable: evaluation, timers, or handles started before the timeout may continue in the process. Admission also cannot preempt hostile or
 defective synchronous code in the same process;
 accepting untrusted providers requires the planned process-isolation boundary. Secret scoping and
 commit admission are provider contracts enforced at host choke points, not defenses against a
@@ -358,12 +360,20 @@ marketplace.
 
 ## Plugins screen
 
-Settings → Plugins renders one row per included package, keeping a catalog of many plugins
-scannable. The top-level switch remains the master control. Expanding a row shows its connection,
-one **Access** switch per Harness-managed capability, the sign-in ownership of provider-authorized
-capabilities, and read-only derived Tool and Skill status. Write abilities are marked as following
-task access. Enabled plugins with an unresolved connection expand automatically and keep a
-persistent, accessible Connect action visible.
+Settings → Plugins renders one row per included package. Each row shows its status, account, and
+at most one next action, derived from the plugin summary in
+`apps/web/src/components/settings/pluginStatus.ts`, which onboarding shares, so nothing has to be
+expanded to see whether a plugin works. An off plugin that still needs a sign-in shows only Connect,
+which turns it on and starts its sign-in, as onboarding does. Settings also tries to copy a device
+code before opening the provider's page; the code stays visible if the copy fails. The on/off
+switch appears once that step is not needed.
+
+Turning on a Harness-managed capability only records the choice. When the service must consent to
+it, the row offers one approval sign-in for every capability waiting, instead of starting a sign-in
+per switch, so a code the person is already entering is never replaced. Provider-authorized
+capabilities have no switch and follow the sign-in grant. The **Access** panel, closed by default
+and shown only while the plugin is on, holds the capability switches, the derived tool and skill
+status, and Sign in again and Disconnect; write abilities follow task access.
 
 ## Deliberate follow-up work
 

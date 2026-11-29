@@ -69,3 +69,30 @@ test("manual proof builds without publishing; manual publication is explicit", a
   assert.equal(publish.outputs.publish, "true");
   assert.equal(publish.outputs.stable_version, "0.3.3");
 });
+
+test("scheduled nightly skips only when both Harness and Plugins commits are unchanged", async () => {
+  const pluginsHead = "b".repeat(40);
+  const unchanged = fixture("schedule");
+  unchanged.github.paginate = async () => [
+    {
+      tag_name: "v0.3.4-nightly.20260912.1",
+      prerelease: true,
+      draft: false,
+      published_at: "2026-09-12T08:17:00Z",
+      body: `Plugins commit: ${"1".repeat(40)}\n\nSource commit: ${unchanged.context.sha}\nPlugins commit: ${pluginsHead}`,
+    },
+  ];
+  unchanged.github.rest.repos.getCommit = async ({ repo }) => ({
+    data: { sha: repo === "TritonAI-Plugins" ? pluginsHead : unchanged.context.sha },
+  });
+  await resolveNightly(unchanged);
+  assert.equal(unchanged.outputs.build, "false");
+
+  const pluginsMoved = fixture("schedule");
+  pluginsMoved.github.paginate = unchanged.github.paginate;
+  pluginsMoved.github.rest.repos.getCommit = async ({ repo }) => ({
+    data: { sha: repo === "TritonAI-Plugins" ? "c".repeat(40) : pluginsMoved.context.sha },
+  });
+  await resolveNightly(pluginsMoved);
+  assert.equal(pluginsMoved.outputs.build, "true");
+});

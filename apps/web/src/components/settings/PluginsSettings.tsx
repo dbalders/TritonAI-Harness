@@ -10,19 +10,18 @@ import {
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
 import {
-  CheckCircle2Icon,
+  BookOpenIcon,
   ChevronDownIcon,
-  InfoIcon,
+  ExternalLinkIcon,
   LockKeyholeIcon,
-  ShieldCheckIcon,
   PlugIcon,
   PuzzleIcon,
   RefreshCwIcon,
-  BookOpenIcon,
   UnplugIcon,
   WrenchIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ensureLocalApi } from "../../localApi";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -31,7 +30,6 @@ import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Input } from "../ui/input";
-import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Switch } from "../ui/switch";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { SettingsPageContainer, SettingsSection } from "./settingsLayout";
@@ -44,6 +42,16 @@ import {
   updateIntegrationFlowIfCurrent,
   withIntegrationPollDelay,
 } from "./integrationPolling";
+import {
+  accessSummary,
+  capabilityUsesWriteTool,
+  integrationNeedsConnectionAction,
+  pluginStatus,
+  selectedServiceEnvironment,
+  type PluginSignInProgress,
+  type PluginStatus,
+  type PluginTone,
+} from "./pluginStatus";
 
 function requireConfirmedApiKey(result: IntegrationConnectResult, flowId: string): void {
   if (result.kind !== "connected" || result.flowId !== flowId) {
@@ -60,24 +68,6 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "The plugin operation failed.";
 }
 
-function connectionLabel(integration: IntegrationSummary): string {
-  if (!integration.enabled) return "Plugin off";
-  if (integration.connectionState === "not_connected") return "Not connected";
-  return integration.connectionState.replace("_", " ");
-}
-
-function connectionVariant(integration: IntegrationSummary) {
-  if (!integration.enabled) return "outline" as const;
-  if (integration.connectionState === "connected") return "success" as const;
-  if (integration.connectionState === "error") return "destructive" as const;
-  if (integration.connectionState === "connecting") return "warning" as const;
-  return "outline" as const;
-}
-
-function selectedServiceEnvironment(integration: IntegrationSummary) {
-  return integration.serviceEnvironments?.find(({ selected }) => selected) ?? null;
-}
-
 /** Names the selected environment in sign-in prompts, such as "n8n Dev". */
 function connectionTargetName(integration: IntegrationSummary): string {
   const environment = selectedServiceEnvironment(integration);
@@ -92,12 +82,62 @@ function serviceEnvironmentInput(integration: IntegrationSummary): {
   return environment ? { serviceEnvironment: environment.id } : {};
 }
 
-function connectionDetail(integration: IntegrationSummary): string {
-  if (integration.accountLabel) return integration.accountLabel;
-  const environment = selectedServiceEnvironment(integration);
-  return environment
-    ? `Connect to ${environment.displayName} (${environment.description}).`
-    : "Connect the service used by this plugin.";
+function signInUrl(flow: IntegrationConnectResult): string | null {
+  if (flow.kind === "device_code") return flow.verificationUriComplete ?? flow.verificationUri;
+  if (flow.kind === "authorization_url") return flow.authorizationUrl;
+  return null;
+}
+
+function openInBrowser(url: string | null) {
+  if (!url) return;
+  void ensureLocalApi()
+    .shell.openExternal(url)
+    .catch(() => {
+      // The sign-in link stays on screen, so the person can open it themselves.
+    });
+}
+
+/** Best effort: the code also stays on screen with its own Copy button. */
+async function copyDeviceCode(code: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(code);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
+const STATUS_BADGE: Record<PluginTone, "success" | "warning" | "error" | "info" | "outline"> = {
+  ready: "success",
+  attention: "warning",
+  problem: "error",
+  pending: "info",
+  off: "outline",
+};
+
+const STATUS_DOT: Record<PluginTone, string> = {
+  ready: "bg-emerald-500",
+  attention: "bg-amber-500",
+  problem: "bg-red-500",
+  pending: "bg-sky-500",
+  off: "bg-muted-foreground/40",
+};
+
+function StatusBadge({ status }: { readonly status: PluginStatus }) {
+  return (
+    <Badge variant={STATUS_BADGE[status.tone]}>
+      <span className={`size-1.5 rounded-full ${STATUS_DOT[status.tone]}`} aria-hidden="true" />
+      {status.label}
+    </Badge>
+  );
 }
 
 function ServiceEnvironmentPicker({
@@ -113,138 +153,27 @@ function ServiceEnvironmentPicker({
   const selected = selectedServiceEnvironment(integration);
   if (environments.length === 0) return null;
   return (
-    <div className="flex flex-col gap-3 border-b border-border/50 py-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0">
-        <p className="text-sm font-medium" id={`${integration.id}-service-environment`}>
-          Environment
-        </p>
-        <p className="text-xs text-muted-foreground">
-          Each environment keeps its own sign-in, so you can switch at any time.
-        </p>
-      </div>
-      <ToggleGroup
-        aria-labelledby={`${integration.id}-service-environment`}
-        value={selected ? [selected.id] : []}
-        disabled={disabled}
-        onValueChange={(next) => {
-          const value = next[0];
-          if (value && value !== selected?.id) onSelect(value);
-        }}
-      >
-        {environments.map((environment) => (
-          <Toggle
-            key={environment.id}
-            value={environment.id}
-            title={environment.description}
-            aria-label={`${environment.displayName} (${environment.description})`}
-          >
-            {environment.displayName}
-          </Toggle>
-        ))}
-      </ToggleGroup>
-    </div>
+    <ToggleGroup
+      aria-label={`${integration.name} environment. Each keeps its own sign-in.`}
+      value={selected ? [selected.id] : []}
+      disabled={disabled}
+      onValueChange={(next) => {
+        const value = next[0];
+        if (value && value !== selected?.id) onSelect(value);
+      }}
+    >
+      {environments.map((environment) => (
+        <Toggle
+          key={environment.id}
+          value={environment.id}
+          title={environment.description}
+          aria-label={`${environment.displayName} (${environment.description})`}
+        >
+          {environment.displayName}
+        </Toggle>
+      ))}
+    </ToggleGroup>
   );
-}
-
-export function integrationNeedsConnectionAction(integration: IntegrationSummary): boolean {
-  const needsAuthorization = integration.capabilities.some(
-    ({ enabled, granted, access }) => enabled && !granted && access !== "authorization",
-  );
-  return (
-    integration.installed &&
-    integration.enabled &&
-    integration.requiresConnection &&
-    integration.capabilities.some(({ enabled }) => enabled) &&
-    (integration.connectionState === "not_connected" ||
-      integration.connectionState === "error" ||
-      needsAuthorization)
-  );
-}
-
-function shouldExpandIntegrationCard(input: {
-  readonly needsConnectionAction: boolean;
-  readonly hasFlow: boolean;
-  readonly connectionAttentionRequest?: number;
-}): boolean {
-  return (
-    input.needsConnectionAction || input.hasFlow || input.connectionAttentionRequest !== undefined
-  );
-}
-
-function shouldFocusConnectionAction(input: {
-  readonly expanded: boolean;
-  readonly connectionAttentionRequest?: number;
-  readonly handledAttentionRequest?: number;
-}): boolean {
-  return (
-    input.expanded &&
-    input.connectionAttentionRequest !== undefined &&
-    input.handledAttentionRequest !== input.connectionAttentionRequest
-  );
-}
-
-interface ConnectionAttentionState {
-  readonly attention: { readonly id: string; readonly request: number } | null;
-  readonly announcement: string;
-}
-
-function clearOwnedConnectionAttention(
-  current: ConnectionAttentionState,
-  integrationId: string,
-): ConnectionAttentionState {
-  if (current.attention?.id !== integrationId) return current;
-  return { attention: null, announcement: "" };
-}
-
-function reconcileConnectionAttentionForIntegration(
-  current: ConnectionAttentionState,
-  integrationId: string,
-  integration: IntegrationSummary | undefined,
-): ConnectionAttentionState {
-  return integration && integrationNeedsConnectionAction(integration)
-    ? current
-    : clearOwnedConnectionAttention(current, integrationId);
-}
-
-function IntegrationConnectionActionCallout({
-  integrationName,
-}: {
-  readonly integrationName: string;
-}) {
-  return (
-    <p className="mt-1 text-xs font-semibold" role="status" aria-live="polite">
-      Action required: Connect {integrationName}
-    </p>
-  );
-}
-
-function integrationConnectAriaLabel(integrationName: string): string {
-  return `Connect ${integrationName}`;
-}
-
-function capabilityUsesWriteTool(integration: IntegrationSummary, capabilityId: string): boolean {
-  return integration.tools.some(
-    (tool) => tool.effect === "write" && tool.capabilities.includes(capabilityId),
-  );
-}
-
-const WRITE_TOOL_ACCESS_LABEL = "Write · follows task access";
-const WRITE_TOOL_ACCESS_ARIA_LABEL = "Write operation; follows task access mode";
-
-function capabilityCanBeToggled(capability: IntegrationSummary["capabilities"][number]): boolean {
-  return capability.access !== "authorization";
-}
-
-function capabilityAccessStateLabel(
-  integration: IntegrationSummary,
-  capability: IntegrationSummary["capabilities"][number],
-): string {
-  if (capability.available) return "Active";
-  if (capability.access === "authorization" && !capability.granted) return "Not authorized";
-  if (capability.enabled && !capability.granted && integration.requiresConnection) {
-    return "Authorization required";
-  }
-  return capability.enabled ? "Unavailable" : "Off";
 }
 
 type PollIntegrationFlow = (
@@ -258,6 +187,9 @@ type ActiveIntegrationFlow =
   | Exclude<IntegrationConnectResult, { readonly kind: "device_code" | "authorization_url" }>;
 
 const PANEL_ERROR = "__panel";
+
+// Read only from the sign-in polling timer, never while rendering.
+const pollClock = () => Date.now();
 
 function IntegrationFlowPoller({
   id,
@@ -283,85 +215,57 @@ function IntegrationFlowPoller({
   return null;
 }
 
-function PluginDetailSection({
-  title,
-  count,
-  icon,
-  children,
-}: {
-  readonly title: string;
-  readonly count?: number;
-  readonly icon: ReactNode;
-  readonly children: ReactNode;
-}) {
-  return (
-    <section className="mt-6">
-      <h4 className="flex items-center gap-2 border-b border-border/60 pb-2 text-sm font-semibold">
-        {icon}
-        {title}
-        {count === undefined ? null : (
-          <span className="font-normal text-muted-foreground">{count}</span>
-        )}
-      </h4>
-      {children}
-    </section>
-  );
-}
-
 function assertNever(value: never): never {
   throw new Error(`Unsupported integration authorization flow: ${String(value)}`);
 }
 
-function DeviceCodeAuthorization({
-  integrationName,
-  flow,
-}: {
-  readonly integrationName: string;
-  readonly flow: Extract<IntegrationConnectResult, { readonly kind: "device_code" }>;
-}) {
-  return (
-    <DeviceCodePrompt
-      title={`Finish signing in to ${integrationName}`}
-      message={flow.message}
-      userCode={flow.userCode}
-      verificationUri={flow.verificationUriComplete ?? flow.verificationUri}
-    />
-  );
-}
-
-/** A device-code sign-in: the code to enter and a link to the provider's sign-in page. */
+/** A device-code sign-in: the code to enter, large enough to read across a room, and the page to enter it on. */
 export function DeviceCodePrompt({
   title,
   message,
   userCode,
   verificationUri,
+  copiedAutomatically = false,
+  footer,
 }: {
   readonly title: string;
   readonly message: string;
   readonly userCode: string;
   readonly verificationUri: string;
+  readonly copiedAutomatically?: boolean;
+  readonly footer?: ReactNode;
 }) {
   const { copyToClipboard, isCopied } = useCopyToClipboard({ target: "device code" });
 
   return (
     <div
-      className="mt-2 rounded-xl border border-primary/30 bg-primary/5 p-4"
+      className="mt-3 rounded-xl border border-primary/30 bg-primary/5 p-4"
       role="status"
       aria-live="polite"
     >
       <p className="text-sm font-semibold">{title}</p>
       <p className="mt-1 text-xs text-muted-foreground">{message}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <code className="select-all rounded bg-background px-3 py-1.5 text-sm font-semibold tracking-widest">
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <code
+          className="select-all rounded-lg border bg-background px-4 py-2 font-mono text-2xl font-semibold tracking-[0.2em]"
+          aria-label={`Sign-in code ${userCode.split("").join(" ")}`}
+        >
           {userCode}
         </code>
         <Button type="button" size="sm" variant="outline" onClick={() => copyToClipboard(userCode)}>
-          {isCopied ? "Copied!" : "Copy code"}
+          {isCopied ? "Copied" : "Copy code"}
         </Button>
         <Button size="sm" render={<a href={verificationUri} target="_blank" rel="noreferrer" />}>
-          Open sign-in
+          <ExternalLinkIcon /> Open {hostOf(verificationUri)}
         </Button>
       </div>
+      {copiedAutomatically && !isCopied ? (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Harness copied this code when sign-in started. Paste it on the page that opened in your
+          browser.
+        </p>
+      ) : null}
+      {footer}
     </div>
   );
 }
@@ -375,16 +279,20 @@ function keyedSetupInstructions(instructions: ReadonlyArray<string>) {
   });
 }
 
-function IntegrationAuthorizationFlow({
+function SignInPanel({
   integrationName,
   flow,
   busy,
+  copiedAutomatically,
   onApiKeySubmit,
+  onCancel,
 }: {
   readonly integrationName: string;
   readonly flow: IntegrationConnectResult;
   readonly busy: boolean;
+  readonly copiedAutomatically: boolean;
   readonly onApiKeySubmit: (flowId: string, value: string) => Promise<void>;
+  readonly onCancel: () => void;
 }) {
   const [credential, setCredential] = useState({ flowId: flow.flowId, value: "" });
   if (credential.flowId !== flow.flowId) {
@@ -392,16 +300,32 @@ function IntegrationAuthorizationFlow({
   }
   const apiKey = credential.flowId === flow.flowId ? credential.value : "";
   const setApiKey = (value: string) => setCredential({ flowId: flow.flowId, value });
+  const waiting = (
+    <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+      <span>Waiting for you to finish in the browser. This updates on its own.</span>
+      <Button type="button" size="xs" variant="ghost" onClick={onCancel}>
+        Cancel
+      </Button>
+    </div>
+  );
 
   switch (flow.kind) {
     case "device_code":
       return (
-        <DeviceCodeAuthorization key={flow.flowId} integrationName={integrationName} flow={flow} />
+        <DeviceCodePrompt
+          key={flow.flowId}
+          title={`Enter this code to sign in to ${integrationName}`}
+          message={flow.message}
+          userCode={flow.userCode}
+          verificationUri={flow.verificationUriComplete ?? flow.verificationUri}
+          copiedAutomatically={copiedAutomatically}
+          footer={waiting}
+        />
       );
     case "authorization_url":
       return (
         <div
-          className="mt-2 rounded-xl border border-primary/30 bg-primary/5 p-4"
+          className="mt-3 rounded-xl border border-primary/30 bg-primary/5 p-4"
           role="status"
           aria-live="polite"
         >
@@ -410,16 +334,18 @@ function IntegrationAuthorizationFlow({
           <Button
             className="mt-3"
             size="sm"
+            variant="outline"
             render={<a href={flow.authorizationUrl} target="_blank" rel="noreferrer" />}
           >
-            Open sign-in
+            <ExternalLinkIcon /> Open the sign-in page again
           </Button>
+          {waiting}
         </div>
       );
     case "api_key":
       return (
         <form
-          className="mt-2 rounded-xl border border-primary/30 bg-primary/5 p-4"
+          className="mt-3 rounded-xl border border-primary/30 bg-primary/5 p-4"
           onSubmit={(event) => {
             event.preventDefault();
             if (apiKey.length > 0) void onApiKeySubmit(flow.flowId, apiKey);
@@ -441,7 +367,7 @@ function IntegrationAuthorizationFlow({
               variant="outline"
               render={<a href={flow.setupUrl} target="_blank" rel="noreferrer" />}
             >
-              Open API key settings
+              <ExternalLinkIcon /> Open API key settings
             </Button>
           ) : null}
           <label className="mt-3 block text-xs font-medium" htmlFor={`${flow.flowId}-api-key`}>
@@ -464,12 +390,15 @@ function IntegrationAuthorizationFlow({
             <Button type="submit" size="sm" disabled={busy || apiKey.length === 0}>
               Connect
             </Button>
+            <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
+              Cancel
+            </Button>
           </div>
         </form>
       );
     case "connected":
       return (
-        <p className="mt-2 text-xs text-success" role="status">
+        <p className="mt-2 text-xs text-success-foreground" role="status">
           {flow.message}
         </p>
       );
@@ -478,11 +407,177 @@ function IntegrationAuthorizationFlow({
   }
 }
 
-function IntegrationCard({
+const NEXT_ACTION_LABEL = {
+  connect: "Connect",
+  reconnect: "Sign in again",
+  approve: "Sign in to approve",
+} as const;
+
+function AccessPanel({
+  integration,
+  busy,
+  onCapabilityEnabled,
+  signIn,
+}: {
+  readonly integration: IntegrationSummary;
+  readonly busy: boolean;
+  readonly onCapabilityEnabled: (capability: string, enabled: boolean) => void;
+  readonly signIn?: ReactNode;
+}) {
+  const reads = integration.capabilities.filter(
+    (capability) => !capabilityUsesWriteTool(integration, capability.id),
+  );
+  const changes = integration.capabilities.filter((capability) =>
+    capabilityUsesWriteTool(integration, capability.id),
+  );
+  const controlsDisabled = busy || !integration.installed || !integration.enabled;
+  const capabilityRow = (capability: IntegrationSummary["capabilities"][number]) => {
+    // Before the first sign-in everything is approved together, so only flag later additions.
+    const awaitingApproval =
+      capability.enabled &&
+      !capability.granted &&
+      integration.requiresConnection &&
+      integration.connectionState === "connected";
+    return (
+      <div
+        key={capability.id}
+        className="flex items-start justify-between gap-4 py-2.5 first:pt-0 last:pb-0"
+      >
+        <div className="min-w-0">
+          <p className="flex flex-wrap items-center gap-2 text-sm">
+            {capability.displayName}
+            {awaitingApproval && capability.access !== "authorization" ? (
+              <Badge size="sm" variant="warning">
+                Needs your approval at sign-in
+              </Badge>
+            ) : null}
+            {capability.access === "authorization" &&
+            integration.connectionState === "connected" ? (
+              <Badge size="sm" variant={capability.granted ? "success" : "outline"}>
+                {capability.granted ? "Allowed at sign-in" : "Not allowed at sign-in"}
+              </Badge>
+            ) : null}
+          </p>
+          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+            {capability.description}
+          </p>
+        </div>
+        {capability.access === "authorization" ? (
+          <span className="shrink-0 pt-0.5 text-xs text-muted-foreground">Chosen at sign-in</span>
+        ) : (
+          <Switch
+            checked={capability.enabled}
+            disabled={controlsDisabled}
+            aria-label={`${capability.displayName} access enabled`}
+            onCheckedChange={(enabled) => onCapabilityEnabled(capability.id, enabled)}
+          />
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="mt-3 space-y-4 rounded-xl border bg-muted/20 p-4">
+      {integration.capabilities.length === 0 ? (
+        <p className="text-xs text-muted-foreground">
+          This plugin does not request service access.
+        </p>
+      ) : null}
+      {reads.length > 0 ? (
+        <section>
+          <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Read
+          </h4>
+          <div className="divide-y divide-border/50">{reads.map(capabilityRow)}</div>
+        </section>
+      ) : null}
+      {changes.length > 0 ? (
+        <section>
+          <h4 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <LockKeyholeIcon className="size-3.5" aria-hidden="true" />
+            Make changes
+          </h4>
+          <p className="mb-2 mt-1 text-xs text-muted-foreground">
+            Off until you turn them on. When the service needs your consent, you approve it at
+            sign-in. Each change still follows the chat's access mode.
+          </p>
+          <div className="divide-y divide-border/50">{changes.map(capabilityRow)}</div>
+        </section>
+      ) : null}
+      <PluginContents integration={integration} />
+      {signIn}
+    </div>
+  );
+}
+
+function PluginContents({ integration }: { readonly integration: IntegrationSummary }) {
+  const counts = [
+    integration.tools.length > 0
+      ? `${integration.tools.length} ${integration.tools.length === 1 ? "tool" : "tools"}`
+      : null,
+    integration.skills.length > 0
+      ? `${integration.skills.length} ${integration.skills.length === 1 ? "skill" : "skills"}`
+      : null,
+  ].filter(Boolean);
+  return (
+    <Collapsible>
+      <CollapsibleTrigger className="group flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
+        <ChevronDownIcon
+          className="size-3.5 -rotate-90 transition-transform group-data-[panel-open]:rotate-0"
+          aria-hidden="true"
+        />
+        What the agent gets{counts.length > 0 ? `: ${counts.join(", ")}` : ""} · version{" "}
+        {integration.version}
+      </CollapsibleTrigger>
+      <CollapsiblePanel>
+        <ul className="mt-2 space-y-1.5">
+          {integration.tools.map((tool) => (
+            <li key={tool.name} className="flex items-start gap-2 text-xs">
+              <WrenchIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+              <span className="min-w-0">
+                <span className="font-medium">{tool.displayName}</span>
+                {tool.effect === "write" ? (
+                  <LockKeyholeIcon
+                    className="ml-1 inline size-3 text-amber-600"
+                    aria-label="Makes changes; follows the chat's access mode"
+                  />
+                ) : null}
+                {tool.available ? null : (
+                  <span className="text-muted-foreground"> (not active)</span>
+                )}
+                <span className="block text-muted-foreground">{tool.description}</span>
+              </span>
+            </li>
+          ))}
+          {integration.skills.map((skill) => (
+            <li key={skill.name} className="flex items-start gap-2 text-xs">
+              <BookOpenIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+              <span className="min-w-0">
+                <span className="font-medium">{skill.name}</span>
+                {skill.available ? null : (
+                  <span className="text-muted-foreground"> (not active)</span>
+                )}
+                <span className="block text-muted-foreground">{skill.description}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </CollapsiblePanel>
+    </Collapsible>
+  );
+}
+
+function PluginRow({
   integration,
   busy,
   flow,
-  onAction,
+  status,
+  error,
+  copiedAutomatically,
+  onEnabled,
+  onConnect,
+  onDisconnect,
+  onCancelFlow,
   onApiKeySubmit,
   onCapabilityEnabled,
   onServiceEnvironment,
@@ -491,420 +586,224 @@ function IntegrationCard({
   readonly integration: IntegrationSummary;
   readonly busy: boolean;
   readonly flow: IntegrationConnectResult | null;
-  readonly onAction: (
-    action: "enable" | "disable" | "connect" | "disconnect",
-    integration: IntegrationSummary,
-  ) => Promise<void>;
-  readonly onApiKeySubmit: (
-    integration: IntegrationSummary,
-    flowId: string,
-    value: string,
-  ) => Promise<void>;
-  readonly onCapabilityEnabled: (
-    integration: IntegrationSummary,
-    capability: string,
-    enabled: boolean,
-  ) => Promise<void>;
-  readonly onServiceEnvironment: (
-    integration: IntegrationSummary,
-    serviceEnvironment: string,
-  ) => Promise<void>;
+  readonly status: PluginStatus;
+  readonly error: string | null;
+  readonly copiedAutomatically: boolean;
+  readonly onEnabled: (enabled: boolean) => void;
+  readonly onConnect: () => void;
+  readonly onDisconnect: () => void;
+  readonly onCancelFlow: () => void;
+  readonly onApiKeySubmit: (flowId: string, value: string) => Promise<void>;
+  readonly onCapabilityEnabled: (capability: string, enabled: boolean) => void;
+  readonly onServiceEnvironment: (serviceEnvironment: string) => void;
   readonly connectionAttentionRequest?: number;
 }) {
-  const connected = integration.connectionState === "connected";
-  const hasUnavailableEnabledSkill =
-    integration.enabled &&
-    integration.capabilities.some((capability) => capability.enabled && !capability.available);
-  const visibleStatusMessage =
-    integration.statusMessage &&
-    (integration.requiresConnection ||
-      integration.connectionState === "error" ||
-      hasUnavailableEnabledSkill)
-      ? integration.statusMessage
-      : null;
-  const statusIsError = integration.connectionState === "error" || hasUnavailableEnabledSkill;
-  const needsConnectionAction = integrationNeedsConnectionAction(integration);
-  const [expanded, setExpanded] = useState(() =>
-    shouldExpandIntegrationCard({ needsConnectionAction, hasFlow: flow !== null }),
-  );
-  const connectButtonRef = useRef<HTMLButtonElement>(null);
+  const [accessOpen, setAccessOpen] = useState(false);
+  const actionButtonRef = useRef<HTMLButtonElement>(null);
   const handledAttentionRequestRef = useRef<number | undefined>(undefined);
+  const titleId = `${integration.id}-title`;
+  const canDisconnect =
+    integration.installed &&
+    integration.requiresConnection &&
+    (integration.connectionState === "connected" || integration.connectionState === "error");
+  const isOff = !integration.installed || !integration.enabled;
+  // Connect already turns an off plugin on, so a switch beside it would be a second way to do half the job.
+  const showSwitch = !(isOff && status.action === "connect");
+  const showAccess = !isOff || canDisconnect;
 
-  const expansionRequest = {
-    flowId: flow?.flowId,
-    needsConnectionAction,
-    connectionAttentionRequest,
-  };
-  const [lastExpansionRequest, setLastExpansionRequest] = useState(expansionRequest);
-  if (
-    lastExpansionRequest.flowId !== expansionRequest.flowId ||
-    lastExpansionRequest.needsConnectionAction !== needsConnectionAction ||
-    lastExpansionRequest.connectionAttentionRequest !== connectionAttentionRequest
-  ) {
-    setLastExpansionRequest(expansionRequest);
-    if (
-      shouldExpandIntegrationCard({
-        needsConnectionAction,
-        hasFlow: flow !== null,
-        ...(connectionAttentionRequest !== undefined ? { connectionAttentionRequest } : {}),
-      })
-    ) {
-      setExpanded(true);
-    }
-  }
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Focus the plugin connection button when an external connection-attention request arrives.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Move focus to the plugin's next step when turning it on leaves a sign-in to do.
   useEffect(() => {
     if (
-      !shouldFocusConnectionAction({
-        expanded,
-        ...(connectionAttentionRequest !== undefined ? { connectionAttentionRequest } : {}),
-        ...(handledAttentionRequestRef.current !== undefined
-          ? { handledAttentionRequest: handledAttentionRequestRef.current }
-          : {}),
-      })
+      connectionAttentionRequest === undefined ||
+      handledAttentionRequestRef.current === connectionAttentionRequest
     ) {
       return;
     }
     handledAttentionRequestRef.current = connectionAttentionRequest;
-    connectButtonRef.current?.focus();
-  }, [connectionAttentionRequest, expanded]);
+    actionButtonRef.current?.focus();
+  }, [connectionAttentionRequest]);
 
   return (
-    <Collapsible open={expanded} onOpenChange={setExpanded}>
-      <article
-        data-getting-started-target={
-          integration.id === "microsoft-365" || integration.id === "google-workspace"
-            ? "connections"
-            : undefined
-        }
-        className="border-t border-border/60 p-5 first:border-t-0 sm:p-6"
-        aria-labelledby={`${integration.id}-title`}
-      >
-        <div className="flex items-start gap-3">
-          <CollapsibleTrigger className="group flex min-w-0 flex-1 items-start gap-4 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border bg-muted/30 transition-colors group-hover:bg-muted/50">
-              <PuzzleIcon className="size-6 text-muted-foreground" aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <h3 id={`${integration.id}-title`} className="text-base font-semibold">
-                {integration.name}
-              </h3>
-              <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-                {integration.description}
-              </p>
-              {visibleStatusMessage ? (
-                <p
-                  className={
-                    statusIsError
-                      ? "mt-2 text-xs text-destructive"
-                      : "mt-2 text-xs text-muted-foreground"
-                  }
-                  role={statusIsError ? "alert" : "status"}
-                >
-                  {visibleStatusMessage}
-                </p>
-              ) : null}
-            </span>
-            <ChevronDownIcon
-              className={`mt-1 size-4 shrink-0 text-muted-foreground/60 transition-transform duration-200 ${expanded ? "" : "-rotate-90"}`}
-              aria-hidden="true"
+    <article
+      id={`plugin-${integration.id}`}
+      tabIndex={-1}
+      data-getting-started-target={
+        integration.id === "microsoft-365" || integration.id === "google-workspace"
+          ? "connections"
+          : undefined
+      }
+      data-plugin-tone={status.tone}
+      className="border-t border-border/60 px-4 py-4 outline-none first:border-t-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5"
+      aria-labelledby={titleId}
+    >
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg border bg-muted/30">
+          <PuzzleIcon className="size-4.5 text-muted-foreground" aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+            <h3 id={titleId} className="text-sm font-semibold">
+              {integration.name}
+            </h3>
+            <StatusBadge status={status} />
+            <ServiceEnvironmentPicker
+              integration={integration}
+              disabled={busy || !integration.installed}
+              onSelect={onServiceEnvironment}
             />
-            <span className="sr-only">
-              {expanded ? "Collapse plugin details" : "Expand plugin details"}
-            </span>
-          </CollapsibleTrigger>
-          <label className="inline-flex shrink-0 items-center gap-2 pt-0.5 text-xs font-medium">
+          </div>
+          <p className="mt-1 line-clamp-2 max-w-2xl text-xs leading-relaxed text-muted-foreground">
+            {integration.description}
+          </p>
+          {status.detail ? (
+            <p
+              className={
+                status.tone === "problem"
+                  ? "mt-1.5 text-xs text-destructive-foreground"
+                  : "mt-1.5 text-xs text-foreground/80"
+              }
+            >
+              {status.detail}
+            </p>
+          ) : null}
+          {error ? (
+            <p className="mt-1.5 text-xs text-destructive-foreground" role="alert">
+              {error}
+            </p>
+          ) : null}
+          {showAccess ? (
+            <div className="-ml-2 mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <Button
+                size="xs"
+                variant="ghost"
+                aria-expanded={accessOpen}
+                aria-controls={accessOpen ? `${integration.id}-access` : undefined}
+                onClick={() => setAccessOpen((open) => !open)}
+              >
+                {canDisconnect ? "Access & sign-in" : "Access"}: {accessSummary(integration)}
+                <ChevronDownIcon
+                  className={
+                    accessOpen ? "transition-transform" : "-rotate-90 transition-transform"
+                  }
+                />
+              </Button>
+            </div>
+          ) : null}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {status.action ? (
+            <Button
+              ref={actionButtonRef}
+              size="sm"
+              variant={status.tone === "off" ? "outline" : "default"}
+              disabled={busy}
+              aria-label={`${NEXT_ACTION_LABEL[status.action]}: ${connectionTargetName(integration)}`}
+              onClick={onConnect}
+            >
+              <PlugIcon /> {NEXT_ACTION_LABEL[status.action]}
+            </Button>
+          ) : null}
+          {showSwitch ? (
             <Switch
               checked={integration.enabled}
               disabled={busy}
               aria-label={`${integration.name} enabled`}
-              onCheckedChange={(checked) =>
-                void onAction(checked ? "enable" : "disable", integration)
+              title={integration.enabled ? "Turn off" : "Turn on"}
+              onCheckedChange={onEnabled}
+            />
+          ) : null}
+        </div>
+      </div>
+      <div className="sm:pl-12">
+        {flow ? (
+          <SignInPanel
+            integrationName={connectionTargetName(integration)}
+            flow={flow}
+            busy={busy}
+            copiedAutomatically={copiedAutomatically}
+            onApiKeySubmit={onApiKeySubmit}
+            onCancel={onCancelFlow}
+          />
+        ) : null}
+        {accessOpen && showAccess ? (
+          <div id={`${integration.id}-access`}>
+            <AccessPanel
+              integration={integration}
+              busy={busy}
+              onCapabilityEnabled={onCapabilityEnabled}
+              signIn={
+                canDisconnect ? (
+                  <section className="-mx-1 flex flex-wrap items-center gap-2 border-t border-border/50 pt-3">
+                    <h4 className="mr-auto px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Sign-in
+                    </h4>
+                    {/* Only a working sign-in offers another; one in progress must not be replaced. */}
+                    {integration.enabled && status.tone === "ready" ? (
+                      <Button size="xs" variant="ghost" disabled={busy} onClick={onConnect}>
+                        <RefreshCwIcon /> Sign in again
+                      </Button>
+                    ) : null}
+                    <Button
+                      size="xs"
+                      variant="ghost-destructive"
+                      disabled={busy}
+                      onClick={onDisconnect}
+                    >
+                      <UnplugIcon /> Disconnect {connectionTargetName(integration)}
+                    </Button>
+                  </section>
+                ) : null
               }
             />
-            Enabled
-          </label>
-        </div>
+          </div>
+        ) : null}
+      </div>
+    </article>
+  );
+}
 
-        <CollapsiblePanel>
-          {integration.requiresConnection ? (
-            <PluginDetailSection
-              title="Apps"
-              count={1}
-              icon={<PlugIcon className="size-4 text-muted-foreground" />}
-            >
-              <ServiceEnvironmentPicker
-                integration={integration}
-                disabled={busy || !integration.installed}
-                onSelect={(serviceEnvironment) =>
-                  void onServiceEnvironment(integration, serviceEnvironment)
-                }
-              />
-              <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-background">
-                    <PlugIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">{integration.name}</p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {connectionDetail(integration)}
-                    </p>
-                    {needsConnectionAction ? (
-                      <IntegrationConnectionActionCallout integrationName={integration.name} />
-                    ) : null}
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  {connected ? (
-                    <>
-                      {needsConnectionAction ? (
-                        <Button
-                          ref={connectButtonRef}
-                          size="sm"
-                          disabled={busy || flow !== null}
-                          aria-label={integrationConnectAriaLabel(integration.name)}
-                          onClick={() => void onAction("connect", integration)}
-                        >
-                          <PlugIcon /> Connect
-                        </Button>
-                      ) : null}
-                      <Menu>
-                        <MenuTrigger
-                          render={<Button size="sm" variant="outline" disabled={busy} />}
-                        >
-                          <span className="size-2 rounded-full bg-emerald-500" aria-hidden="true" />
-                          Connected
-                          <ChevronDownIcon />
-                        </MenuTrigger>
-                        <MenuPopup align="end">
-                          <MenuItem onClick={() => void onAction("disconnect", integration)}>
-                            <UnplugIcon /> Disconnect
-                          </MenuItem>
-                        </MenuPopup>
-                      </Menu>
-                    </>
-                  ) : integration.installed && integration.connectionState === "error" ? (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => void onAction("disconnect", integration)}
-                      >
-                        <UnplugIcon /> Disconnect
-                      </Button>
-                      {integration.enabled ? (
-                        <Button
-                          ref={connectButtonRef}
-                          size="sm"
-                          disabled={busy || flow !== null}
-                          aria-label={integrationConnectAriaLabel(integration.name)}
-                          onClick={() => void onAction("connect", integration)}
-                        >
-                          <PlugIcon /> Connect
-                        </Button>
-                      ) : null}
-                    </>
-                  ) : integration.installed && integration.enabled ? (
-                    <Button
-                      ref={connectButtonRef}
-                      size="sm"
-                      disabled={busy || flow !== null}
-                      aria-label={integrationConnectAriaLabel(integration.name)}
-                      onClick={() => void onAction("connect", integration)}
-                    >
-                      <PlugIcon /> Connect
-                    </Button>
-                  ) : (
-                    <Badge size="sm" variant={connectionVariant(integration)}>
-                      {connectionLabel(integration)}
-                    </Badge>
-                  )}
-                </div>
-              </div>
-            </PluginDetailSection>
-          ) : integration.serviceEnvironments?.length ? (
-            // Plugins without a sign-in can still offer environments; keep the picker reachable.
-            <PluginDetailSection
-              title="Environment"
-              count={integration.serviceEnvironments.length}
-              icon={<PlugIcon className="size-4 text-muted-foreground" />}
-            >
-              <ServiceEnvironmentPicker
-                integration={integration}
-                disabled={busy || !integration.installed}
-                onSelect={(serviceEnvironment) =>
-                  void onServiceEnvironment(integration, serviceEnvironment)
-                }
-              />
-            </PluginDetailSection>
-          ) : null}
+const SUMMARY_ORDER: ReadonlyArray<{ readonly tone: PluginTone; readonly label: string }> = [
+  { tone: "problem", label: "not working" },
+  { tone: "attention", label: "need you" },
+  { tone: "pending", label: "signing in" },
+  { tone: "ready", label: "ready" },
+  { tone: "off", label: "off" },
+];
 
-          {flow ? (
-            <IntegrationAuthorizationFlow
-              integrationName={connectionTargetName(integration)}
-              flow={flow}
-              busy={busy}
-              onApiKeySubmit={(flowId, value) => onApiKeySubmit(integration, flowId, value)}
-            />
-          ) : null}
-
-          <PluginDetailSection
-            title="Access"
-            count={integration.capabilities.length}
-            icon={<ShieldCheckIcon className="size-4 text-muted-foreground" />}
-          >
-            {integration.capabilities.length > 0 ? (
-              <div className="divide-y divide-border/50">
-                {integration.capabilities.map((capability) => {
-                  const writeAbility = capabilityUsesWriteTool(integration, capability.id);
-                  const stateLabel = capabilityAccessStateLabel(integration, capability);
-                  return (
-                    <div
-                      key={capability.id}
-                      className="grid gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-sm font-medium">{capability.displayName}</p>
-                          <Badge size="sm" variant={capability.available ? "success" : "outline"}>
-                            {stateLabel}
-                          </Badge>
-                          {writeAbility ? (
-                            <Badge size="sm" variant="warning">
-                              <LockKeyholeIcon className="size-3" aria-hidden="true" />
-                              {WRITE_TOOL_ACCESS_LABEL}
-                            </Badge>
-                          ) : null}
-                        </div>
-                        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                          {capability.description}
-                        </p>
-                      </div>
-                      {capabilityCanBeToggled(capability) ? (
-                        <label className="inline-flex items-center justify-between gap-3 text-xs font-semibold sm:justify-end">
-                          <span>Access</span>
-                          <Switch
-                            checked={capability.enabled}
-                            disabled={busy || !integration.installed || !integration.enabled}
-                            aria-label={`${capability.displayName} access enabled`}
-                            onCheckedChange={(enabled) =>
-                              void onCapabilityEnabled(integration, capability.id, enabled)
-                            }
-                          />
-                        </label>
-                      ) : (
-                        <span className="text-xs font-medium text-muted-foreground">
-                          Chosen during sign-in
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="py-4 text-xs text-muted-foreground">
-                This plugin does not request service access.
-              </p>
-            )}
-          </PluginDetailSection>
-
-          <PluginDetailSection
-            title="Tools"
-            count={integration.tools.length}
-            icon={<WrenchIcon className="size-4 text-muted-foreground" />}
-          >
-            {integration.tools.length > 0 ? (
-              <div className="divide-y divide-border/50">
-                {integration.tools.map((tool) => (
-                  <div key={tool.name} className="flex items-start justify-between gap-4 py-3">
-                    <div className="min-w-0">
-                      <p className="flex items-center gap-2 text-sm font-medium">
-                        <WrenchIcon className="size-3.5 text-muted-foreground" />
-                        {tool.displayName}
-                        {tool.effect === "write" ? (
-                          <LockKeyholeIcon
-                            className="size-3.5 text-amber-600"
-                            aria-label={WRITE_TOOL_ACCESS_ARIA_LABEL}
-                          />
-                        ) : null}
-                      </p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">{tool.description}</p>
-                    </div>
-                    <Badge size="sm" variant={tool.available ? "success" : "outline"}>
-                      {tool.available ? "Available" : "Inactive"}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="py-4 text-xs text-muted-foreground">
-                This plugin does not add backend tools.
-              </p>
-            )}
-          </PluginDetailSection>
-
-          <PluginDetailSection
-            title="Skills"
-            count={integration.skills.length}
-            icon={<BookOpenIcon className="size-4 text-muted-foreground" />}
-          >
-            {integration.skills.length > 0 ? (
-              <div className="divide-y divide-border/50">
-                {integration.skills.map((skill) => (
-                  <div key={skill.name} className="flex items-center justify-between gap-4 py-3">
-                    <div className="min-w-0">
-                      <p className="flex items-center gap-2 text-sm font-medium">
-                        <BookOpenIcon className="size-3.5 text-muted-foreground" />
-                        {skill.name}
-                        {skill.available ? (
-                          <CheckCircle2Icon
-                            className="size-3.5 text-emerald-600"
-                            aria-label="Available"
-                          />
-                        ) : null}
-                      </p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">{skill.description}</p>
-                    </div>
-                    <Badge size="sm" variant={skill.available ? "success" : "outline"}>
-                      {skill.available ? "Available" : "Inactive"}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="py-4 text-xs text-muted-foreground">
-                This plugin does not add Codex skills.
-              </p>
-            )}
-          </PluginDetailSection>
-
-          <PluginDetailSection
-            title="Information"
-            icon={<InfoIcon className="size-4 text-muted-foreground" />}
-          >
-            <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-6 gap-y-3 py-4 text-sm">
-              <dt className="text-muted-foreground">Access model</dt>
-              <dd>Capability controlled</dd>
-              <dt className="text-muted-foreground">Version</dt>
-              <dd>{integration.version}</dd>
-              <dt className="text-muted-foreground">Package API</dt>
-              <dd>{integration.apiVersion}</dd>
-              <dt className="text-muted-foreground">Connection</dt>
-              <dd>{integration.requiresConnection ? "Bundled service" : "None required"}</dd>
-            </dl>
-          </PluginDetailSection>
-        </CollapsiblePanel>
-      </article>
-    </Collapsible>
+function PluginsSummary({
+  rows,
+}: {
+  readonly rows: ReadonlyArray<{
+    readonly integration: IntegrationSummary;
+    readonly status: PluginStatus;
+  }>;
+}) {
+  if (rows.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs" aria-label="Plugin status">
+      {SUMMARY_ORDER.map(({ tone, label }) => {
+        const count = rows.filter(({ status }) => status.tone === tone).length;
+        if (count === 0) return null;
+        return (
+          <span key={tone} className="inline-flex items-center gap-1.5">
+            <span className={`size-2 rounded-full ${STATUS_DOT[tone]}`} aria-hidden="true" />
+            <span className="font-medium">{count}</span>
+            <span className="text-muted-foreground">{label}</span>
+          </span>
+        );
+      })}
+    </div>
   );
 }
 
 export function PluginsSettingsPanel() {
   const environmentId = usePrimaryEnvironmentId();
   return <EnvironmentPluginsSettingsPanel key={environmentId} environmentId={environmentId} />;
+}
+
+interface ConnectionAttention {
+  readonly id: string;
+  readonly request: number;
 }
 
 function EnvironmentPluginsSettingsPanel({
@@ -949,10 +848,10 @@ function EnvironmentPluginsSettingsPanel({
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(() => new Set());
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [flows, setFlows] = useState<ReadonlyMap<string, ActiveIntegrationFlow>>(() => new Map());
-  const [connectionAttentionState, setConnectionAttentionState] =
-    useState<ConnectionAttentionState>({ attention: null, announcement: "" });
-  const connectionAttention = connectionAttentionState.attention;
-  const connectionAnnouncement = connectionAttentionState.announcement;
+  const [startingIds, setStartingIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [autoCopiedFlowIds, setAutoCopiedFlowIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [connectionAttention, setConnectionAttention] = useState<ConnectionAttention | null>(null);
+  const [announcement, setAnnouncement] = useState("");
   const connectionAttentionSequenceRef = useRef(0);
   const activeFlowIdsRef = useRef(new Map<string, string>());
   // Every applied server result advances this, so a list request that started earlier can never
@@ -962,6 +861,25 @@ function EnvironmentPluginsSettingsPanel({
     dataGenerationRef.current += 1;
     setData(update);
   };
+  const setError = (id: string, message: string | null) =>
+    setErrors((current) => {
+      if (message !== null) return { ...current, [id]: message };
+      if (!(id in current)) return current;
+      const rest = { ...current };
+      delete rest[id];
+      return rest;
+    });
+  const dropFlow = (id: string) => {
+    activeFlowIdsRef.current.delete(id);
+    setFlows((current) => {
+      if (!current.has(id)) return current;
+      const next = new Map(current);
+      next.delete(id);
+      return next;
+    });
+  };
+  const notifyConnectionsChanged = () =>
+    window.dispatchEvent(new Event("getting-started:connections-changed"));
 
   const load = () => {
     if (!environmentId) return Promise.resolve();
@@ -973,16 +891,12 @@ function EnvironmentPluginsSettingsPanel({
         if (environmentIdRef.current !== targetEnvironmentId) return;
         if (dataGenerationRef.current !== generation) return;
         applyData(result);
-        window.dispatchEvent(new Event("getting-started:connections-changed"));
-        setErrors((current) => {
-          const rest = { ...current };
-          delete rest[PANEL_ERROR];
-          return rest;
-        });
+        notifyConnectionsChanged();
+        setError(PANEL_ERROR, null);
       })
       .catch((cause) => {
         if (environmentIdRef.current !== targetEnvironmentId) return;
-        setErrors((current) => ({ ...current, [PANEL_ERROR]: errorMessage(cause) }));
+        setError(PANEL_ERROR, errorMessage(cause));
       })
       .finally(() => {
         if (environmentIdRef.current === targetEnvironmentId) setLoading(false);
@@ -997,13 +911,10 @@ function EnvironmentPluginsSettingsPanel({
   const pollFlow: PollIntegrationFlow = async (id, flow, cancelled) => {
     if (!environmentId) return;
     const targetEnvironmentId = environmentId;
-    if (!integrationFlowIsActive(flow, Date.now())) {
+    if (!integrationFlowIsActive(flow, pollClock())) {
       if (activeFlowIdsRef.current.get(id) === flow.flowId) {
         activeFlowIdsRef.current.delete(id);
-        setErrors((current) => ({
-          ...current,
-          [id]: "Plugin sign-in expired. Start again.",
-        }));
+        setError(id, "The sign-in expired. Start it again from this plugin.");
         setFlows((current) => updateIntegrationFlowIfCurrent(current, id, flow.flowId, null));
       }
       return;
@@ -1026,25 +937,20 @@ function EnvironmentPluginsSettingsPanel({
           item.id === id ? result.integration : item,
         ),
       }));
-      window.dispatchEvent(new Event("getting-started:connections-changed"));
-      if (result.integration.connectionState === "connected") {
-        setConnectionAttentionState((current) => clearOwnedConnectionAttention(current, id));
-      }
-      setErrors((current) => {
-        const rest = { ...current };
-        delete rest[id];
-        return rest;
-      });
+      notifyConnectionsChanged();
+      setError(id, null);
       if (result.state !== "pending") {
         activeFlowIdsRef.current.delete(id);
         if (result.state === "failed" || result.state === "expired") {
-          setErrors((current) => ({
-            ...current,
-            [id]: result.message ?? "Plugin sign-in did not complete. Start again.",
-          }));
+          setError(
+            id,
+            result.message ?? "The sign-in did not finish. Start it again from this plugin.",
+          );
+        } else {
+          setAnnouncement(`${result.integration.name} is connected.`);
         }
         setFlows((current) => updateIntegrationFlowIfCurrent(current, id, flow.flowId, null));
-      } else if (integrationFlowIsActive(flow, Date.now())) {
+      } else if (integrationFlowIsActive(flow, pollClock())) {
         setFlows((current) =>
           updateIntegrationFlowIfCurrent(
             current,
@@ -1055,10 +961,7 @@ function EnvironmentPluginsSettingsPanel({
         );
       } else {
         activeFlowIdsRef.current.delete(id);
-        setErrors((current) => ({
-          ...current,
-          [id]: "Plugin sign-in expired. Start again.",
-        }));
+        setError(id, "The sign-in expired. Start it again from this plugin.");
         setFlows((current) => updateIntegrationFlowIfCurrent(current, id, flow.flowId, null));
       }
     } catch (cause) {
@@ -1068,8 +971,8 @@ function EnvironmentPluginsSettingsPanel({
         activeFlowIdsRef.current.get(id) !== flow.flowId
       )
         return;
-      setErrors((current) => ({ ...current, [id]: errorMessage(cause) }));
-      if (integrationFlowCanRetryAfterPollError(flow, Date.now())) {
+      setError(id, errorMessage(cause));
+      if (integrationFlowCanRetryAfterPollError(flow, pollClock())) {
         setFlows((current) =>
           updateIntegrationFlowIfCurrent(current, id, flow.flowId, scheduleIntegrationFlow(flow)),
         );
@@ -1080,257 +983,195 @@ function EnvironmentPluginsSettingsPanel({
     }
   };
 
-  const action = async (
-    kind: "enable" | "disable" | "connect" | "disconnect",
+  /** Runs one operation for a plugin, marking it busy and reporting failure in its row. */
+  const run = async (
     integration: IntegrationSummary,
+    operation: (targetEnvironmentId: EnvironmentId, stillMounted: () => boolean) => Promise<void>,
   ) => {
     if (!environmentId) return;
     const targetEnvironmentId = environmentId;
+    const stillMounted = () => environmentIdRef.current === targetEnvironmentId;
     setBusyIds((current) => new Set(current).add(integration.id));
-    setErrors((current) => {
-      const rest = { ...current };
-      delete rest[integration.id];
-      return rest;
+    setError(integration.id, null);
+    try {
+      await operation(targetEnvironmentId, stillMounted);
+    } catch (cause) {
+      if (stillMounted()) setError(integration.id, errorMessage(cause));
+    }
+    if (stillMounted()) {
+      setBusyIds((current) => {
+        const next = new Set(current);
+        next.delete(integration.id);
+        return next;
+      });
+    }
+  };
+
+  const startSignIn = async (
+    integration: IntegrationSummary,
+    targetEnvironmentId: EnvironmentId,
+    stillMounted: () => boolean,
+  ) => {
+    const flow = unwrap(
+      await connectCommand({
+        environmentId: targetEnvironmentId,
+        input: { id: integration.id, ...serviceEnvironmentInput(integration) },
+      }),
+    );
+    if (!stillMounted()) return;
+    if (flow.kind === "connected") {
+      dropFlow(integration.id);
+      setConnectionAttention((current) => (current?.id === integration.id ? null : current));
+      await load();
+      return;
+    }
+    activeFlowIdsRef.current.set(integration.id, flow.flowId);
+    setFlows((current) =>
+      new Map(current).set(
+        integration.id,
+        integrationConnectResultNeedsPolling(flow) ? scheduleIntegrationFlow(flow) : flow,
+      ),
+    );
+    // Copy the code before the browser takes focus, then go straight to the provider's page.
+    if (flow.kind === "device_code" && (await copyDeviceCode(flow.userCode)) && stillMounted()) {
+      // Only the latest automatic copy is still on the clipboard.
+      setAutoCopiedFlowIds(new Set([flow.flowId]));
+    }
+    // Cancelled, or the page was left, while the code was being copied.
+    if (!stillMounted() || activeFlowIdsRef.current.get(integration.id) !== flow.flowId) return;
+    openInBrowser(signInUrl(flow));
+  };
+
+  /** Turns the plugin on when needed, then starts its sign-in: one press, as in onboarding. */
+  const connect = (integration: IntegrationSummary) => {
+    setStartingIds((current) => new Set(current).add(integration.id));
+    return run(integration, async (targetEnvironmentId, stillMounted) => {
+      let latest = integration;
+      if (!latest.installed || !latest.enabled) {
+        const result = unwrap(
+          await (latest.installed
+            ? enabledCommand({
+                environmentId: targetEnvironmentId,
+                input: { id: integration.id, enabled: true },
+              })
+            : installCommand({
+                environmentId: targetEnvironmentId,
+                input: { id: integration.id },
+              })),
+        );
+        if (!stillMounted()) return;
+        applyData(result);
+        notifyConnectionsChanged();
+        latest = result.integrations.find(({ id }) => id === integration.id) ?? latest;
+        if (latest.connectionState === "connected" && !integrationNeedsConnectionAction(latest)) {
+          return;
+        }
+      }
+      await startSignIn(latest, targetEnvironmentId, stillMounted);
+    }).finally(() =>
+      setStartingIds((current) => {
+        const next = new Set(current);
+        next.delete(integration.id);
+        return next;
+      }),
+    );
+  };
+
+  const setEnabled = (integration: IntegrationSummary, enabled: boolean) => {
+    if (!enabled) {
+      dropFlow(integration.id);
+      setConnectionAttention((current) => (current?.id === integration.id ? null : current));
+    }
+    return run(integration, async (targetEnvironmentId, stillMounted) => {
+      const result = unwrap(
+        await (enabled && !integration.installed
+          ? installCommand({ environmentId: targetEnvironmentId, input: { id: integration.id } })
+          : enabledCommand({
+              environmentId: targetEnvironmentId,
+              input: { id: integration.id, enabled },
+            })),
+      );
+      if (!stillMounted()) return;
+      applyData(result);
+      notifyConnectionsChanged();
+      const updated = result.integrations.find(({ id }) => id === integration.id);
+      if (enabled && updated && integrationNeedsConnectionAction(updated)) {
+        connectionAttentionSequenceRef.current += 1;
+        setConnectionAttention({
+          id: integration.id,
+          request: connectionAttentionSequenceRef.current,
+        });
+        setAnnouncement(`${updated.name} is on. Next: connect your account.`);
+      }
     });
-    if (kind === "disable" || kind === "disconnect") {
+  };
+
+  const disconnect = (integration: IntegrationSummary) => {
+    dropFlow(integration.id);
+    setConnectionAttention((current) => (current?.id === integration.id ? null : current));
+    return run(integration, async (targetEnvironmentId, stillMounted) => {
+      const result = unwrap(
+        await disconnectCommand({
+          environmentId: targetEnvironmentId,
+          input: { id: integration.id, ...serviceEnvironmentInput(integration) },
+        }),
+      );
+      if (!stillMounted()) return;
+      applyData(result);
+      notifyConnectionsChanged();
+    });
+  };
+
+  const submitApiKey = (integration: IntegrationSummary, flowId: string, value: string) =>
+    run(integration, async (targetEnvironmentId, stillMounted) => {
+      const result = unwrap(
+        await connectCommand({
+          environmentId: targetEnvironmentId,
+          input: {
+            id: integration.id,
+            submission: { kind: "api_key", flowId, value },
+            ...serviceEnvironmentInput(integration),
+          },
+        }),
+      );
+      if (!stillMounted()) return;
+      requireConfirmedApiKey(result, flowId);
       activeFlowIdsRef.current.delete(integration.id);
       setFlows((current) => {
+        if (current.get(integration.id)?.flowId !== flowId) return current;
         const next = new Map(current);
         next.delete(integration.id);
         return next;
       });
-      setConnectionAttentionState((current) =>
-        clearOwnedConnectionAttention(current, integration.id),
-      );
-    }
-    return await (async () => {
-      try {
-        if (kind === "connect") {
-          const flow = unwrap(
-            await connectCommand({
-              environmentId: targetEnvironmentId,
-              input: { id: integration.id, ...serviceEnvironmentInput(integration) },
-            }),
-          );
-          if (environmentIdRef.current !== targetEnvironmentId) return;
-          activeFlowIdsRef.current.set(integration.id, flow.flowId);
-          if (flow.kind === "connected") {
-            activeFlowIdsRef.current.delete(integration.id);
-            setFlows((current) => {
-              const next = new Map(current);
-              next.delete(integration.id);
-              return next;
-            });
-            setConnectionAttentionState((current) =>
-              clearOwnedConnectionAttention(current, integration.id),
-            );
-            await load();
-          } else {
-            setFlows((current) =>
-              new Map(current).set(
-                integration.id,
-                integrationConnectResultNeedsPolling(flow) ? scheduleIntegrationFlow(flow) : flow,
-              ),
-            );
-          }
-        } else {
-          const command =
-            kind === "enable" && !integration.installed
-              ? installCommand({
-                  environmentId: targetEnvironmentId,
-                  input: { id: integration.id },
-                })
-              : kind === "enable" || kind === "disable"
-                ? enabledCommand({
-                    environmentId: targetEnvironmentId,
-                    input: { id: integration.id, enabled: kind === "enable" },
-                  })
-                : disconnectCommand({
-                    environmentId: targetEnvironmentId,
-                    input: { id: integration.id, ...serviceEnvironmentInput(integration) },
-                  });
-          const result = unwrap(await command);
-          if (environmentIdRef.current !== targetEnvironmentId) return;
-          applyData(result);
-          window.dispatchEvent(new Event("getting-started:connections-changed"));
-          // First-time installation is also represented by the "enable" action kind above.
-          if (kind === "enable") {
-            const updated = result.integrations.find(({ id }) => id === integration.id);
-            if (updated && integrationNeedsConnectionAction(updated)) {
-              connectionAttentionSequenceRef.current += 1;
-              setConnectionAttentionState({
-                attention: {
-                  id: integration.id,
-                  request: connectionAttentionSequenceRef.current,
-                },
-                announcement: `Action required: Connect ${updated.name}`,
-              });
-            } else {
-              setConnectionAttentionState((current) =>
-                clearOwnedConnectionAttention(current, integration.id),
-              );
-            }
-          }
-        }
-      } catch (cause) {
-        if (environmentIdRef.current !== targetEnvironmentId) return;
-        setErrors((current) => ({ ...current, [integration.id]: errorMessage(cause) }));
-      }
-    })().finally(async () => {
-      if (environmentIdRef.current === targetEnvironmentId) {
-        setBusyIds((current) => {
-          const next = new Set(current);
-          next.delete(integration.id);
-          return next;
-        });
-      }
+      setConnectionAttention((current) => (current?.id === integration.id ? null : current));
+      await load();
     });
-  };
 
-  const submitApiKey = async (integration: IntegrationSummary, flowId: string, value: string) => {
-    if (!environmentId) return;
-    const targetEnvironmentId = environmentId;
-    setBusyIds((current) => new Set(current).add(integration.id));
-    setErrors((current) => {
-      const rest = { ...current };
-      delete rest[integration.id];
-      return rest;
-    });
-    return await (async () => {
-      try {
-        const result = unwrap(
-          await connectCommand({
-            environmentId: targetEnvironmentId,
-            input: {
-              id: integration.id,
-              submission: { kind: "api_key", flowId, value },
-              ...serviceEnvironmentInput(integration),
-            },
-          }),
-        );
-        if (environmentIdRef.current !== targetEnvironmentId) return;
-        requireConfirmedApiKey(result, flowId);
-        activeFlowIdsRef.current.delete(integration.id);
-        setFlows((current) => {
-          if (current.get(integration.id)?.flowId !== flowId) return current;
-          const next = new Map(current);
-          next.delete(integration.id);
-          return next;
-        });
-        setConnectionAttentionState((current) =>
-          clearOwnedConnectionAttention(current, integration.id),
-        );
-        await load();
-      } catch (cause) {
-        if (environmentIdRef.current !== targetEnvironmentId) return;
-        setErrors((current) => ({ ...current, [integration.id]: errorMessage(cause) }));
-      }
-    })().finally(async () => {
-      if (environmentIdRef.current === targetEnvironmentId) {
-        setBusyIds((current) => {
-          const next = new Set(current);
-          next.delete(integration.id);
-          return next;
-        });
-      }
-    });
-  };
-
-  const setCapabilityEnabled = async (
+  // Turning on an ability only records the choice. When it needs the service's consent, the row
+  // offers one "Sign in to approve" for every ability waiting, instead of a sign-in per switch.
+  const setCapabilityEnabled = (
     integration: IntegrationSummary,
     capability: string,
     enabled: boolean,
-  ) => {
-    if (!environmentId) return;
-    const targetEnvironmentId = environmentId;
-    setBusyIds((current) => new Set(current).add(integration.id));
-    setErrors((current) => {
-      const rest = { ...current };
-      delete rest[integration.id];
-      return rest;
+  ) =>
+    run(integration, async (targetEnvironmentId, stillMounted) => {
+      const result = unwrap(
+        await capabilityEnabledCommand({
+          environmentId: targetEnvironmentId,
+          input: { id: integration.id, capability, enabled },
+        }),
+      );
+      if (!stillMounted()) return;
+      applyData(result);
+      notifyConnectionsChanged();
     });
-    return await (async () => {
-      try {
-        const result = unwrap(
-          await capabilityEnabledCommand({
-            environmentId: targetEnvironmentId,
-            input: { id: integration.id, capability, enabled },
-          }),
-        );
-        if (environmentIdRef.current !== targetEnvironmentId) return;
-        applyData(result);
-        window.dispatchEvent(new Event("getting-started:connections-changed"));
-        const updated = result.integrations.find(({ id }) => id === integration.id);
-        const updatedCapability = updated?.capabilities.find(({ id }) => id === capability);
-        setConnectionAttentionState((current) =>
-          reconcileConnectionAttentionForIntegration(current, integration.id, updated),
-        );
-        if (
-          enabled &&
-          updated?.requiresConnection &&
-          updatedCapability?.enabled &&
-          !updatedCapability.granted
-        ) {
-          const flow = unwrap(
-            await connectCommand({
-              environmentId: targetEnvironmentId,
-              input: { id: integration.id, ...serviceEnvironmentInput(integration) },
-            }),
-          );
-          if (environmentIdRef.current !== targetEnvironmentId) return;
-          activeFlowIdsRef.current.set(integration.id, flow.flowId);
-          if (flow.kind === "connected") {
-            activeFlowIdsRef.current.delete(integration.id);
-            setConnectionAttentionState((current) =>
-              clearOwnedConnectionAttention(current, integration.id),
-            );
-            await load();
-          } else {
-            setFlows((current) =>
-              new Map(current).set(
-                integration.id,
-                integrationConnectResultNeedsPolling(flow) ? scheduleIntegrationFlow(flow) : flow,
-              ),
-            );
-          }
-        }
-      } catch (cause) {
-        if (environmentIdRef.current !== targetEnvironmentId) return;
-        setErrors((current) => ({ ...current, [integration.id]: errorMessage(cause) }));
-      }
-    })().finally(async () => {
-      if (environmentIdRef.current === targetEnvironmentId) {
-        setBusyIds((current) => {
-          const next = new Set(current);
-          next.delete(integration.id);
-          return next;
-        });
-      }
-    });
-  };
 
-  const setServiceEnvironment = async (
-    integration: IntegrationSummary,
-    serviceEnvironment: string,
-  ) => {
-    if (!environmentId) return;
-    const targetEnvironmentId = environmentId;
-    setBusyIds((current) => new Set(current).add(integration.id));
-    setErrors((current) => {
-      const rest = { ...current };
-      delete rest[integration.id];
-      return rest;
-    });
+  const setServiceEnvironment = (integration: IntegrationSummary, serviceEnvironment: string) => {
     // Results from list requests already in flight describe the old selection.
     dataGenerationRef.current += 1;
     // A pending sign-in belongs to the environment it started in.
-    activeFlowIdsRef.current.delete(integration.id);
-    setFlows((current) => {
-      const next = new Map(current);
-      next.delete(integration.id);
-      return next;
-    });
-    return await (async () => {
+    dropFlow(integration.id);
+    return run(integration, async (targetEnvironmentId, stillMounted) => {
       try {
         const result = unwrap(
           await serviceEnvironmentCommand({
@@ -1338,56 +1179,60 @@ function EnvironmentPluginsSettingsPanel({
             input: { id: integration.id, serviceEnvironment },
           }),
         );
-        if (environmentIdRef.current !== targetEnvironmentId) return;
+        if (!stillMounted()) return;
         applyData(result);
-        window.dispatchEvent(new Event("getting-started:connections-changed"));
-        const updated = result.integrations.find(({ id }) => id === integration.id);
-        setConnectionAttentionState((current) =>
-          reconcileConnectionAttentionForIntegration(current, integration.id, updated),
-        );
+        notifyConnectionsChanged();
       } catch (cause) {
-        if (environmentIdRef.current !== targetEnvironmentId) return;
-        setErrors((current) => ({ ...current, [integration.id]: errorMessage(cause) }));
-        await load();
-      }
-    })().finally(() => {
-      if (environmentIdRef.current === targetEnvironmentId) {
-        setBusyIds((current) => {
-          const next = new Set(current);
-          next.delete(integration.id);
-          return next;
-        });
+        if (stillMounted()) await load();
+        throw cause;
       }
     });
   };
+
+  const rows = data.integrations
+    .toSorted((left, right) =>
+      left.name.localeCompare(right.name, undefined, { sensitivity: "base" }),
+    )
+    .map((integration) => {
+      const flow = flows.get(integration.id) ?? null;
+      const signIn: PluginSignInProgress = startingIds.has(integration.id)
+        ? "starting"
+        : flow === null || flow.kind === "connected"
+          ? "none"
+          : flow.kind === "api_key"
+            ? "key"
+            : "waiting";
+      return { integration, flow, status: pluginStatus(integration, signIn) };
+    });
 
   return (
     <SettingsPageContainer>
       <GettingStartedContextHint chapters={["connect", "connected-work"]} />
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        {connectionAnnouncement}
+        {announcement}
       </p>
       {[...flows].map(([id, flow]) =>
         flow.kind === "device_code" || flow.kind === "authorization_url" ? (
           <IntegrationFlowPoller key={`${id}:${flow.flowId}`} id={id} flow={flow} poll={pollFlow} />
         ) : null,
       )}
-      <div className="space-y-1">
-        <h1 className="text-lg font-semibold">Plugins</h1>
-        <p className="text-xs text-muted-foreground">
-          Turn plugins on or off, then choose the abilities they can use under Access.
-          Connected-service credentials remain on this server. Changes reconcile before the next
-          idle turn; disabling access revokes its tools immediately.
-        </p>
+      <div className="space-y-3">
+        <div className="space-y-1">
+          <h1 className="text-lg font-semibold">Plugins</h1>
+          <p className="text-xs text-muted-foreground">
+            Plugins let the agent use campus services as you. Press Connect, finish signing in in
+            your browser, and it's ready in every chat. Sign-ins are kept by Harness, never shown to
+            the agent.
+          </p>
+        </div>
+        <PluginsSummary rows={rows} />
       </div>
-      {Object.keys(errors).length > 0 ? (
+      {errors[PANEL_ERROR] ? (
         <div
-          className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive"
+          className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive-foreground"
           role="alert"
         >
-          {Object.entries(errors).map(([owner, message]) => (
-            <p key={owner}>{message}</p>
-          ))}
+          {errors[PANEL_ERROR]}
         </div>
       ) : null}
       <SettingsSection
@@ -1408,29 +1253,39 @@ function EnvironmentPluginsSettingsPanel({
           </Button>
         }
       >
-        {data.integrations.length ? (
-          data.integrations
-            .toSorted((left, right) =>
-              left.name.localeCompare(right.name, undefined, { sensitivity: "base" }),
-            )
-            .map((integration) => (
-              <IntegrationCard
-                key={integration.id}
-                integration={integration}
-                busy={busyIds.has(integration.id)}
-                flow={flows.get(integration.id) ?? null}
-                onAction={action}
-                onApiKeySubmit={submitApiKey}
-                onCapabilityEnabled={setCapabilityEnabled}
-                onServiceEnvironment={setServiceEnvironment}
-                {...(connectionAttention?.id === integration.id
-                  ? { connectionAttentionRequest: connectionAttention.request }
-                  : {})}
-              />
-            ))
+        {rows.length ? (
+          rows.map(({ integration, flow, status }) => (
+            <PluginRow
+              key={integration.id}
+              integration={integration}
+              busy={busyIds.has(integration.id)}
+              flow={flow}
+              status={status}
+              error={errors[integration.id] ?? null}
+              copiedAutomatically={flow !== null && autoCopiedFlowIds.has(flow.flowId)}
+              onEnabled={(enabled) => void setEnabled(integration, enabled)}
+              onConnect={() => void connect(integration)}
+              onDisconnect={() => void disconnect(integration)}
+              onCancelFlow={() => dropFlow(integration.id)}
+              onApiKeySubmit={(flowId, value) => submitApiKey(integration, flowId, value)}
+              onCapabilityEnabled={(capability, enabled) =>
+                void setCapabilityEnabled(integration, capability, enabled)
+              }
+              onServiceEnvironment={(serviceEnvironment) =>
+                void setServiceEnvironment(integration, serviceEnvironment)
+              }
+              {...(connectionAttention?.id === integration.id
+                ? { connectionAttentionRequest: connectionAttention.request }
+                : {})}
+            />
+          ))
         ) : (
           <p className="p-6 text-center text-xs text-muted-foreground">
-            No plugins are included in this Harness build.
+            {loading
+              ? "Loading plugins…"
+              : errors[PANEL_ERROR]
+                ? "Plugins couldn't be loaded. Refresh to try again."
+                : "No plugins are included in this Harness build."}
           </p>
         )}
       </SettingsSection>

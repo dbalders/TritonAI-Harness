@@ -16,6 +16,10 @@ function fixture(t) {
     path.join(root, "release-assets", "harness-win-verification.json"),
     JSON.stringify({ signingMode: "unsigned" }),
   );
+  fs.writeFileSync(
+    path.join(root, "release-assets", "tritonai-plugin-composition-mac-arm64.json"),
+    JSON.stringify({ source: { commit: "d".repeat(40) } }),
+  );
   process.chdir(root);
   Object.assign(process.env, {
     NIGHTLY_TAG: "v0.3.4-nightly.20260912.1",
@@ -108,6 +112,17 @@ test("creates a nightly draft, uploads all assets, then publishes without stable
   assert.equal(f.calls[0][1].draft, true);
   assert.equal(f.calls[1][1].draft, false);
   assert.equal(f.calls[0][1].target_commitish, f.context.sha);
+  assert.match(f.calls[0][1].body, new RegExp(`Plugins commit: ${"d".repeat(40)}$`));
+});
+
+test("refuses to publish when plugin composition source commit is missing or invalid", async (t) => {
+  const f = fixture(t);
+  fs.writeFileSync(
+    path.join(process.cwd(), "release-assets", "tritonai-plugin-composition-mac-arm64.json"),
+    JSON.stringify({ source: { commit: "not-a-sha" } }),
+  );
+  await assert.rejects(publish(f), /valid source commit/);
+  assert.equal(f.calls.length, 0);
 });
 
 test("stable 0.3.4 is rejected before any release mutation", async (t) => {

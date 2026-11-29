@@ -1,4 +1,5 @@
 import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -8,17 +9,20 @@ import { McpSchema } from "effect/ai";
 import * as Integrations from "../integrations/IntegrationRegistry.ts";
 import type { IntegrationProviderTool } from "../integrations/IntegrationRegistry.ts";
 import { integrationToolJsonSchema } from "../integrations/IntegrationTool.ts";
+import { describeUnavailableIntegrationTool } from "../integrations/IntegrationToolFailure.ts";
 import {
-  describeIntegrationToolFailure,
-  IntegrationToolUnavailableError,
-} from "../integrations/IntegrationToolFailure.ts";
+  checkIntegrationToolAvailabilitySync,
+  createRegistryAvailabilityProbe,
+  gateIntegrationToolAvailability,
+  integrationToolInvocationContext,
+  invokeGatedIntegrationTool,
+  isToolDisclosable,
+  traceIntegrationToolRejection,
+  type IntegrationToolAvailabilityProbe,
+} from "../integrations/IntegrationToolGate.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpToolAccess from "./McpToolAccess.ts";
-
-class IntegrationToolInvocationError extends Schema.TaggedError<IntegrationToolInvocationError>()(
-  "IntegrationToolInvocationError",
-  { cause: Schema.Defect() },
-) {}
+import { assertLiveCaller, loadCaller, type Caller } from "./threadAccess.ts";
 
 export class IntegrationToolRegistrationError extends Schema.TaggedError<IntegrationToolRegistrationError>()(
   "IntegrationToolRegistrationError",
@@ -35,19 +39,8 @@ const canUseIntegrationMcpTools = (scope: McpInvocationContext.McpInvocationScop
   scope.capabilities.has(INTEGRATION_INVOCATION_CAPABILITY) &&
   scope.thread?.integrationToolsViaDynamicTools !== true;
 
-function integrationToolInvocationContext(
-  definition: IntegrationProviderTool,
-  signal: AbortSignal,
-): Integrations.IntegrationInvocationContext {
-  return {
-    signal,
-    // Harness gives this bearer only to its managed provider runtime, which enforces
-    // the selected task mode before issuing an MCP write call. Mark that trusted
-    // adapter boundary explicitly so Registry retains its write gate without adding
-    // a second, contradictory approval layer.
-    ...(definition.readOnly ? {} : { writeApproved: true }),
-  };
-}
+const canApproveMcpPluginWrite = (scope: McpInvocationContext.McpInvocationScope) =>
+  scope.thread !== undefined || scope.client?.access === "full-access";
 
 const invocationCanUseIntegrations = (): boolean => {
   const fiber = Fiber.getCurrent();
@@ -56,11 +49,156 @@ const invocationCanUseIntegrations = (): boolean => {
   return scope !== undefined && canUseIntegrationMcpTools(scope);
 };
 
+function mcpToolErrorResult(code: string, text: string): McpSchema.CallToolResult {
+  return new McpSchema.CallToolResult({
+    isError: true,
+    structuredContent: { error: code },
+    content: [{ type: "text", text }],
+  });
+}
+
+function sameAuthorizingRunOrTask(before: Caller, after: Caller): boolean {
+  if (before.caller === undefined) return true;
+  if (after.caller === undefined) return false;
+  const providerInstanceId = before.scope.thread?.providerInstanceId;
+  if (before.caller.activeRunId !== null) {
+    if (after.caller.activeRunId === before.caller.activeRunId) return true;
+    // A background subagent launched during `before.caller.activeRunId` keeps acting after that
+    // root run settles; `pendingBackgroundTasks` is hidden while an active run exists.
+    return (
+      after.caller.activeRunId === null &&
+      after.caller.latestRunId === before.caller.activeRunId &&
+      (after.caller.pendingBackgroundTasks ?? []).some(
+        (task) => task.kind === "subagent" && task.providerInstanceId === providerInstanceId,
+      )
+    );
+  }
+  const beforeTaskIds = new Set(
+    (before.caller.pendingBackgroundTasks ?? [])
+      .filter((task) => task.kind === "subagent" && task.providerInstanceId === providerInstanceId)
+      .map((task) => task.taskId),
+  );
+  return (after.caller.pendingBackgroundTasks ?? []).some(
+    (task) =>
+      task.kind === "subagent" &&
+      task.providerInstanceId === providerInstanceId &&
+      beforeTaskIds.has(task.taskId),
+  );
+}
+
 /** Runtime JSON schemas come from the plugin SDK; access declarations remain host-owned. */
 export function toolRegistration(
   definition: IntegrationProviderTool,
-  isAvailable: (name: string) => boolean,
+  probe: IntegrationToolAvailabilityProbe,
 ) {
+  const invokeTool = (payload: unknown, beforeWriteCaller?: Caller) =>
+    Effect.withFiber((fiber) => {
+      const invocation = Context.getUnsafe(
+        fiber.context,
+        McpInvocationContext.McpInvocationContext,
+      );
+      return Effect.gen(function* () {
+        const threadId = invocation.thread?.threadId;
+        const clientSessionId = invocation.client?.sessionId;
+        const rejectSession = (detail: string) =>
+          traceIntegrationToolRejection({
+            transport: "mcp",
+            threadId,
+            clientSessionId,
+            toolName: definition.name,
+            canonicalName: definition.name,
+            reason: "session_unavailable",
+            detail,
+          }).pipe(
+            Effect.as(
+              mcpToolErrorResult(
+                "integration_tool_unavailable",
+                describeUnavailableIntegrationTool({
+                  toolName: definition.name,
+                  reason: "session_unavailable",
+                  detail,
+                }),
+              ),
+            ),
+          );
+        if (!canUseIntegrationMcpTools(invocation)) {
+          return yield* rejectSession("This MCP credential cannot invoke plugin tools.");
+        }
+        const expectedServiceEnvironment = definition.readOnly
+          ? undefined
+          : Integrations.getIntegrationRegistryOptional()?.toolServiceEnvironmentSync?.(
+              definition.name,
+            )?.id;
+        const gate = yield* gateIntegrationToolAvailability({
+          transport: "mcp",
+          threadId,
+          clientSessionId,
+          toolName: definition.name,
+          checkAvailability: probe.checkSync,
+          awaitAvailability: probe.awaitAvailable,
+        });
+        if (!gate.available) {
+          return mcpToolErrorResult(gate.code, gate.text);
+        }
+        if (gate.waited) {
+          if (
+            invocation.expiresAt !== undefined &&
+            (yield* Clock.currentTimeMillis) >= invocation.expiresAt
+          ) {
+            return yield* rejectSession("This MCP credential expired while waiting for the tool.");
+          }
+          if (invocation.revalidate !== undefined) {
+            const fresh = yield* invocation.revalidate();
+            if (
+              fresh === undefined ||
+              !canUseIntegrationMcpTools(fresh) ||
+              (!definition.readOnly && !canApproveMcpPluginWrite(fresh))
+            ) {
+              return yield* rejectSession("This MCP credential is no longer valid.");
+            }
+          }
+          if (beforeWriteCaller !== undefined) {
+            const afterWriteCaller = yield* loadCaller();
+            yield* assertLiveCaller(afterWriteCaller);
+            if (!sameAuthorizingRunOrTask(beforeWriteCaller, afterWriteCaller)) {
+              return yield* new OrchestratorMcpFailure({
+                code: "parent_not_active",
+                message: "The calling provider no longer owns an active thread run.",
+              });
+            }
+          }
+        }
+        // Harness gives this bearer only to its managed provider runtime (which enforces the
+        // selected task mode before issuing an MCP write call) or a full-access outside MCP
+        // client. The write wrapper enforces that boundary before reaching here.
+        const outcome = yield* invokeGatedIntegrationTool({
+          transport: "mcp",
+          threadId,
+          clientSessionId,
+          toolName: definition.name,
+          canonicalName: gate.canonicalName ?? definition.name,
+          invoke: (signal) =>
+            Integrations.getIntegrationRegistry().invokeTool(
+              definition.name,
+              payload,
+              integrationToolInvocationContext({
+                signal,
+                writeApproved: !definition.readOnly,
+                expectedServiceEnvironment,
+              }),
+            ),
+        });
+        if (!outcome.ok) {
+          return mcpToolErrorResult(outcome.failure.code, outcome.failure.text);
+        }
+        return new McpSchema.CallToolResult({
+          isError: false,
+          structuredContent: outcome.value,
+          content: [{ type: "text", text: outcome.serialized }],
+        });
+      });
+    });
+
   const registration = {
     tool: new McpSchema.Tool({
       name: definition.name,
@@ -76,77 +214,30 @@ export function toolRegistration(
     }),
     annotations: Context.make(
       McpSchema.EnabledWhen,
-      () => invocationCanUseIntegrations() && isAvailable(definition.name),
+      () =>
+        invocationCanUseIntegrations() &&
+        isToolDisclosable(checkIntegrationToolAvailabilitySync(definition.name, probe.checkSync)),
     ),
-    handle: (payload: unknown) =>
-      Effect.withFiber((fiber) => {
-        const invocation = Context.getUnsafe(
-          fiber.context,
-          McpInvocationContext.McpInvocationContext,
-        );
-        return canUseIntegrationMcpTools(invocation) && isAvailable(definition.name)
-          ? Effect.tryPromise({
-              try: (signal) =>
-                Integrations.getIntegrationRegistry().invokeTool(
-                  definition.name,
-                  payload,
-                  integrationToolInvocationContext(definition, signal),
-                ),
-              catch: (cause) => new IntegrationToolInvocationError({ cause }),
-            })
-          : Effect.fail(
-              new IntegrationToolInvocationError({
-                cause: new IntegrationToolUnavailableError("Integration tool is unavailable."),
-              }),
-            );
-      }).pipe(
-        Effect.map(
-          (value) =>
-            new McpSchema.CallToolResult({
-              isError: false,
-              structuredContent: value,
-              content: [{ type: "text", text: JSON.stringify(value) }],
-            }),
-        ),
-        Effect.catchCause((cause) =>
-          Effect.logWarning("integration tool invocation failed", {
-            toolName: definition.name,
-          }).pipe(Effect.andThen(Effect.failCause(cause))),
-        ),
-        Effect.catch((error) => {
-          const failure = describeIntegrationToolFailure(error.cause);
-          return Effect.succeed(
-            new McpSchema.CallToolResult({
-              isError: true,
-              structuredContent: { error: failure.code },
-              content: [{ type: "text", text: failure.text }],
-            }),
-          );
-        }),
-      ),
   };
   return {
     tool: registration.tool,
     annotations: registration.annotations,
     handler: definition.readOnly
-      ? McpToolAccess.reads(registration.handle)
-      : McpToolAccess.writesWithCapability((payload: unknown) =>
-          McpInvocationContext.McpInvocationContext.pipe(
-            Effect.flatMap((scope) =>
-              scope.thread !== undefined || scope.client?.access === "full-access"
-                ? registration.handle(payload)
-                : Effect.fail(
-                    new OrchestratorMcpFailure({
-                      code: "capability_denied",
-                      message:
-                        "Plugin writes require a full-access outside MCP client or approval through a T3-launched provider.",
-                    }),
-                  ),
-            ),
-          ),
+      ? McpToolAccess.reads((payload: unknown) => invokeTool(payload))
+      : McpToolAccess.writesWithCapability((payload: unknown, caller) =>
+          canApproveMcpPluginWrite(caller.scope)
+            ? invokeTool(payload, caller)
+            : Effect.fail(
+                new OrchestratorMcpFailure({
+                  code: "capability_denied",
+                  message:
+                    "Plugin writes require a full-access outside MCP client or approval through a T3-launched provider.",
+                }),
+              ),
         ),
   };
 }
 
-export const activeToolAvailable = (name: string) =>
-  Boolean(Integrations.getIntegrationRegistryOptional()?.isToolAvailableSync(name));
+export const activeToolAvailability = createRegistryAvailabilityProbe(
+  Integrations.getIntegrationRegistryOptional,
+);

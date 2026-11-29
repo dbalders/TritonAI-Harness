@@ -36,6 +36,14 @@ export type DraftActionMenuId =
   | "project-settings"
   | "discard";
 
+export function isRightClickContextMenu(
+  event: Pick<MouseEvent, "button" | "ctrlKey"> & Partial<Pick<PointerEvent, "pointerType">>,
+): boolean {
+  return (
+    event.pointerType !== "touch" && (event.button === 2 || (event.button === 0 && event.ctrlKey))
+  );
+}
+
 export function buildDraftActionMenuItems(options: {
   readonly hasPath: boolean;
   readonly hasBranch: boolean;
@@ -70,6 +78,7 @@ export function buildDraftActionMenuItems(options: {
 export interface ThreadActionMenuState {
   readonly canOperate: boolean;
   readonly canFind?: boolean;
+  readonly hideThreadLink?: boolean;
   readonly branch: string | null;
   readonly projectFilter: {
     readonly label: string;
@@ -234,7 +243,9 @@ export function buildThreadActionMenuItems(
         ...(state.branch
           ? [{ id: "copy-branch" as const, label: "Branch", icon: "git-branch" }]
           : []),
-        { id: "copy-thread", label: "Thread", icon: "message-square" },
+        ...(state.hideThreadLink
+          ? []
+          : [{ id: "copy-thread" as const, label: "Thread", icon: "message-square" }]),
         { id: "copy-thread-id", label: "Thread ID", icon: "hash" },
       ],
     },

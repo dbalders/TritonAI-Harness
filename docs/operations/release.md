@@ -8,9 +8,9 @@ exact verified Harness assets.
 
 ## Plugin channel membership
 
-Requests to use the latest Plugins release authorize updating the source pin, versions, and
-digests for plugins already selected for that channel. Preserve the existing plugin IDs and
-channel membership during those updates.
+Requests to use the latest Plugins release authorize updating the pinned Plugins source commit for
+the plugins already selected for that channel. Preserve the existing plugin IDs and channel
+membership during those updates.
 
 Never regenerate Stable's selection from the Nightly catalog or all available plugins. A plugin's
 absence from Stable is intentional unless David explicitly directs otherwise.
@@ -86,7 +86,7 @@ The workflow:
 3. runs `vp check`, typecheck, and the full test suite;
 4. builds a Linux `node-pty` binary for the packaged Windows WSL backend;
 5. validates the reviewed plugin catalog from the exact Harness source;
-6. prepares that digest-bound production composition with the Harness-owned producer;
+6. prepares the pinned production plugin composition with the Harness-owned producer;
 7. aligns package versions in the isolated build checkout;
 8. authenticates the Windows runner through GitHub OIDC;
 9. builds and signs the Windows x64 NSIS Harness artifact, then verifies its publisher and timestamp;
@@ -217,9 +217,10 @@ gh workflow run nightly.yml --ref main -f publish=true
 
 The daily check is at **08:17 UTC**: about **01:17 Pacific daylight time / 00:17 Pacific standard
 time**. GitHub can delay scheduled jobs. Scheduled builds require repository variable
-`TRITONAI_NIGHTLY_ENABLED=1`; unset it or set it to `0` to pause them. An unchanged source commit
-is skipped based on the last published nightly's resolved tag commit. Manual runs can rebuild
-an unchanged commit. Pushes to the implementation branch run verification only.
+`TRITONAI_NIGHTLY_ENABLED=1`; unset it or set it to `0` to pause them. Scheduled runs skip only when
+both the Harness `main` commit and the `TritonAI-Plugins` `main` commit match the last published
+nightly's resolved tag commit and recorded `Plugins commit:` footer. Manual runs can rebuild
+unchanged commits. Pushes to the implementation branch run verification only.
 
 Naming follows upstream T3 Code: `vNEXT_PATCH-nightly.YYYYMMDD.RUN_NUMBER`, with UTC date and the
 GitHub run number. Because downstream package metadata can lag publication, CI uses the latest
@@ -230,10 +231,12 @@ example, stable `v0.3.3` produces `v0.3.4-nightly.20260912.42`, never stable `v0
 
 The exact Harness source commit owns the nightly plugin catalog at
 `config/managed-plugin-catalog.nightly.json`, the composition producer, and Mac finalizer.
-The stable workflow reads `config/managed-plugin-catalog.json`. Each reviewed catalog pins the
-Plugins ref, commit, package IDs, versions, and digests. Preparation happens before provider
-validation; validation runs on a separate runner without signing or publication credentials.
-Packaging consumes that immutable snapshot and its validation receipt.
+The stable workflow reads `config/managed-plugin-catalog.json`. Each catalog pins the Plugins
+repository, commit SHA, and approved plugin IDs for that channel; Nightly additionally tracks
+`refs/heads/main` with `--follow-ref` during scheduled and dispatched Nightly runs (while PR CI
+stays on the pinned Nightly commit). Preparation happens before provider validation; validation runs
+on a separate runner without signing or publication credentials. Packaging consumes that staged
+composition and its validation receipt.
 
 Required repository secrets (values are never committed):
 
@@ -370,19 +373,20 @@ Shared stable/nightly repository secrets:
 - `NIGHTLY_APPLE_API_KEY`, `NIGHTLY_APPLE_API_KEY_ID`, and `NIGHTLY_APPLE_API_ISSUER`: notarization
   credentials. The historical secret names are shared; they do not select the runtime release track.
 
-To promote a tested nightly composition, update the stable catalog to those exact reviewed
-Plugins source and package digests. Stable builds still use their own exact Harness source,
-including its finalizer, and run all release gates.
+To promote a tested nightly composition, update `config/managed-plugin-catalog.json` to that
+reviewed Plugins commit (preserving Stable's approved plugin ID list unless promoting a plugin was
+explicitly approved). Stable builds still use their own exact Harness source, including its
+finalizer, and run all release gates.
 
-The reviewed Harness catalog is the production plugin selection authority. Its preparation
-step verifies that the catalog's Plugins ref resolves to the catalog's exact commit before staging
-the approved bytes. A preparation job uploads that exact composition before any provider code
-executes. A second, credential-free runner validates the immutable composition and emits a receipt
-binding its source, contents, and exact configuration. The Windows build consumes those two
-artifacts on a third fresh runner, verifies the receipt, and packages the composition without
-executing provider code. The final proof manifest is a required release asset. Because the
-composition is embedded in each Harness artifact, users who update Harness directly receive the
-same managed plugins without running TritonAI Installer.
+The reviewed Harness catalog is the production plugin selection authority. Its preparation step
+verifies the catalog's Plugins commit before staging the selected plugins. A preparation job uploads
+that staged composition before any provider code executes. A second, credential-free runner
+validates plugin configuration and emits a receipt binding the composition metadata (source,
+selected plugin IDs, names, and versions) and exact configuration. The build jobs consume those two
+artifacts on fresh runners, verify the receipt, and package the composition without executing
+provider code. The final composition manifest (bound to the final DMG/EXE sha512) is a required
+release asset. Because the composition is embedded in each Harness artifact, users who update
+Harness directly receive the same managed plugins without running TritonAI Installer.
 
 ## Moving the repositories to the UCSD organization
 
@@ -491,7 +495,7 @@ Before declaring the Harness release ready for Installer consumption:
    For macOS, inspect both the main app and `TritonAI Harness Helper.app` with
    `codesign -d --entitlements :-` and require
    `com.apple.security.device.audio-input=true` before notarization.
-4. Confirm the managed-plugin proof matches the Harness catalog's exact Plugins commit, package selection, and file digests.
+4. Confirm the managed-plugin composition manifest matches the Harness catalog's exact Plugins commit, plugin selection, and final artifact checksum binding.
 5. Run packaged-app regression with an isolated profile, including first launch, provider startup,
    preview tools, managed plugins, and update presentation.
 6. Confirm version-skew UI never offers a remote public-package update action.
@@ -503,8 +507,8 @@ Only after these checks should the Installer vendor and publish the Harness asse
 
 - **Draft gate fails:** confirm the exact tag has an existing unpublished release and that nobody
   published it early.
-- **Plugin pin check fails:** verify the selected Harness catalog's Plugins ref still resolves
-  to its stated commit and the staged package digests match.
+- **Plugin pin check fails:** verify the selected Harness catalog's Plugins commit exists on the
+  canonical repository and the staged plugin IDs match the catalog.
 - **Windows signing fails:** verify every Azure value and the expected publisher Common Name.
 - **WSL backend artifact is missing:** rerun the Linux `node-pty` prerequisite and do not bypass the
   Windows build dependency.

@@ -55,7 +55,10 @@ export const makeInMemoryStdio = Effect.fn("makeInMemoryStdio")(function* () {
 const STDERR_TAIL_MAX_CHARS = 8_192;
 const STDERR_EXCERPT_MAX_CHARS = 512;
 // `Error: …`, `TypeError: …`, `Error [ERR_MODULE_NOT_FOUND]: …`, `error: …`, `ERROR: …`, `fatal: …`
-const ERROR_LINE_PATTERN = /^(?:[a-z]*error|fatal)(?: ?\[[^\]]+\])?:\s*\S/i;
+const ERROR_LINE_PATTERN =
+  /^(?:(?:[a-z]*error|fatal)(?: ?\[[^\]]+\])?:\s*\S|memory allocation of \d+ bytes failed$)/i;
+// Rust ends panics and allocation aborts with this hint; the reason is the line before it.
+const RUST_BACKTRACE_HINT_PATTERN = /^note: run with `RUST_BACKTRACE=/;
 
 export const appendStderrTail = (current: string, chunk: string): string => {
   const next = `${current}${chunk}`;
@@ -67,7 +70,7 @@ export const stderrExcerpt = (tail: string): string | undefined => {
   const lines = NodeUtil.stripVTControlCharacters(tail)
     .split(/\r?\n/)
     .map((line) => line.trim().replace(/\s+/g, " "))
-    .filter((line) => line.length > 0);
+    .filter((line) => line.length > 0 && !RUST_BACKTRACE_HINT_PATTERN.test(line));
   const line = lines.findLast((candidate) => ERROR_LINE_PATTERN.test(candidate)) ?? lines.at(-1);
   if (line === undefined) {
     return undefined;

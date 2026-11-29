@@ -1450,7 +1450,7 @@ export const MAC_FILE_EXCLUSIONS = [
   "!**/node_modules/node-pty/prebuilds/win32-*/**/*",
   "!**/node_modules/node-pty/third_party/conpty/**/*",
 ] as const;
-// Production plugins are materialized into a verified temporary snapshot before import. Their
+// Legacy Effect v2 production plugins are staged to a temporary directory before import. Their
 // Harness-owned Effect peer is linked from app.asar.unpacked because a filesystem symlink cannot
 // traverse Electron's virtual asar filesystem. Keep the full dependency tree available beside
 // Effect so its own runtime imports resolve from that real filesystem location.

@@ -4,6 +4,8 @@ import * as NodePath from "node:path";
 import {
   bindManagedPluginCompositionToArtifacts,
   isAcceptedPluginRepository,
+  MANAGED_PLUGIN_COMPOSITION_KIND,
+  MANAGED_PLUGIN_COMPOSITION_VERSION,
   managedPluginProofFileName,
   managedPluginProofInputFileName,
   type ManagedPluginComposition,
@@ -36,8 +38,8 @@ export async function finalizeManagedPluginProof(options: {
     await NodeFSP.readFile(inputPath, "utf8"),
   ) as ManagedPluginComposition;
   if (
-    composition.version !== 1 ||
-    composition.kind !== "tritonai-harness-plugin-composition" ||
+    composition.version !== MANAGED_PLUGIN_COMPOSITION_VERSION ||
+    composition.kind !== MANAGED_PLUGIN_COMPOSITION_KIND ||
     !isAcceptedPluginRepository(composition.source?.repository) ||
     !Array.isArray(composition.packages) ||
     composition.packages.length === 0
