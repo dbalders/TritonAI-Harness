@@ -28,6 +28,8 @@ export const ptBR: Messages = {
     downloadForMac: "Baixar para macOS",
     downloadForWindows: "Baixar para Windows",
     downloadForLinux: "Baixar para Linux",
+    downloadForIos: "Baixar para iOS",
+    downloadForAndroid: "Baixar para Android",
     sourceLink: "Roube nosso código (legalmente)",
     alsoOnPhone: "Também no seu celular:",
     screenshotAlt:
@@ -58,7 +60,7 @@ export const ptBR: Messages = {
     gitPoints: [
       "Títulos e descrições de PR gerados automaticamente",
       "Revisão do diff inline antes do push",
-      "PRs em rascunho, stacks de PRs e amend",
+      "PRs em rascunho, stacks de PRs e atualização de PRs",
       "Funciona com a sua autenticação atual do GitHub",
     ],
     openTitle: "Se não gostar de algo, faça um fork.",
@@ -75,7 +77,7 @@ export const ptBR: Messages = {
     browseSource: "Ver o código",
     ctaTitle: "Seus agentes merecem mais do que um terminal.",
     ctaSub:
-      "O TritonAI Harness é gratuito, open source e rápido. Instale, conecte a assinatura que você já tem e deixe seus agentes trabalharem.",
+      "O TritonAI Harness é gratuito, open source e rápido. Instale, conecte o provedor que você já paga para usar e coloque seus agentes para trabalhar.",
     otherPlatforms: "Outras plataformas",
   },
   download: {

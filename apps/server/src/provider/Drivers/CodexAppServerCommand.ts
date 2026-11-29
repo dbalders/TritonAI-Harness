@@ -236,7 +236,10 @@ export const resolveCodexAppServerCommand = Effect.fn("resolveCodexAppServerComm
       ? { ...hostEnvironment, ...options.env }
       : options.env;
     const resolveExecutable = yield* SpawnExecutableResolution;
-    const resolvedCommand = resolveExecutable(command, platform, effectiveEnvironment) ?? command;
+    const resolvedCommand =
+      (yield* Effect.promise(async () =>
+        resolveExecutable(command, platform, effectiveEnvironment),
+      )) ?? command;
     const architecture = yield* HostProcessArchitecture;
     const available = yield* CodexNativeExecutableAvailability;
     const detectPnpmOwnership = yield* CodexPnpmOwnershipDetection;

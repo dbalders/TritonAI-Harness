@@ -7,6 +7,7 @@ import {
   Architecture as HostProcessArchitecture,
   Platform as HostProcessPlatform,
 } from "@t3tools/shared/HostProcess";
+import { isCiEnvironment, isDoNotTrackSet } from "@t3tools/shared/otelEnvironment";
 import type { ClientOs } from "@t3tools/contracts";
 import * as Config from "effect/Config";
 import * as Context from "effect/Context";
@@ -26,11 +27,13 @@ import packageJson from "../../package.json" with { type: "json" };
 import * as ServerConfig from "../config.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
-import { getAnonymousInstallId } from "./Identify.ts";
+import { getAnonymousInstallId, type TelemetryOwner } from "./Identify.ts";
 
 interface BufferedAnalyticsEvent {
   readonly event: string;
   readonly properties: Readonly<Record<string, PlausiblePropertyValue>>;
+  /** Sent without the install ID, so it links to nothing else. */
+  readonly anonymous?: true;
 }
 
 const PLAUSIBLE_EVENTS_ENDPOINT = "https://tritonai-analytics.ucsd.edu/api/event";
@@ -103,7 +106,7 @@ const TelemetryEnvConfig = Config.all({
   plausibleSiteId: Config.String("TRITONAI_PLAUSIBLE_SITE_ID").pipe(
     Config.withDefault(PLAUSIBLE_SITE_ID),
   ),
-  enabled: Config.Boolean("T3CODE_TELEMETRY_ENABLED").pipe(Config.withDefault(true)),
+  enabled: Config.Boolean("T3CODE_TELEMETRY_ENABLED").pipe(Config.option),
   maxBufferedEvents: Config.Number("T3CODE_TELEMETRY_MAX_BUFFERED_EVENTS").pipe(
     Config.withDefault(1_000),
   ),
@@ -157,14 +160,28 @@ function toPlausibleProperties(
 export class AnalyticsService extends Context.Service<
   AnalyticsService,
   {
-    /** Record an anonymous event for best-effort buffered delivery. */
+    /**
+     * Record an allow-listed event for best-effort buffered Plausible delivery. Whether the
+     * event was queued to send; false when telemetry is off or the event is not allow-listed.
+     * An `anonymous` event is sent without the install ID.
+     */
     readonly record: (
       event: string,
       properties?: Readonly<Record<string, unknown>>,
-    ) => Effect.Effect<void>;
+      options?: { readonly anonymous?: boolean },
+    ) => Effect.Effect<boolean>;
 
     /** Best-effort bounded flush of currently queued telemetry events. */
     readonly flush: Effect.Effect<void>;
+
+    /**
+     * Upstream reports install owners (T3 Connect accounts and client devices). TritonAI
+     * Harness sends only allow-listed product events to Plausible, so owners are never sent.
+     */
+    readonly recordOwners: (
+      owners: ReadonlyArray<TelemetryOwner>,
+      observedBy: "server" | "client",
+    ) => Effect.Effect<void>;
   }
 >()("t3/telemetry/AnalyticsService") {}
 
@@ -198,8 +215,14 @@ const makeWithOptions = Effect.fn("AnalyticsService.makeWithOptions")(function* 
   const telemetryConfig = yield* TelemetryEnvConfig;
   const policy = yield* Effect.serviceOption(ManagedPolicy.ManagedPolicy);
   const environment = yield* HostProcess.Environment;
+  // CI runners do not report usage unless they opt in explicitly.
+  const enabledAtStartup = Option.getOrElse(
+    telemetryConfig.enabled,
+    () => !isCiEnvironment(environment),
+  );
   const telemetryEnabled = () =>
-    telemetryConfig.enabled &&
+    enabledAtStartup &&
+    !isDoNotTrackSet(environment) &&
     environment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING !== "1" &&
     environment.T3CODE_TELEMETRY_ENABLED !== "false" &&
     (Option.isNone(policy) || ManagedPolicy.deniedBy(policy.value, "telemetry") === undefined);
@@ -230,6 +253,7 @@ const makeWithOptions = Effect.fn("AnalyticsService.makeWithOptions")(function* 
   const enqueueBufferedEvent = (
     event: string,
     properties: Readonly<Record<string, PlausiblePropertyValue>>,
+    anonymous: boolean,
   ) =>
     Ref.modify(bufferRef, (current) => {
       const appended = [
@@ -237,6 +261,7 @@ const makeWithOptions = Effect.fn("AnalyticsService.makeWithOptions")(function* 
         {
           event,
           properties,
+          ...(anonymous ? { anonymous: true as const } : {}),
         } satisfies BufferedAnalyticsEvent,
       ];
 
@@ -258,25 +283,31 @@ const makeWithOptions = Effect.fn("AnalyticsService.makeWithOptions")(function* 
     event: BufferedAnalyticsEvent,
   ) {
     if (!telemetryEnabled()) return;
-    installId ??= yield* readInstallId;
+    if (event.anonymous !== true) installId ??= yield* readInstallId;
 
     const payload = {
       domain: telemetryConfig.plausibleSiteId,
       name: event.event,
       url: eventUrl,
-      props: {
-        ...event.properties,
-        platform: hostPlatform,
-        wsl: Option.isSome(telemetryConfig.wslDistroName),
-        arch: hostArchitecture,
-        version: packageJson.version,
-        clientType,
-        serverOs: serverOsFromNodePlatform(hostPlatform),
-        serverArch: hostArchitecture,
-        serverAppVersion: packageJson.version,
-        serverMode: serverConfig.mode,
-        ...(Option.isSome(installId) ? { aid: installId.value } : {}),
-      },
+      // An anonymous event carries only its own properties and the version.
+      props:
+        event.anonymous === true
+          ? { ...event.properties, version: packageJson.version }
+          : {
+              ...event.properties,
+              platform: hostPlatform,
+              wsl: Option.isSome(telemetryConfig.wslDistroName),
+              arch: hostArchitecture,
+              version: packageJson.version,
+              clientType,
+              serverOs: serverOsFromNodePlatform(hostPlatform),
+              serverArch: hostArchitecture,
+              serverAppVersion: packageJson.version,
+              serverMode: serverConfig.mode,
+              ...(installId !== undefined && Option.isSome(installId)
+                ? { aid: installId.value }
+                : {}),
+            },
     };
 
     yield* HttpClientRequest.post(telemetryConfig.plausibleEventsEndpoint).pipe(
@@ -338,23 +369,30 @@ const makeWithOptions = Effect.fn("AnalyticsService.makeWithOptions")(function* 
   const flush: AnalyticsService["Service"]["flush"] = flushAttempt.pipe(Effect.asVoid);
 
   const record: AnalyticsService["Service"]["record"] = Effect.fn("AnalyticsService.record")(
-    function* (event, properties) {
-      if (!telemetryEnabled()) return;
+    function* (event, properties, options) {
+      if (!telemetryEnabled()) return false;
 
       const plausibleProperties = toPlausibleProperties(event, properties);
-      if (plausibleProperties === null) return;
+      if (plausibleProperties === null) return false;
 
-      const enqueueResult = yield* enqueueBufferedEvent(event, plausibleProperties);
+      const enqueueResult = yield* enqueueBufferedEvent(
+        event,
+        plausibleProperties,
+        options?.anonymous === true,
+      );
       if (enqueueResult.dropped) {
         yield* Effect.logDebug("analytics buffer full; dropping oldest event", {
           size: enqueueResult.size,
           incomingEvent: event,
         });
       }
+      return true;
     },
   );
 
-  if (telemetryConfig.enabled) {
+  const recordOwners: AnalyticsService["Service"]["recordOwners"] = () => Effect.void;
+
+  if (enabledAtStartup) {
     yield* Effect.addFinalizer(() => flush);
 
     yield* Effect.gen(function* () {
@@ -370,7 +408,7 @@ const makeWithOptions = Effect.fn("AnalyticsService.makeWithOptions")(function* 
     }).pipe(Effect.forkScoped);
   }
 
-  return AnalyticsService.of({ record, flush });
+  return AnalyticsService.of({ record, flush, recordOwners });
 });
 
 const make = makeWithOptions();

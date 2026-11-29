@@ -57,6 +57,7 @@ const STDERR_EXCERPT_MAX_CHARS = 512;
 // `Error: …`, `TypeError: …`, `Error [ERR_MODULE_NOT_FOUND]: …`, `error: …`, `ERROR: …`, `fatal: …`
 const ERROR_LINE_PATTERN =
   /^(?:(?:[a-z]*error|fatal)(?: ?\[[^\]]+\])?:\s*\S|memory allocation of \d+ bytes failed$)/i;
+const EXIT_SUMMARY_PATTERN = /\b(?:exit status|exit code|exited with code)\s+\d+\.?$/i;
 // Rust ends panics and allocation aborts with this hint; the reason is the line before it.
 const RUST_BACKTRACE_HINT_PATTERN = /^note: run with `RUST_BACKTRACE=/;
 
@@ -71,13 +72,25 @@ export const stderrExcerpt = (tail: string): string | undefined => {
     .split(/\r?\n/)
     .map((line) => line.trim().replace(/\s+/g, " "))
     .filter((line) => line.length > 0 && !RUST_BACKTRACE_HINT_PATTERN.test(line));
-  const line = lines.findLast((candidate) => ERROR_LINE_PATTERN.test(candidate)) ?? lines.at(-1);
+  const errorIndex = lines.findLastIndex((candidate) => ERROR_LINE_PATTERN.test(candidate));
+  const lineIndex =
+    errorIndex === -1 || EXIT_SUMMARY_PATTERN.test(lines.at(-1) ?? "")
+      ? lines.length - 1
+      : errorIndex;
+  const line = lines[lineIndex];
   if (line === undefined) {
     return undefined;
   }
-  return line.length <= STDERR_EXCERPT_MAX_CHARS
-    ? line
-    : `${line.slice(0, STDERR_EXCERPT_MAX_CHARS - 1)}…`;
+  // Wrappers can print the actual failure before their generic exit-status summary.
+  const excerpt = EXIT_SUMMARY_PATTERN.test(line)
+    ? lines.slice(Math.max(0, lineIndex - 2), lineIndex + 1).join(" | ")
+    : line;
+  if (excerpt.length <= STDERR_EXCERPT_MAX_CHARS) {
+    return excerpt;
+  }
+  return excerpt !== line
+    ? `…${excerpt.slice(-(STDERR_EXCERPT_MAX_CHARS - 1))}`
+    : `${excerpt.slice(0, STDERR_EXCERPT_MAX_CHARS - 1)}…`;
 };
 
 export const makeStderrTail = Effect.fn("makeStderrTail")(function* (

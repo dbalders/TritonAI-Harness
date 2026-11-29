@@ -4,6 +4,8 @@ import {
   connectReachabilityHelpUrl,
   type EnvironmentConnectReachability,
   formatConnectReachable,
+  TRITONAI_APP_BASE_NAME,
+  TRITONAI_CONNECT_NAME,
 } from "@t3tools/contracts";
 import { readTailscaleExitNode, type TailscaleExitNode } from "@t3tools/tailscale";
 import * as Clock from "effect/Clock";
@@ -17,7 +19,8 @@ import * as Ref from "effect/Ref";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as SynchronizedRef from "effect/SynchronizedRef";
-import { HttpClient } from "effect/http";
+import * as Schema from "effect/Schema";
+import { HttpClient, HttpClientResponse } from "effect/http";
 import { ChildProcessSpawner } from "effect/process";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
@@ -31,6 +34,10 @@ const TUNNEL_EDGE_PORT = 7844;
 const EDGE_CONNECT_TIMEOUT = Duration.seconds(5);
 const ENDPOINT_REQUEST_TIMEOUT = Duration.seconds(10);
 const ERROR_BODY_READ_TIMEOUT = Duration.seconds(2);
+// An IP literal, so the answer does not come from this machine's DNS, over HTTPS because
+// some networks intercept port 53.
+const PUBLIC_DNS_OVER_HTTPS = "https://1.1.1.1/dns-query";
+const PUBLIC_DNS_TIMEOUT = Duration.seconds(5);
 // cloudflared registers several connections within a few seconds; they are one change.
 const READINESS_CHANGE_DEBOUNCE = Duration.seconds(3);
 // Readiness changes miss failures and recoveries past cloudflared (DNS, origin, edge errors).
@@ -43,7 +50,12 @@ const DEAD_CONNECTOR_RESTART_AFTER_MAX = Duration.hours(1);
 
 export type EndpointProbe =
   | { readonly kind: "status"; readonly status: number; readonly cloudflareError?: string }
-  | { readonly kind: "dns_failed" | "timeout" | "network_error" };
+  | {
+      readonly kind: "dns_failed";
+      /** Whether public DNS has the name; absent when it could not be asked. */
+      readonly existsPublicly?: boolean;
+    }
+  | { readonly kind: "timeout" | "network_error" };
 
 /** Everything one check learned. `null` means that step did not run. */
 export interface ReachabilityFacts {
@@ -74,21 +86,21 @@ export function classifyReachability(
     fix: string,
     hint: string | null = null,
   ): Unreachable => ({ status: "unreachable", checkedAt, cause, reason, hint, fix });
-  const restart = "Restart T3 Code. If it stays, run `t3 connect` again.";
+  const restart = `Restart ${TRITONAI_APP_BASE_NAME}. If it stays, run \`t3 connect\` again.`;
 
   if (!facts.managedTunnelConfigured) {
     // A running server reads the link `t3 connect` stores only at startup.
     return fail(
       "not_linked",
-      "The server has not set up a T3 Connect tunnel.",
-      "Run `t3 connect`, then restart T3 Code so it applies the link.",
+      `The server has not set up a ${TRITONAI_CONNECT_NAME} tunnel.`,
+      `Run \`t3 connect\`, then restart ${TRITONAI_APP_BASE_NAME} so it applies the link.`,
     );
   }
   if (connector === null) {
     return fail(
       "connector_not_running",
       "The tunnel client (cloudflared) is not running.",
-      "Restart T3 Code. If it stays down, check the server log for relay client errors.",
+      `Restart ${TRITONAI_APP_BASE_NAME}. If it stays down, check the server log for relay client errors.`,
     );
   }
   const status = endpoint?.kind === "status" ? endpoint.status : null;
@@ -121,7 +133,7 @@ export function classifyReachability(
     return fail(
       "origin_unreachable",
       "The tunnel is up, but it cannot reach the T3 server on this machine.",
-      "Restart T3 Code so the tunnel uses the port the server listens on.",
+      `Restart ${TRITONAI_APP_BASE_NAME} so the tunnel uses the port the server listens on.`,
     );
   }
   if (endpoint === null || connector.readyConnections === 0) {
@@ -141,33 +153,58 @@ export function classifyReachability(
       restart,
     );
   }
+  if (status === 530 && cloudflareError === "1016") {
+    return fail(
+      "dns_failed",
+      `The ${TRITONAI_CONNECT_NAME} address no longer points to this machine's tunnel (Cloudflare error 1016). ${TRITONAI_CONNECT_NAME} may have removed this environment.`,
+      `Link this environment again. Turn ${TRITONAI_CONNECT_NAME} off and on in Settings > Sharing & access, or run \`t3 connect link\` and then restart ${TRITONAI_APP_BASE_NAME}.`,
+    );
+  }
   if (status !== null) {
     const code = cloudflareError === undefined ? "" : ` (Cloudflare error ${cloudflareError})`;
     return fail(
       "unexpected_response",
-      `The T3 Connect address answered with HTTP ${status}${code}.`,
+      `The ${TRITONAI_CONNECT_NAME} address answered with HTTP ${status}${code}.`,
       restart,
     );
   }
-  return endpoint.kind === "dns_failed"
-    ? fail(
+  if (endpoint.kind === "dns_failed") {
+    // A lookup made before the relay published the record leaves a cached "not found"
+    // for the zone's negative TTL (30 minutes).
+    if (endpoint.existsPublicly === true) {
+      return fail(
         "dns_failed",
-        "The T3 Connect address does not resolve from this machine.",
-        "Check the DNS settings on this machine or its VPN.",
-        exitNodeHint(exitNode),
-      )
-    : fail(
-        "timeout",
-        "The T3 Connect address did not answer from this machine.",
-        "Check the network, VPN, or proxy on this machine.",
+        `The ${TRITONAI_CONNECT_NAME} address resolves in public DNS, but this network's DNS still has an old cached answer that it does not exist.`,
+        "Wait. The cached answer usually clears within about 30 minutes.",
         exitNodeHint(exitNode),
       );
+    }
+    if (endpoint.existsPublicly === false) {
+      return fail(
+        "dns_failed",
+        `The ${TRITONAI_CONNECT_NAME} address is missing from public DNS. The relay did not publish it.`,
+        restart,
+      );
+    }
+    return fail(
+      "dns_failed",
+      `The ${TRITONAI_CONNECT_NAME} address does not resolve from this machine.`,
+      "Check the DNS settings on this machine or its VPN.",
+      exitNodeHint(exitNode),
+    );
+  }
+  return fail(
+    "timeout",
+    `The ${TRITONAI_CONNECT_NAME} address did not answer from this machine.`,
+    "Check the network, VPN, or proxy on this machine.",
+    exitNodeHint(exitNode),
+  );
 }
 
 /** The loud diagnosis the CLI prints and the server logs. */
 export function formatReachabilityFailure(result: Unreachable): string {
   return [
-    "✕ T3 Connect is NOT reachable from other devices",
+    `✕ ${TRITONAI_CONNECT_NAME} is NOT reachable from other devices`,
     `  ${result.reason}`,
     ...(result.hint ? [`  ${result.hint}`] : []),
     `  Fix: ${result.fix}`,
@@ -175,18 +212,25 @@ export function formatReachabilityFailure(result: Unreachable): string {
   ].join("\n");
 }
 
-function hasErrorCode(error: unknown, codes: ReadonlySet<string>): boolean {
+/** The code of a failed name lookup, or null. getaddrinfo reports more than the DNS codes, such as EBUSY. */
+function dnsLookupErrorCode(error: unknown): string | null {
   let current = error;
   for (let depth = 0; depth < 6 && typeof current === "object" && current !== null; depth++) {
-    if ("code" in current && typeof current.code === "string" && codes.has(current.code)) {
-      return true;
+    const code = "code" in current && typeof current.code === "string" ? current.code : "";
+    if (("syscall" in current && current.syscall === "getaddrinfo") || DNS_ERROR_CODES.has(code)) {
+      return code;
     }
     current = "cause" in current ? current.cause : undefined;
   }
-  return false;
+  return null;
 }
 
 const DNS_ERROR_CODES = new Set(["ENOTFOUND", "EAI_AGAIN", "EAI_NONAME"]);
+// Answers that the name does not exist, which a resolver may have cached. EAI_AGAIN means
+// the resolver did not answer. glibc behind systemd-resolved can report NXDOMAIN as EBUSY.
+const NOT_FOUND_CODES = new Set(["ENOTFOUND", "EAI_NONAME", "EBUSY"]);
+
+const DnsJsonAnswer = Schema.Struct({ Status: Schema.Number });
 
 const canOpenTcp = (host: string, port: number) =>
   Effect.callback<boolean>((resume) => {
@@ -242,6 +286,22 @@ const make = Effect.gen(function* () {
     Effect.orElseSucceed(() => null),
   );
 
+  // DNS JSON status 0 is NOERROR (the name exists, even with no A record) and 3 is NXDOMAIN.
+  const existsInPublicDns = Effect.fn("ConnectReachability.existsInPublicDns")(
+    function* (hostname: string) {
+      const response = yield* httpClient.get(PUBLIC_DNS_OVER_HTTPS, {
+        urlParams: { name: hostname, type: "A" },
+        headers: { accept: "application/dns-json" },
+      });
+      const { Status } = yield* HttpClientResponse.schemaBodyJson(DnsJsonAnswer)(response);
+      return Status === 0 ? true : Status === 3 ? false : null;
+    },
+    Effect.scoped,
+    Effect.timeoutOption(PUBLIC_DNS_TIMEOUT),
+    Effect.map(Option.getOrNull),
+    Effect.orElseSucceed(() => null),
+  );
+
   const probeEndpoint = Effect.fn("ConnectReachability.probeEndpoint")(
     function* (hostname: string) {
       const response = yield* httpClient
@@ -264,11 +324,22 @@ const make = Effect.gen(function* () {
       ) satisfies EndpointProbe;
     },
     Effect.scoped,
-    Effect.catch((error) =>
-      Effect.succeed<EndpointProbe>({
-        kind: hasErrorCode(error, DNS_ERROR_CODES) ? "dns_failed" : "network_error",
-      }),
-    ),
+    (effect, hostname) =>
+      effect.pipe(
+        Effect.catch((error) => {
+          const code = dnsLookupErrorCode(error);
+          if (code === null) return Effect.succeed<EndpointProbe>({ kind: "network_error" });
+          if (!NOT_FOUND_CODES.has(code))
+            return Effect.succeed<EndpointProbe>({ kind: "dns_failed" });
+          return existsInPublicDns(hostname).pipe(
+            Effect.map((existsPublicly): EndpointProbe =>
+              existsPublicly === null
+                ? { kind: "dns_failed" }
+                : { kind: "dns_failed", existsPublicly },
+            ),
+          );
+        }),
+      ),
   );
 
   const gatherFacts = Effect.gen(function* () {
@@ -406,7 +477,7 @@ const make = Effect.gen(function* () {
       );
     } else {
       yield* Effect.logInfo(
-        `T3 Connect is reachable from other devices. ${formatConnectReachable(result)}`,
+        `${TRITONAI_CONNECT_NAME} is reachable from other devices. ${formatConnectReachable(result)}`,
       );
     }
     return result;

@@ -1,3 +1,4 @@
+import { TRITONAI_APP_BASE_NAME } from "@t3tools/contracts";
 import {
   BUILT_IN_THEMES,
   T3_CHAT_THEME,
@@ -26,11 +27,15 @@ export const MOBILE_THEME_OPTIONS: ReadonlyArray<{
   readonly id: MobileThemeId;
   readonly label: string;
 }> = [
-  { id: DEFAULT_MOBILE_THEME_ID, label: "TritonAI Harness" },
+  { id: DEFAULT_MOBILE_THEME_ID, label: TRITONAI_APP_BASE_NAME },
   { id: "material-you", label: "Material You" },
   ...BUILT_IN_THEMES.map((theme) => ({
     id: theme.id as MobileThemeId,
-    label: theme.id === "t3-chat" ? "Harness Violet" : theme.label,
+    label:
+      theme.id === "t3-chat"
+        ? // oxlint-disable-next-line t3code/no-untranslated-copy -- a theme name, kept as-is like the shared theme names
+          "Harness Violet"
+        : theme.label,
   })),
 ];
 

@@ -33,7 +33,7 @@ const state = vi.hoisted(() => {
     refresh: vi.fn(),
     contextAtom: vi.fn(() => "help-context"),
     ask: vi.fn<(...args: unknown[]) => Promise<unknown>>(),
-    copy: vi.fn(async (_report: string, _label: string) => true),
+    copy: vi.fn(async (_report: string, _target: { readonly target: string }) => true),
     // The real hooks are atom subscriptions, so changes re-render subscribers without a parent render.
     version: 0,
     listeners,
@@ -451,7 +451,10 @@ it.each(["diagnostics", "orchestration", "operate"])(
     expect(preview(screen)).not.toContain("Protected");
     if (scope !== "operate") expect(preview(screen)).toContain("App context unavailable");
     await click(button(screen, "Copy report"));
-    expect(state.copy).toHaveBeenLastCalledWith(preview(screen), "Help report");
+    expect(state.copy).toHaveBeenLastCalledWith(
+      preview(screen),
+      expect.objectContaining({ target: "Help report" }),
+    );
     expect(state.copy.mock.calls.at(-1)?.[0]).not.toContain(privatePath);
     using createObjectURL = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:revoked-report");
     using _revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);

@@ -116,11 +116,30 @@ describe("turnDetail", () => {
       activity: null,
     },
     {
-      name: "nothing while the context is compacted",
+      name: "the context being compacted",
       entries: [
         prompt,
         command("git"),
-        work("compact", { tone: "info", sourceActivityKind: "context-compaction" }),
+        work("compact", {
+          tone: "info",
+          sourceActivityKind: "context-compaction",
+          label: "Compacting context",
+          toolLifecycleStatus: "inProgress",
+        }),
+      ],
+      activity: "Compacting context",
+    },
+    {
+      name: "nothing once the context is compacted",
+      entries: [
+        prompt,
+        command("git"),
+        work("compact", {
+          tone: "info",
+          sourceActivityKind: "context-compaction",
+          label: "Context compacted",
+          toolLifecycleStatus: "completed",
+        }),
       ],
       activity: null,
     },
@@ -131,6 +150,11 @@ describe("turnDetail", () => {
     },
   ])("names $name", ({ entries, activity }) => {
     expect(turnDetail(entries, undefined, null).activity).toBe(activity);
+  });
+
+  it("cuts a long step without splitting an emoji", () => {
+    const edit = work("edit", { itemType: "file_change", changedFiles: [`${"a".repeat(111)}😀z`] });
+    expect(turnDetail([prompt, edit], undefined, null).activity).not.toMatch(/[\uD800-\uDFFF]/u);
   });
 
   it.each<{
@@ -255,10 +279,10 @@ describe("nextTurnDetailAnnouncement", () => {
 
   it.each<{ level: ScreenReaderAnnouncements; spoken: ReadonlyArray<string> }>([
     { level: "status", spoken: [] },
-    { level: "messages", spoken: ["T3 Code: first", "T3 Code: second"] },
+    { level: "messages", spoken: ["TritonAI: first", "TritonAI: second"] },
     {
       level: "everything",
-      spoken: ["Running git", "T3 Code: first", "Reading a.ts", "T3 Code: second"],
+      spoken: ["Running git", "TritonAI: first", "Reading a.ts", "TritonAI: second"],
     },
   ])("says each message and step once at the $level level", ({ level, spoken }) => {
     expect(speak(level, turn)).toEqual(spoken);
@@ -271,7 +295,7 @@ describe("nextTurnDetailAnnouncement", () => {
         frame("Running git", [said("first")]),
         frame("Reading a.ts", [said("first"), said("second", true, true)]),
       ]),
-    ).toEqual(["T3 Code: second", "Reading a.ts"]);
+    ).toEqual(["TritonAI: second", "Reading a.ts"]);
   });
 
   it("stays silent about history loaded above the messages it knows", () => {
@@ -294,7 +318,13 @@ describe("nextTurnDetailAnnouncement", () => {
         frame(null),
         frame(null, [first, { ...said("empty", true, true), text: "<!-- note -->" }]),
       ]),
-    ).toEqual(["T3 Code: Tests pass in web. See the docs"]);
+    ).toEqual(["TritonAI: Tests pass in web. See the docs"]);
+  });
+
+  it("cuts a long message without splitting an emoji", () => {
+    const long = { ...said("long", true, true), text: `${"a".repeat(1999)}😀z` };
+    const [spoken] = speak("messages", [frame(null), frame(null, [long])]);
+    expect(spoken).not.toMatch(/[\uD800-\uDFFF]/u);
   });
 
   it("says a step again after waiting on the user", () => {

@@ -109,13 +109,15 @@ vp run dev
 
 Open the pairing URL printed by the dev runner. Use `vp run dev:desktop` for the Electron app.
 
-See the [development runbook](docs/operations/development.md) for prerequisites, isolated state, checks, and builds; the [mobile README](apps/mobile/README.md) covers native development.
+See the [development runbook](docs/operations/00_development.md) for prerequisites, isolated state, checks, and builds; the [mobile README](apps/mobile/README.md) covers native development.
 
-[Architecture](docs/internals/overview.md) · [Glossary](docs/internals/glossary.md) · [CI and operations](docs/operations/ci.md) · [Secret storage](docs/operations/secret-storage.md) · [Upstream sync](docs/tritonai-sync-automation.md)
+[Architecture](docs/internals/01_architecture.md) · [Glossary](docs/internals/00_glossary.md) · [CI and operations](docs/operations/ci.md) · [Secret storage](docs/operations/secret-storage.md) · [Upstream sync](docs/tritonai-sync-automation.md)
 
 ## About the project
 
 TritonAI Harness is created and maintained by David Balderston as a UC San Diego-focused distribution of [T3 Code](https://github.com/pingdotgg/t3code). It retains the upstream history and [MIT license](LICENSE), with TritonAI configuration, managed Codex behavior, and campus integrations maintained downstream. See the [downstream notes](docs/tritonai-downstream.md) for those differences.
+
+TritonAI Harness is an independent, unofficial project and is not affiliated with or endorsed by T3 Tools, Inc. The MIT license covers the source code only, not T3 Code's name, logos, or other branding; see [TRADEMARK.md](TRADEMARK.md).
 
 Related repositories:
 

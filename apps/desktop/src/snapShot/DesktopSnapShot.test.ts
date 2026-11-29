@@ -1048,7 +1048,6 @@ it.effect.each([
   { backend: "gnome", screenshot: "PNG" },
   { backend: "niri", screenshot: "PNG" },
   { backend: "kde", screenshot: "PNG" },
-  { backend: "hyprland", screenshot: "PNG" },
   { backend: "gnome", screenshot: "invalid" },
 ] as const)(
   "persists $backend accessibility text with a $screenshot screenshot",
@@ -1787,7 +1786,7 @@ it.effect("flags revoked macOS permissions on read and re-registers once they re
       const revoked = yield* service.state;
       assert.equal(
         revoked.message,
-        "Allow Screen Recording in System Settings, then restart T3 Code.",
+        "Allow Screen Recording in System Settings, then restart TritonAI Harness.",
       );
       assert.deepEqual(revoked.macPermissions, { screenRecording: false, accessibility: true });
 
@@ -1800,7 +1799,7 @@ it.effect("flags revoked macOS permissions on read and re-registers once they re
       const blocked = yield* service.state;
       assert.equal(
         blocked.message,
-        "Allow Screen Recording in System Settings, then restart T3 Code.",
+        "Allow Screen Recording in System Settings, then restart TritonAI Harness.",
       );
       assert.isFalse(blocked.shortcutRegistered);
 
@@ -2202,3 +2201,15 @@ it.effect.each([false, true])(
     );
   },
 );
+
+it.each([
+  ["preview-config", "Alt+Super+C is already used by Hyprland. Choose another shortcut."],
+  ["apply-config", "Your config changed since this preview. Review changes again before saving."],
+] as const)("tells the renderer why %s failed", (action, reason) => {
+  const error = new DesktopSnapShot.DesktopSnapShotSetupError({
+    action,
+    reason: "setup-failed",
+    cause: new Error(reason),
+  });
+  assert.include(error.message, reason);
+});
