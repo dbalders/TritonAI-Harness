@@ -382,17 +382,22 @@ function cloneValidatedLocalSource(input, target) {
 function clonePinnedSource(input, target, options = {}) {
   const effectiveRepository = getEffectiveRepositoryUrl(input.repository, root);
   assertCanonicalPluginRepository(effectiveRepository, "TRITONAI_PLUGINS_REPO");
-  if (!options.followRef) {
+  if (COMMIT.test(input.ref) && input.ref !== input.commit) {
+    throw new Error("Managed plugin commit ref does not match pinned commit.");
+  }
+  if (!options.followRef && !COMMIT.test(input.ref)) {
     assertRemoteRefResolvesToCommit(input.repository, input.ref, input.commit);
   }
+  fs.mkdirSync(target, { recursive: true });
   try {
-    execFileSync("git", ["clone", "--no-checkout", input.repository, target], {
-      cwd: root,
+    execFileSync("git", ["init", "-q"], { cwd: target, stdio: ["ignore", "ignore", "pipe"] });
+    execFileSync("git", ["remote", "add", "origin", input.repository], {
+      cwd: target,
       stdio: ["ignore", "ignore", "pipe"],
     });
   } catch (error) {
     throw new Error(
-      `Could not clone pinned managed plugins source from ${sanitizeRepositoryUrl(input.repository)}.`,
+      `Could not initialize pinned managed plugins source from ${sanitizeRepositoryUrl(input.repository)}.`,
       { cause: error },
     );
   }
@@ -401,6 +406,20 @@ function clonePinnedSource(input, target, options = {}) {
     getEffectiveRepositoryUrl(origin, target),
     "Cloned TritonAI plugin origin",
   );
+  try {
+    execFileSync("git", ["fetch", "--no-tags", "--depth=1", "origin", input.commit], {
+      cwd: target,
+      stdio: ["ignore", "ignore", "pipe"],
+    });
+    if (git(target, ["rev-parse", "FETCH_HEAD^{commit}"]).toLowerCase() !== input.commit) {
+      throw new Error("Fetched plugin commit does not match the pin.");
+    }
+  } catch (error) {
+    throw new Error(
+      `Could not fetch pinned managed plugins commit ${input.commit} from ${sanitizeRepositoryUrl(input.repository)}.`,
+      { cause: error },
+    );
+  }
   materializeSelectedPluginTrees(target, input.commit, input.selectedIds);
   return target;
 }

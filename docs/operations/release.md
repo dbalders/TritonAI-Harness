@@ -217,9 +217,10 @@ gh workflow run nightly.yml --ref main -f publish=true
 
 The daily check is at **08:17 UTC**: about **01:17 Pacific daylight time / 00:17 Pacific standard
 time**. GitHub can delay scheduled jobs. Scheduled builds require repository variable
-`TRITONAI_NIGHTLY_ENABLED=1`; unset it or set it to `0` to pause them. An unchanged source commit
-is skipped based on the last published nightly's resolved tag commit. Manual runs can rebuild
-an unchanged commit. Pushes to the implementation branch run verification only.
+`TRITONAI_NIGHTLY_ENABLED=1`; unset it or set it to `0` to pause them. Scheduled runs skip only when
+both the Harness `main` commit and the `TritonAI-Plugins` `main` commit match the last published
+nightly's resolved tag commit and recorded `Plugins commit:` footer. Manual runs can rebuild
+unchanged commits. Pushes to the implementation branch run verification only.
 
 Naming follows upstream T3 Code: `vNEXT_PATCH-nightly.YYYYMMDD.RUN_NUMBER`, with UTC date and the
 GitHub run number. Because downstream package metadata can lag publication, CI uses the latest

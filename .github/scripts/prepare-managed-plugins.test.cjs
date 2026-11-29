@@ -532,6 +532,11 @@ function assertCatalogValidationPrecedesActivation() {
     const previousSkill = fs.readFileSync(
       path.join(vendorDir, "packages", "alpha-reader", "skills", "alpha-reader", "SKILL.md"),
     );
+    writeSkillPlugin(sourceRoot, "alpha-reader", "2.0.0");
+    fs.appendFileSync(
+      path.join(sourceRoot, "plugins", "alpha-reader", "skills", "alpha-reader", "SKILL.md"),
+      "\nCandidate v2 guidance.\n",
+    );
     assert.throws(
       () =>
         stagePluginsFromSource({
@@ -703,9 +708,9 @@ function assertRejectsUnsafePackages() {
       "alpha-reader",
       "skills",
       "alpha-reader",
-      "notes:agenda.md",
+      "notes-é.md",
     );
-    fs.writeFileSync(nonPortable, "colon filename\n");
+    fs.writeFileSync(nonPortable, "non-ascii filename\n");
     assert.throws(
       () =>
         stagePluginsFromSource({
