@@ -60,10 +60,19 @@ function mcpToolErrorResult(code: string, text: string): McpSchema.CallToolResul
 function sameAuthorizingRunOrTask(before: Caller, after: Caller): boolean {
   if (before.caller === undefined) return true;
   if (after.caller === undefined) return false;
-  if (before.caller.activeRunId !== null) {
-    return after.caller.activeRunId === before.caller.activeRunId;
-  }
   const providerInstanceId = before.scope.thread?.providerInstanceId;
+  if (before.caller.activeRunId !== null) {
+    if (after.caller.activeRunId === before.caller.activeRunId) return true;
+    // A background subagent launched during `before.caller.activeRunId` keeps acting after that
+    // root run settles; `pendingBackgroundTasks` is hidden while an active run exists.
+    return (
+      after.caller.activeRunId === null &&
+      after.caller.latestRunId === before.caller.activeRunId &&
+      (after.caller.pendingBackgroundTasks ?? []).some(
+        (task) => task.kind === "subagent" && task.providerInstanceId === providerInstanceId,
+      )
+    );
+  }
   const beforeTaskIds = new Set(
     (before.caller.pendingBackgroundTasks ?? [])
       .filter((task) => task.kind === "subagent" && task.providerInstanceId === providerInstanceId)

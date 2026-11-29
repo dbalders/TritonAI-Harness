@@ -768,10 +768,21 @@ it.effect(
       .mockReturnValue({ invokeTool } as unknown as Integrations.RegistryRuntime);
 
     let activeRunId: RunId | null = RunId.make("run:initial");
+    let latestRunId: RunId | null = RunId.make("run:initial");
+    let pendingBackgroundTasks: ReadonlyArray<{
+      readonly taskId: string;
+      readonly kind: "subagent";
+      readonly providerInstanceId: ProviderInstanceId;
+    }> = [];
     let onWait: () => void = () => undefined;
     let credentialStillValid = true;
     const threads = Layer.mock(ThreadManagementService.ThreadManagementService)({
-      getThreadShell: (threadId) => Effect.succeed(liveThreadShell(threadId, { activeRunId })),
+      getThreadShell: (threadId) =>
+        Effect.succeed({
+          ...liveThreadShell(threadId, { activeRunId }),
+          latestRunId,
+          pendingBackgroundTasks,
+        }),
     });
     const probe: IntegrationToolAvailabilityProbe = {
       checkSync: (name) => ({
@@ -824,6 +835,8 @@ it.effect(
 
         // Case 3: credential is revoked while availability wait is pending.
         activeRunId = RunId.make("run:fourth");
+        latestRunId = activeRunId;
+        pendingBackgroundTasks = [];
         onWait = () => {
           credentialStillValid = false;
         };
@@ -831,9 +844,48 @@ it.effect(
         expect(revoked.isError).toBe(true);
         expect(revoked.structuredContent).toEqual({ error: "integration_tool_unavailable" });
 
+        // Case 4: original run settles, a later run settles with a subagent -> refused.
+        activeRunId = RunId.make("run:stale");
+        latestRunId = activeRunId;
+        pendingBackgroundTasks = [];
+        credentialStillValid = true;
+        onWait = () => {
+          activeRunId = null;
+          latestRunId = RunId.make("run:later");
+          pendingBackgroundTasks = [
+            {
+              taskId: "subagent-later",
+              kind: "subagent",
+              providerInstanceId: ProviderInstanceId.make("codex"),
+            },
+          ];
+        };
+        const laterSubagent = yield* callWrite();
+        expect(laterSubagent.isError).toBe(true);
+        expect(laterSubagent.structuredContent).toEqual({ error: "parent_not_active" });
+
         expect(invokeTool).not.toHaveBeenCalled();
 
-        // Case 4: valid write that waits still pins the pre-wait service environment.
+        // Case 5: root run settles while its own background subagent continues -> allowed.
+        activeRunId = RunId.make("run:background-owner");
+        latestRunId = activeRunId;
+        pendingBackgroundTasks = [];
+        credentialStillValid = true;
+        onWait = () => {
+          activeRunId = null;
+          pendingBackgroundTasks = [
+            {
+              taskId: "subagent-owner",
+              kind: "subagent",
+              providerInstanceId: ProviderInstanceId.make("codex"),
+            },
+          ];
+        };
+        const continuingSubagent = yield* callWrite();
+        expect(continuingSubagent.isError).toBe(false);
+        expect(invokeTool).toHaveBeenCalledTimes(1);
+
+        // Case 6: valid write that waits still pins the pre-wait service environment.
         let currentEnv = "development";
         const optionalSpy = vi
           .spyOn(Integrations, "getIntegrationRegistryOptional")
@@ -842,6 +894,8 @@ it.effect(
           } as unknown as Integrations.RegistryRuntime);
         try {
           activeRunId = RunId.make("run:fifth");
+          latestRunId = activeRunId;
+          pendingBackgroundTasks = [];
           credentialStillValid = true;
           onWait = () => {
             currentEnv = "production";
