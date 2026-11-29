@@ -6183,6 +6183,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 ...(gate.definition.requiresApproval ? { writeApproved: true } : {}),
                 ...(environment ? { serviceEnvironment: environment.id } : {}),
               },
+              ...(gate.canonicalName ? { canonicalName: gate.canonicalName } : {}),
             });
           }).pipe(Effect.orDie),
         );

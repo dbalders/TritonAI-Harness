@@ -2383,6 +2383,32 @@ export class RegistryRuntime {
   }
 
   /**
+   * True when a tool is available now or only transiently unavailable (`connection_changing`)
+   * while its capability was already granted on the last confirmed connection. Keeps ungranted
+   * or disconnected tools hidden from MCP disclosure during a refresh or write on the provider.
+   */
+  isToolDisclosableSync(name: string): boolean {
+    const availability = this.toolAvailabilitySync(name);
+    if (availability.available) return true;
+    if (availability.reason !== "connection_changing") return false;
+    const integration = [...this.#catalog.values()].find(({ manifest }) =>
+      manifest.tools.some((candidate) => candidate.name === name),
+    );
+    const tool = integration?.manifest.tools.find((candidate) => candidate.name === name);
+    if (!integration || !tool) return false;
+    const { manifest } = integration;
+    const installed = ownRecordValue(this.#state.installed, manifest.id);
+    if (persistedToolUnavailability(manifest, tool, installed)) return false;
+    const summary = this.#summaries.get(manifest.id);
+    if (!summary || summary.connectionState !== "connected") return false;
+    const selected = selectedCapabilityIds(manifest, installed);
+    const granted = new Set(
+      summary.capabilities.filter((capability) => capability.granted).map(({ id }) => id),
+    );
+    return dependencyCapabilityIds(tool).some((id) => selected.has(id) && granted.has(id));
+  }
+
+  /**
    * Explains whether a tool can be called right now. Availability itself is exactly the cached
    * gate `isToolAvailableSync` has always applied; the reason only describes a refusal.
    */

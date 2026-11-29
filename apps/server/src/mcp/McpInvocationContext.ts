@@ -136,6 +136,8 @@ export interface McpInvocationScope {
   readonly client: McpClientCaller | undefined;
   /** False while the Linked environments beta is off here; `/mcp` reads it per request. */
   readonly linkedEnvironments?: boolean;
+  /** Re-validates the authenticating credential after an async wait inside a tool handler. */
+  readonly revalidate?: () => Effect.Effect<McpInvocationScope | undefined>;
 }
 
 /**
