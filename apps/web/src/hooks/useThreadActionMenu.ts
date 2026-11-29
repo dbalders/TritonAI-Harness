@@ -113,7 +113,10 @@ export function useThreadActionMenu(input: {
     },
     onError: (error) => failureToast("Failed to copy branch", error),
   });
-  const openMenu = (position: { x: number; y: number }) => {
+  const openMenu = (
+    position: { x: number; y: number },
+    { hideThreadLink = false }: { readonly hideThreadLink?: boolean } = {},
+  ) => {
     if (threadRef === null) return;
     void (async () => {
       const api = readLocalApi();
@@ -137,6 +140,7 @@ export function useThreadActionMenu(input: {
       const items = buildThreadActionMenuItems({
         canOperate: readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope),
         canFind: onFind !== undefined,
+        hideThreadLink,
         branch: thread.branch ?? null,
         projectFilter: null,
         isPinned: thread.pinnedAt != null,
