@@ -36,6 +36,11 @@ export type DraftActionMenuId =
   | "project-settings"
   | "discard";
 
+export function isRightClickContextMenu(event: MouseEvent): boolean {
+  const isTouch = "pointerType" in event && event.pointerType === "touch";
+  return !isTouch && (event.button === 2 || (event.button === 0 && event.ctrlKey));
+}
+
 export function buildDraftActionMenuItems(options: {
   readonly hasPath: boolean;
   readonly hasBranch: boolean;

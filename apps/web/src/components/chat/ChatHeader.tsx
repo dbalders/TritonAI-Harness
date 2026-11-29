@@ -20,6 +20,7 @@ import {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 import { isTrailingDoubleClick } from "../Sidebar.logic";
+import { isRightClickContextMenu } from "../threadActionMenu.logic";
 import { Badge } from "../ui/badge";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { toastManager } from "../ui/toast";
@@ -232,7 +233,10 @@ export const ChatHeader = memo(function ChatHeader({
         });
       return;
     }
-    openMenu({ x: event.clientX, y: event.clientY }, { hideThreadLink: true });
+    openMenu(
+      { x: event.clientX, y: event.clientY },
+      { hideThreadLink: isRightClickContextMenu(event.nativeEvent) },
+    );
   };
   const handleRenameKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;

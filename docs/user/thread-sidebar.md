@@ -276,7 +276,7 @@ link when available, otherwise a link to the thread, which opens it from anywher
 you paste it and pastes into a composer as a thread chip (see
 [sharing a thread](./prompt-links.md#share-a-thread)). To copy the thread even
 when it has a PR, click the title at the top of the chat and choose **Copy →
-Thread**, or choose **Copy thread** from its long-press menu on mobile.
+Thread**, or choose **Copy thread** from its long-press menu in the mobile app.
 **Thread ID** copies the bare ID for scripts and the `t3` CLI. See
 [keybindings](./keybindings.md) for custom configuration.
 

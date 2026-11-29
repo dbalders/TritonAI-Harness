@@ -78,5 +78,25 @@ it("opens the thread menu on a desktop title click without waiting", async () =>
   using _bridge = stubGlobal("desktopBridge", {});
   await using screen = await render(header("New thread"));
   await screen.getByRole("button", { name: "Thread actions for New thread" }).click();
-  expect(openMenu).toHaveBeenCalledOnce();
+  expect(openMenu).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ x: expect.any(Number) }),
+  );
+});
+
+it("hides the thread link for right-click and keeps it for touch", async () => {
+  openMenu.mockClear();
+  await using screen = await render(header("New thread"));
+  const title = screen.getByRole("button", { name: "Thread actions for New thread" });
+  await title.click({ button: "right" });
+  expect(openMenu).toHaveBeenLastCalledWith(expect.anything(), { hideThreadLink: true });
+
+  title.element().dispatchEvent(
+    new PointerEvent("contextmenu", {
+      bubbles: true,
+      cancelable: true,
+      button: 2,
+      pointerType: "touch",
+    }),
+  );
+  expect(openMenu).toHaveBeenLastCalledWith(expect.anything(), { hideThreadLink: false });
 });

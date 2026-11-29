@@ -168,6 +168,7 @@ import { ProjectRowActions } from "./ProjectComboboxRow";
 import {
   buildDraftActionMenuItems,
   buildThreadActionMenuItems,
+  isRightClickContextMenu,
   threadActionRequiresOperate,
 } from "./threadActionMenu.logic";
 import {
@@ -2868,7 +2869,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   );
 
   const handleThreadContextMenu = useStableCallback(
-    (threadRef: ScopedThreadRef, position: { x: number; y: number }) => {
+    (threadRef: ScopedThreadRef, event: MouseEvent) => {
+      const position = { x: event.clientX, y: event.clientY };
       void (async () => {
         const api = readLocalApi();
         if (!api) return;
@@ -2912,7 +2914,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 threadRef.environmentId,
                 AuthOrchestrationOperateScope,
               ),
-              hideThreadLink: true,
+              hideThreadLink: isRightClickContextMenu(event),
               branch: thread.branch ?? null,
               // An archived project is not a filter choice.
               projectFilter:
