@@ -2912,6 +2912,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 threadRef.environmentId,
                 AuthOrchestrationOperateScope,
               ),
+              hideThreadLink: true,
               branch: thread.branch ?? null,
               // An archived project is not a filter choice.
               projectFilter:

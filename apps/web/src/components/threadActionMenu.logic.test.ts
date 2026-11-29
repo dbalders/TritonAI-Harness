@@ -65,6 +65,19 @@ describe("buildThreadActionMenuItems", () => {
     },
   );
 
+  it("hides the thread link from the right-click menu and keeps the other copy actions", () => {
+    const state = { ...baseState, branch: "main" };
+    const copyActions = (items: ReturnType<typeof buildThreadActionMenuItems>) =>
+      items.find((item) => item.id === "copy")?.children?.map((item) => item.id);
+
+    expect(copyActions(buildThreadActionMenuItems({ ...state, hideThreadLink: true }))).toEqual([
+      "copy-path",
+      "copy-branch",
+      "copy-thread-id",
+    ]);
+    expect(copyActions(buildThreadActionMenuItems(state))).toContain("copy-thread");
+  });
+
   it("disables archive and turning into a project while the thread is running", () => {
     const items = buildThreadActionMenuItems({
       ...baseState,
