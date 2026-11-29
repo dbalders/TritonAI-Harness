@@ -70,10 +70,12 @@ test("verifies sealed SDK artifacts alongside legacy packages", async (t) => {
   const { archive, composition } = await fixture(t, (plugins, _source, value) => {
     const sdkRoot = path.join(plugins, "packages/lucid");
     fs.mkdirSync(path.join(sdkRoot, ".tritonai-plugin"), { recursive: true });
+    fs.mkdirSync(path.join(sdkRoot, "skills/lucid-diagrams"), { recursive: true });
     fs.writeFileSync(
       path.join(sdkRoot, ".tritonai-plugin/plugin.json"),
-      JSON.stringify({ id: "lucid", version: "1.0.0" }),
+      JSON.stringify({ id: "lucid", version: "1.0.0", skills: [{ name: "lucid-diagrams" }] }),
     );
+    fs.writeFileSync(path.join(sdkRoot, "skills/lucid-diagrams/SKILL.md"), "# Lucid");
     fs.writeFileSync(path.join(sdkRoot, "artifact.json"), JSON.stringify({ artifactVersion: 1 }));
     fs.writeFileSync(
       path.join(sdkRoot, "plugin.mjs"),
@@ -82,9 +84,28 @@ test("verifies sealed SDK artifacts alongside legacy packages", async (t) => {
     value.packages.push({ id: "lucid", name: "@tritonai/plugin-lucid", version: "1.0.0" });
   });
   assert.deepEqual(verifyPluginArchive(archive, asar, composition), {
-    files: 5,
+    files: 6,
     pluginIds: ["github", "lucid"],
   });
+
+  const missingSdkSkill = await fixture(t, (plugins, _source, value) => {
+    const sdkRoot = path.join(plugins, "packages/lucid");
+    fs.mkdirSync(path.join(sdkRoot, ".tritonai-plugin"), { recursive: true });
+    fs.writeFileSync(
+      path.join(sdkRoot, ".tritonai-plugin/plugin.json"),
+      JSON.stringify({ id: "lucid", version: "1.0.0", skills: [{ name: "lucid-diagrams" }] }),
+    );
+    fs.writeFileSync(path.join(sdkRoot, "artifact.json"), JSON.stringify({ artifactVersion: 1 }));
+    fs.writeFileSync(
+      path.join(sdkRoot, "plugin.mjs"),
+      "export function createIntegrationProvider() {}",
+    );
+    value.packages.push({ id: "lucid", name: "@tritonai/plugin-lucid", version: "1.0.0" });
+  });
+  assert.throws(
+    () => verifyPluginArchive(missingSdkSkill.archive, asar, missingSdkSkill.composition),
+    /Missing packaged plugin lucid skill lucid-diagrams/,
+  );
 });
 
 test("frozen compositions from either repository owner verify; other owners do not", async (t) => {

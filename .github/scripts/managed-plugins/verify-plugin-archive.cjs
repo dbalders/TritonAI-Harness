@@ -198,14 +198,14 @@ function verifyPluginArchive(archive, asar, composition, expectedRoot) {
       if (Array.isArray(pluginManifest.tools) && pluginManifest.tools.length > 0) {
         requireRegularFile(`${pluginDir}/dist/index.js`, `plugin ${plugin.id} entrypoint`);
       }
-      if (Array.isArray(pluginManifest.skills)) {
-        for (const skill of pluginManifest.skills) {
-          if (typeof skill?.name === "string" && skill.name) {
-            requireRegularFile(
-              `${pluginDir}/skills/${skill.name}/SKILL.md`,
-              `plugin ${plugin.id} skill ${skill.name}`,
-            );
-          }
+    }
+    if (Array.isArray(pluginManifest.skills)) {
+      for (const skill of pluginManifest.skills) {
+        if (typeof skill?.name === "string" && skill.name) {
+          requireRegularFile(
+            `${pluginDir}/skills/${skill.name}/SKILL.md`,
+            `plugin ${plugin.id} skill ${skill.name}`,
+          );
         }
       }
     }
