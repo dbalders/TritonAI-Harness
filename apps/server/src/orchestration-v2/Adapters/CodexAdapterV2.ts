@@ -71,6 +71,8 @@ import {
   type CodexImageContextAnalyzer,
 } from "../../provider/CodexImageContext.ts";
 import {
+  buildProviderOptionSelectionsFromDescriptors,
+  getProviderOptionDescriptors,
   modelCapabilitiesAreExplicitlyTextOnly,
   getModelSelectionStringOptionValue,
   modelSelectionsEqual,
@@ -1906,7 +1908,12 @@ export const createCodexAdapterV2 = Effect.fn("CodexAdapterV2.createCodexAdapter
   { instanceId, environment, enabled, config }: ProviderAdapterDriverCreateInput<CodexSettings>,
   hooks: Pick<
     CodexAdapterV2Options,
-    "onUsageLimits" | "resolveRuntime" | "compatibility" | "modelCatalogPath" | "allowedModels"
+    | "onUsageLimits"
+    | "resolveRuntime"
+    | "compatibility"
+    | "modelCatalogPath"
+    | "allowedModels"
+    | "modelReplacements"
   > = {},
 ) {
   const clientFactory = yield* CodexAppServerClientFactory;
@@ -1965,6 +1972,8 @@ export interface CodexAdapterV2Options {
   readonly modelCatalogPath?: string;
   /** Managed routes reject forged or retired selections at the final provider boundary. */
   readonly allowedModels?: ReadonlyArray<string>;
+  /** Retired managed model slugs remapped to active catalog aliases before validation. */
+  readonly modelReplacements?: Readonly<Record<string, string>>;
   readonly imageContextAnalyzer?: CodexImageContextAnalyzer;
   /**
    * Resolves launch settings when each session opens, replacing `settings` and
@@ -2022,6 +2031,44 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
     adapterOptions.settings.customModels.includes(model) ||
     Object.hasOwn(adapterOptions.settings.customModelMetadata, model);
 
+  const resolveModelSlug = (model: string): string => {
+    if (adapterOptions.allowedModels?.includes(model)) return model;
+    const replacement =
+      adapterOptions.modelReplacements && Object.hasOwn(adapterOptions.modelReplacements, model)
+        ? adapterOptions.modelReplacements[model]
+        : undefined;
+    if (
+      replacement !== undefined &&
+      (adapterOptions.allowedModels === undefined ||
+        adapterOptions.allowedModels.includes(replacement))
+    ) {
+      return replacement;
+    }
+    return model;
+  };
+  const resolveModelSelection = (selection: ModelSelection): ModelSelection => {
+    const model = resolveModelSlug(selection.model);
+    if (model === selection.model) return selection;
+    const capabilities = Object.hasOwn(adapterOptions.settings.customModelMetadata, model)
+      ? adapterOptions.settings.customModelMetadata[model]?.capabilities
+      : undefined;
+    return {
+      ...selection,
+      model,
+      ...(capabilities?.optionDescriptors !== undefined
+        ? {
+            options:
+              buildProviderOptionSelectionsFromDescriptors(
+                getProviderOptionDescriptors({
+                  caps: capabilities,
+                  selections: selection.options,
+                }),
+              ) ?? [],
+          }
+        : {}),
+    };
+  };
+
   const assertModelAllowed = (model: string) =>
     adapterOptions.allowedModels !== undefined && !adapterOptions.allowedModels.includes(model)
       ? Effect.fail(
@@ -2037,22 +2084,25 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
     getCapabilities: Effect.fn("CodexAdapterV2.getCapabilities")(() =>
       Effect.succeed(CodexProviderCapabilitiesV2),
     ),
-    planSelectionTransition: Effect.fn("CodexAdapterV2.planSelectionTransition")((selection) =>
-      Effect.succeed(
+    planSelectionTransition: Effect.fn("CodexAdapterV2.planSelectionTransition")((selection) => {
+      const currentModel = resolveModelSlug(selection.current.model);
+      const targetModel = resolveModelSlug(selection.target.model);
+      return Effect.succeed(
         selection.current.instanceId === selection.target.instanceId &&
-          selection.current.model !== selection.target.model &&
-          (customModel(selection.current.model) || customModel(selection.target.model))
+          currentModel !== targetModel &&
+          (customModel(currentModel) || customModel(targetModel))
           ? {
               type: "reject" as const,
               reason:
                 "Start a new thread to change managed models so incompatible native history is not replayed.",
             }
           : turnScopedSelectionTransition(),
-      ),
-    ),
+      );
+    }),
     openSession: Effect.fn("CodexAdapterV2.openSession")(
       function* (input) {
-        yield* assertModelAllowed(input.modelSelection.model);
+        const sessionModelSelection = resolveModelSelection(input.modelSelection);
+        yield* assertModelAllowed(sessionModelSelection.model);
         const scope = yield* Scope.Scope;
         const flatCatalogs = new Map<string, CodexFlatToolCatalog>();
         const flatToolApprovals = new Map<
@@ -2137,7 +2187,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             ...browserAccessEnvironment,
           },
           appServerArgs: [
-            ...(customModel(input.modelSelection.model) ? ["-c", 'web_search="disabled"'] : []),
+            ...(customModel(sessionModelSelection.model) ? ["-c", 'web_search="disabled"'] : []),
             ...(adapterOptions.modelCatalogPath
               ? [
                   "-c",
@@ -2263,7 +2313,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           providerSessionId: input.providerSessionId,
           providerInstanceId: adapterOptions.instanceId,
           cwd: input.runtimePolicy.cwd,
-          model: input.modelSelection.model,
+          model: sessionModelSelection.model,
           now,
         });
         const events = yield* Queue.unbounded<
@@ -3876,7 +3926,9 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 attachment,
               }),
           });
-          const model = turnInput.modelSelection?.model ?? input.modelSelection.model;
+          const model = resolveModelSlug(
+            turnInput.modelSelection?.model ?? sessionModelSelection.model,
+          );
           const images = turnInput.message.attachments.filter(isProviderNativeImageAttachment);
           if (textOnlyModel(model) && images.length > 0) {
             const imageInputs = yield* Effect.forEach(images, (attachment) =>
@@ -8126,7 +8178,8 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           providerSessionId: input.providerSessionId,
           providerSession: session,
           events: Stream.fromEffectRepeat(Queue.take(events)),
-          canReuseContextUsage: canReuseCodexContextUsage,
+          canReuseContextUsage: (previous, next) =>
+            canReuseCodexContextUsage(resolveModelSelection(previous), resolveModelSelection(next)),
           // Idle release can beat delayed subagent resumes: Codex reports them completed between turns with no resume-expected signal.
           hasPendingBackgroundWork: Effect.gen(function* () {
             for (const items of (yield* Ref.get(runningCommandItemsByTurn)).values()) {
@@ -8175,13 +8228,12 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           }),
           ensureThread: Effect.fn("CodexAdapterV2.ensureThread")(
             function* (threadInput) {
-              yield* assertModelAllowed(
-                threadInput.modelSelection?.model ?? input.modelSelection.model,
-              );
+              const resolvedModelSelection = resolveModelSelection(threadInput.modelSelection);
+              yield* assertModelAllowed(resolvedModelSelection.model);
               yield* ensureInitialized;
               const catalog = yield* prepareFlatCatalog(
                 threadInput.threadId,
-                threadInput.modelSelection.model,
+                resolvedModelSelection.model,
               );
               const startParams = {
                 ...(yield* threadRuntimeParams({
@@ -8189,7 +8241,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   keepMcpToolsDirect: tritonAiHostedInstance,
                   computerUseMcp: serverConfig.computerUseMcp,
                   mcpSession: yield* mcpSessions.read(threadInput.threadId),
-                  modelSelection: threadInput.modelSelection,
+                  modelSelection: resolvedModelSelection,
                   runtimePolicy: threadInput.runtimePolicy,
                 })),
                 ...(catalog.options.dynamicTools?.length
@@ -8237,12 +8289,16 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           ),
           resumeThread: Effect.fn("CodexAdapterV2.resumeThread")(
             function* (threadInput) {
+              const resolvedModelSelection =
+                threadInput.modelSelection === undefined
+                  ? undefined
+                  : resolveModelSelection(threadInput.modelSelection);
               yield* assertModelAllowed(
-                threadInput.modelSelection?.model ?? input.modelSelection.model,
+                resolvedModelSelection?.model ?? sessionModelSelection.model,
               );
               if (
-                threadInput.modelSelection &&
-                textOnlyModel(threadInput.modelSelection.model) &&
+                resolvedModelSelection &&
+                textOnlyModel(resolvedModelSelection.model) &&
                 threadInput.providerThread.textOnlyImageContextVersion !== 1
               ) {
                 return yield* toProtocolError(
@@ -8256,7 +8312,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                   nativeThreadId,
                   yield* prepareFlatCatalog(
                     appThreadId,
-                    threadInput.modelSelection?.model ?? input.modelSelection.model,
+                    resolvedModelSelection?.model ?? sessionModelSelection.model,
                     threadInput.providerThread.dynamicToolNames ?? [],
                   ),
                 );
@@ -8270,9 +8326,9 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                     mcpSession: yield* readMcpSession(
                       threadInput.threadId ?? threadInput.providerThread.appThreadId,
                     ),
-                    ...(threadInput.modelSelection === undefined
+                    ...(resolvedModelSelection === undefined
                       ? {}
-                      : { modelSelection: threadInput.modelSelection }),
+                      : { modelSelection: resolvedModelSelection }),
                     ...(threadInput.runtimePolicy === undefined
                       ? {}
                       : { runtimePolicy: threadInput.runtimePolicy }),
@@ -8374,7 +8430,11 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 }),
             ),
           ),
-          startTurn: (turnInput) => {
+          startTurn: (rawTurnInput) => {
+            const turnInput = {
+              ...rawTurnInput,
+              modelSelection: resolveModelSelection(rawTurnInput.modelSelection),
+            };
             const goalCommand =
               turnInput.restartContinuationOfRunId === undefined
                 ? parseGoalCommand(turnInput.message)
@@ -9241,7 +9301,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                       keepMcpToolsDirect: tritonAiHostedInstance,
                       computerUseMcp: serverConfig.computerUseMcp,
                       mcpSession: yield* readMcpSession(threadInput.providerThread.appThreadId),
-                      modelSelection: input.modelSelection,
+                      modelSelection: sessionModelSelection,
                       runtimePolicy: input.runtimePolicy,
                     },
                     threadId,
@@ -9284,8 +9344,12 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           ),
           forkThread: Effect.fn("CodexAdapterV2.forkThread")(
             function* (threadInput) {
+              const resolvedModelSelection =
+                threadInput.modelSelection === undefined
+                  ? undefined
+                  : resolveModelSelection(threadInput.modelSelection);
               yield* assertModelAllowed(
-                threadInput.modelSelection?.model ?? input.modelSelection.model,
+                resolvedModelSelection?.model ?? sessionModelSelection.model,
               );
               const threadId = yield* getNativeThreadId(threadInput.sourceProviderThread);
               const boundary = yield* resolveCodexForkBoundary(threadInput);
@@ -9298,9 +9362,9 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                     computerUseMcp: serverConfig.computerUseMcp,
                     threadId: threadInput.targetThreadId,
                     mcpSession: yield* mcpSessions.read(threadInput.targetThreadId),
-                    ...(threadInput.modelSelection === undefined
+                    ...(resolvedModelSelection === undefined
                       ? {}
-                      : { modelSelection: threadInput.modelSelection }),
+                      : { modelSelection: resolvedModelSelection }),
                     ...(threadInput.runtimePolicy === undefined
                       ? {}
                       : { runtimePolicy: threadInput.runtimePolicy }),
@@ -9360,7 +9424,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 forkedThread.id,
                 yield* prepareFlatCatalog(
                   threadInput.targetThreadId,
-                  threadInput.modelSelection?.model ?? input.modelSelection.model,
+                  resolvedModelSelection?.model ?? sessionModelSelection.model,
                   threadInput.sourceProviderThread.dynamicToolNames ?? [],
                 ),
               );
