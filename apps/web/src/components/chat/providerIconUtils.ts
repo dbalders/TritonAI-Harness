@@ -5,6 +5,8 @@ export type ModelEsque = {
   slug: string;
   name: string;
   shortName?: string | undefined;
+  roleHint?: string | undefined;
+  subtitle?: string | undefined;
   subProvider?: string | undefined;
   aliases?: ReadonlyArray<string> | undefined;
   isDefault?: boolean | undefined;

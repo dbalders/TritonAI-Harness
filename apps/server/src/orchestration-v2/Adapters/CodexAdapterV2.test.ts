@@ -1163,6 +1163,230 @@ describe("CodexAdapterV2 session initialize", () => {
     ),
   );
 
+  it.effect(
+    "remaps retired managed model slugs before allowed-model checks and transition planning",
+    () =>
+      Effect.gen(function* () {
+        const requests: Array<{ readonly method: string; readonly params: unknown }> = [];
+        let launchedArgs: ReadonlyArray<string> | undefined;
+        const stubThread = {
+          id: "thr_remapped",
+          sessionId: "thr_remapped",
+          projectId: null,
+          forkedFromId: null,
+          preview: "",
+          ephemeral: false,
+          modelProvider: "openai",
+          createdAt: 1782622440,
+          updatedAt: 1782622440,
+          status: { type: "idle" as const },
+          path: "/tmp/thr_remapped.jsonl",
+          cwd: "/workspace",
+          cliVersion: "0.161.0",
+          source: "vscode",
+          threadSource: null,
+          agentNickname: null,
+          agentRole: null,
+          gitInfo: null,
+          name: null,
+          turns: [],
+        };
+        const adapter = yield* CodexAdapterV2.makeCodexAdapterV2({
+          instanceId: CodexAdapterV2.CODEX_DEFAULT_INSTANCE_ID,
+          settings: {
+            ...DEFAULT_CODEX_SETTINGS,
+            customModels: ["api-default", "api-heavy"],
+            customModelMetadata: {
+              "api-default": {
+                name: "Default",
+                capabilities: {
+                  optionDescriptors: [
+                    {
+                      id: "reasoningEffort",
+                      label: "Reasoning",
+                      type: "select",
+                      options: [
+                        { id: "low", label: "Low" },
+                        { id: "high", label: "High", isDefault: true },
+                        { id: "max", label: "Max" },
+                      ],
+                      currentValue: "high",
+                    },
+                  ],
+                },
+              },
+              "api-heavy": { name: "Heavy" },
+            },
+          },
+          allowedModels: ["api-default", "api-heavy"],
+          modelReplacements: {
+            "api-glm-5.3-flash": "api-default",
+            "api-glm-5.3": "api-heavy",
+          },
+          environment: {},
+          clientFactory: {
+            open: (openInput) => {
+              launchedArgs = openInput.appServerArgs;
+              return Layer.build(
+                CodexReplay.layerReplay(
+                  makeCodexReplayTranscript({
+                    scenario: "managed-model-replacements",
+                    entries: [],
+                  }),
+                ),
+              ).pipe(
+                Effect.mapError(
+                  (cause) =>
+                    new ProviderAdapter.ProviderAdapterOpenSessionError({
+                      driver: CodexAdapterV2.CODEX_DRIVER_KIND,
+                      providerSessionId: openInput.providerSessionId,
+                      cause,
+                    }),
+                ),
+                Effect.flatMap((context) =>
+                  Effect.service(CodexClient.CodexAppServerClient).pipe(
+                    Effect.map((client) => ({
+                      ...client,
+                      notify: () => Effect.void,
+                      request: ((method: string, params: unknown) => {
+                        requests.push({ method, params });
+                        if (method === "initialize") {
+                          return Effect.succeed({
+                            userAgent: "T3 Code/0.161.0",
+                            codexHome: "/tmp/codex-home",
+                            platformFamily: "unix",
+                            platformOs: "macos",
+                          });
+                        }
+                        if (method === "config/read") {
+                          return Effect.succeed({ config: {} });
+                        }
+                        if (method === "thread/start") {
+                          return Effect.succeed({
+                            thread: stubThread,
+                            model: "api-default",
+                            modelProvider: "openai",
+                            serviceTier: null,
+                            cwd: "/workspace",
+                            instructionSources: [],
+                            approvalPolicy: "on-request",
+                            approvalsReviewer: "user",
+                          });
+                        }
+                        if (method === "turn/start") {
+                          return Effect.succeed({
+                            turn: makeCodexReplayTurn({
+                              id: "turn_remapped",
+                              status: "inProgress",
+                            }),
+                          });
+                        }
+                        return Effect.succeed({});
+                      }) as typeof client.request,
+                    })),
+                    Effect.provide(context),
+                  ),
+                ),
+              );
+            },
+          },
+          digest: yield* Digest.Digest,
+          fileSystem: yield* FileSystem.FileSystem,
+          idAllocator: yield* IdAllocator.IdAllocatorV2,
+          serverConfig: yield* ProviderReplayHarness.makeReplayServerConfig(
+            "managed-model-replacements",
+          ).pipe(Effect.orDie),
+        });
+
+        const legacyFlashSelection = {
+          instanceId: CodexAdapterV2.CODEX_DEFAULT_INSTANCE_ID,
+          model: "api-glm-5.3-flash",
+          options: [{ id: "reasoningEffort", value: "xhigh" }],
+        } as const;
+        const defaultSelection = {
+          instanceId: CodexAdapterV2.CODEX_DEFAULT_INSTANCE_ID,
+          model: "api-default",
+          options: [{ id: "reasoningEffort", value: "high" }],
+        } as const;
+        const heavySelection = {
+          instanceId: CodexAdapterV2.CODEX_DEFAULT_INSTANCE_ID,
+          model: "api-heavy",
+        } as const;
+
+        const sameAliasPlan = yield* adapter.planSelectionTransition({
+          current: legacyFlashSelection,
+          target: defaultSelection,
+          sessionCapabilities: CodexAdapterV2.CodexProviderCapabilitiesV2,
+        });
+        assert.equal(sameAliasPlan.type, "apply_on_next_turn");
+
+        const differentTierPlan = yield* adapter.planSelectionTransition({
+          current: legacyFlashSelection,
+          target: heavySelection,
+          sessionCapabilities: CodexAdapterV2.CodexProviderCapabilitiesV2,
+        });
+        assert.equal(differentTierPlan.type, "reject");
+
+        const rejectedUnmapped = yield* Effect.exit(
+          adapter.openSession({
+            threadId: ThreadId.make("thread-unmapped-managed-model"),
+            providerSessionId: ProviderSessionId.make("session-unmapped-managed-model"),
+            modelSelection: {
+              instanceId: CodexAdapterV2.CODEX_DEFAULT_INSTANCE_ID,
+              model: "api-unmapped-retired",
+            },
+            runtimePolicy: CODEX_TEST_RUNTIME_POLICY,
+          }),
+        );
+        assert.isTrue(Exit.isFailure(rejectedUnmapped));
+
+        const threadId = ThreadId.make("thread-managed-model-replacements");
+        const runtime = yield* adapter.openSession({
+          threadId,
+          providerSessionId: ProviderSessionId.make("session-managed-model-replacements"),
+          modelSelection: legacyFlashSelection,
+          runtimePolicy: CODEX_TEST_RUNTIME_POLICY,
+        });
+        assert.equal(runtime.providerSession.model, "api-default");
+        assert.include(launchedArgs ?? [], 'web_search="disabled"');
+        assert.isTrue(
+          runtime.canReuseContextUsage?.(legacyFlashSelection, defaultSelection) ?? false,
+        );
+
+        const providerThread = yield* runtime.ensureThread({
+          threadId,
+          modelSelection: legacyFlashSelection,
+          runtimePolicy: CODEX_TEST_RUNTIME_POLICY,
+        });
+        yield* runtime.startTurn({
+          ...makeCodexTestTurnInput({
+            threadId,
+            providerThread,
+            now: yield* DateTime.now,
+            attemptId: RunAttemptId.make("attempt-managed-model-replacements"),
+            text: "continue thread",
+          }),
+          modelSelection: legacyFlashSelection,
+        });
+
+        const threadStart = requests.find((entry) => entry.method === "thread/start");
+        const turnStart = requests.find((entry) => entry.method === "turn/start");
+        assert.equal((threadStart?.params as { model?: string } | undefined)?.model, "api-default");
+        assert.equal((turnStart?.params as { model?: string } | undefined)?.model, "api-default");
+        assert.equal((turnStart?.params as { effort?: string } | undefined)?.effort, "high");
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          Layer.mergeAll(
+            IdAllocator.layer,
+            McpProviderSessions.layer,
+            NodeServices.layer,
+            NodeCrypto.layer,
+          ),
+        ),
+      ),
+  );
+
   const openReplaySession = (
     transcript: CodexReplay.CodexAppServerReplayTranscript,
     beforeEmitInbound?: CodexReplay.CodexAppServerReplayDriver["beforeEmitInbound"],

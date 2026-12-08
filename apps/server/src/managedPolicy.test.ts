@@ -165,7 +165,7 @@ describe("TritonAI managed Harness policy", () => {
       },
       { tritonAiManagedPolicy: { migrationVersion: 2, codexHomePath: "/kept/home" } },
     );
-    expect(first.settings.defaultModelSelection?.model).toBe("api-glm-5.3-flash");
+    expect(first.settings.defaultModelSelection?.model).toBe("api-default");
     expect(first.settings.projectSettingsOverrides).toEqual({
       project: { defaultRuntimeMode: "approval-required" },
     });
@@ -185,8 +185,8 @@ describe("TritonAI managed Harness policy", () => {
   });
 
   // regression: #337 fix(models): replace Glimmer with Flash for image reading
-  it.each(["api-muse-glimmer-30b"])(
-    "replaces retired managed %s defaults with Flash while preserving personal selections",
+  it.each(["api-muse-glimmer-30b", "api-glm-5.3-flash"])(
+    "replaces retired managed %s defaults with api-default while preserving personal selections",
     (model) => {
       for (const [effort, expectedEffort] of [
         ["minimal", "high"],
@@ -214,18 +214,18 @@ describe("TritonAI managed Harness policy", () => {
         });
         const expected = {
           instanceId: managedInstanceId,
-          model: "api-glm-5.3-flash",
+          model: "api-default",
           options: [{ id: "reasoningEffort", value: expectedEffort }],
         };
         expect(effective.defaultModelSelection).toEqual(expected);
         expect(effective.textGenerationModelSelection).toEqual(expected);
         expect(effective.sourceControlWriterModelSelection).toEqual(expected);
         expect(getManagedCodexSettings(effective).customModels).toEqual([
-          "api-glm-5.3-flash",
-          "api-glm-5.3",
+          "api-default",
+          "api-heavy",
         ]);
         expect(effective.providerInstances[managedInstanceId]?.config).toMatchObject({
-          customModels: ["api-glm-5.3-flash", "api-glm-5.3"],
+          customModels: ["api-default", "api-heavy"],
         });
 
         const personalSelection = { ...selection, instanceId: ProviderInstanceId.make("personal") };

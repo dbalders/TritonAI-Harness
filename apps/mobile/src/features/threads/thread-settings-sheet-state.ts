@@ -29,6 +29,7 @@ export function modelMatchesCatalogQuery(input: {
 
   return [
     input.model.label,
+    input.model.roleHint ?? "",
     input.model.subtitle,
     input.model.selection.model,
     input.providerLabel,

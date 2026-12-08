@@ -5,6 +5,8 @@ export type ModelPickerSearchableModel = {
   providerDisplayName: string;
   name: string;
   shortName?: string;
+  roleHint?: string;
+  subtitle?: string;
   subProvider?: string;
   isFavorite?: boolean;
 };
@@ -16,6 +18,8 @@ function getModelPickerSearchFields(model: ModelPickerSearchableModel): string[]
   return [
     normalizeSearchQuery(model.name),
     ...(model.shortName ? [normalizeSearchQuery(model.shortName)] : []),
+    ...(model.subtitle ? [normalizeSearchQuery(model.subtitle)] : []),
+    ...(model.roleHint ? [normalizeSearchQuery(model.roleHint)] : []),
     ...(model.subProvider ? [normalizeSearchQuery(model.subProvider)] : []),
     normalizeSearchQuery(model.driverKind),
     normalizeSearchQuery(model.providerDisplayName),
@@ -46,7 +50,15 @@ function normalizeModelName(name: string): string {
 
 function buildModelPickerSearchText(model: ModelPickerSearchableModel): string {
   return normalizeSearchQuery(
-    [model.name, model.shortName, model.subProvider, model.driverKind, model.providerDisplayName]
+    [
+      model.name,
+      model.shortName,
+      model.roleHint,
+      model.subtitle,
+      model.subProvider,
+      model.driverKind,
+      model.providerDisplayName,
+    ]
       .filter((value): value is string => typeof value === "string" && value.length > 0)
       .join(" "),
   );

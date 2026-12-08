@@ -119,8 +119,8 @@
   ],
   "currentModels": {
     "codex": [
-      "api-glm-5.3-flash",
-      "api-glm-5.3",
+      "api-default",
+      "api-heavy",
       "gpt-6-astra",
       "gpt-6.1-sol",
       "gpt-daybreak-blue-latest",

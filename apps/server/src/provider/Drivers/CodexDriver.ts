@@ -26,6 +26,7 @@ import {
   type CodexAdapterV2DriverEnv,
 } from "../../orchestration-v2/Adapters/CodexAdapterV2.ts";
 import * as ProcessRunner from "../../processRunner.ts";
+import { managedConfig as tritonAiManagedConfig } from "../../managedPolicy.ts";
 import { ProviderDriverError } from "../Errors.ts";
 import * as ResetCreditCoordinator from "../resetCreditCoordinator.ts";
 import {
@@ -310,6 +311,7 @@ export const CodexDriver: ProviderDriver<
               allowedModels: effectiveConfig.customModels.map((model) =>
                 typeof model === "string" ? model : model.slug,
               ),
+              modelReplacements: tritonAiManagedConfig.models.replacements,
             }
           : {}),
       },

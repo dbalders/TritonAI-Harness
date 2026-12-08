@@ -11,7 +11,11 @@ import {
   rememberModelOptions,
   withRememberedModelOptions,
 } from "../../state/use-model-option-memory";
-import { canCommitPendingModel, pendingModelAfterPress } from "./thread-settings-sheet-state";
+import {
+  canCommitPendingModel,
+  modelMatchesCatalogQuery,
+  pendingModelAfterPress,
+} from "./thread-settings-sheet-state";
 
 function modelOption(
   model: string,
@@ -156,6 +160,25 @@ describe("thread settings sheet state", () => {
           models: [{ ...pending, isUnavailable: true }],
         },
       ]),
+    ).toBe(false);
+  });
+
+  it("matches models by visible roleHint queries", () => {
+    const heavy: ModelOption = {
+      ...modelOption("api-heavy"),
+      label: "Heavy",
+      roleHint: "Build / Code",
+      subtitle: "DeepSeek 4.1",
+    };
+
+    expect(
+      modelMatchesCatalogQuery({ model: heavy, providerLabel: "TritonAI", query: "Build" }),
+    ).toBe(true);
+    expect(
+      modelMatchesCatalogQuery({ model: heavy, providerLabel: "TritonAI", query: "code" }),
+    ).toBe(true);
+    expect(
+      modelMatchesCatalogQuery({ model: heavy, providerLabel: "TritonAI", query: "tasks" }),
     ).toBe(false);
   });
 });

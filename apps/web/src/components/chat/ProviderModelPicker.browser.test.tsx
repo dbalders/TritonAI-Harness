@@ -169,3 +169,85 @@ it("keeps a docked picker open after a pick and hands focus to that model's effo
   await userEvent.keyboard("{Escape}");
   await expect.element(search).not.toBeInTheDocument();
 });
+
+it("shows compact tier name on the trigger and role hints plus real model subtitles when open", async () => {
+  const instanceId = ProviderInstanceId.make("codex");
+  const entries = deriveProviderInstanceEntries([
+    {
+      instanceId,
+      driver: ProviderDriverKind.make("codex"),
+      displayName: "On-prem models",
+      enabled: true,
+      installed: true,
+      version: "0.161.0",
+      status: "ready",
+      auth: { status: "authenticated" },
+      checkedAt: "2026-12-08T00:00:00.000Z",
+      models: [
+        {
+          slug: "api-default",
+          name: "Default",
+          shortName: "Default",
+          roleHint: "Work / Tasks",
+          subtitle: "GLM 5.3 Flash",
+          isCustom: false,
+          isDefault: true,
+          capabilities: null,
+        },
+        {
+          slug: "api-heavy",
+          name: "Heavy",
+          shortName: "Heavy",
+          roleHint: "Build / Code",
+          subtitle: "Deepseek 4.1",
+          isCustom: true,
+          capabilities: null,
+        },
+      ],
+      slashCommands: [],
+      skills: [],
+    },
+  ]);
+  const options = new Map(entries.map((entry) => [entry.instanceId, entry.models]));
+
+  function Picker() {
+    const [model, setModel] = useState("api-default");
+    return (
+      <ProviderModelPicker
+        environmentId={null}
+        activeInstanceId={instanceId}
+        model={model}
+        lockedProvider={null}
+        instanceEntries={entries}
+        modelOptionsByInstance={options}
+        onInstanceModelChange={(_, selected) => setModel(selected)}
+      />
+    );
+  }
+
+  await using screen = await render(<Picker />);
+
+  // Closed trigger shows only the compact tier name, not the role hint or underlying model name.
+  const trigger = screen.getByRole("button", { name: "Default", exact: true });
+  await expect.element(trigger).toBeVisible();
+  expect(trigger.element().textContent).toBe("Default");
+
+  // Opening reveals both role hints and live model_hub subtitles.
+  await trigger.click();
+  await expect.element(page.getByText("- Work / Tasks")).toBeVisible();
+  await expect.element(page.getByText("GLM 5.3 Flash")).toBeVisible();
+  await expect.element(page.getByText("- Build / Code")).toBeVisible();
+  await expect.element(page.getByText("Deepseek 4.1")).toBeVisible();
+
+  // Searching by underlying model name matches the static tier row.
+  const search = page.getByPlaceholder("Search models...");
+  await userEvent.type(search, "Deepseek");
+  await expect.element(page.getByText("Deepseek 4.1")).toBeVisible();
+  await expect.element(page.getByText("GLM 5.3 Flash")).not.toBeInTheDocument();
+
+  // Selecting Heavy closes the picker and shows just "Heavy" on the trigger.
+  await page.getByRole("option", { name: /Heavy/ }).click();
+  const heavyTrigger = screen.getByRole("button", { name: "Heavy", exact: true });
+  await expect.element(heavyTrigger).toBeVisible();
+  expect(heavyTrigger.element().textContent).toBe("Heavy");
+});
