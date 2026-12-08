@@ -15,6 +15,8 @@ export const ModelListRow = memo(function ModelListRow(props: {
   index: number;
   slug: string;
   name: string;
+  roleHint?: string | undefined;
+  subtitle?: string | undefined;
   subProvider?: string | undefined;
   instanceId: ProviderInstanceId;
   driverKind: ProviderDriverKind;
@@ -39,6 +41,9 @@ export const ModelListRow = memo(function ModelListRow(props: {
     name: props.name,
     subProvider: props.subProvider,
   };
+  const displayName = getDisplayModelName(model);
+  const fullDisplayTitle = props.roleHint ? `${displayName} - ${props.roleHint}` : displayName;
+  const hasSubtitle = Boolean(props.subtitle);
 
   const row = (
     <ComboboxItem
@@ -67,37 +72,56 @@ export const ModelListRow = memo(function ModelListRow(props: {
         indicatorBackground="var(--popover)"
         badgeClassName="right-[-0.125rem] bottom-[-0.125rem] h-3 min-w-3 px-0.5 text-5xs"
       />
-      <div className="flex min-w-0 flex-1 items-center gap-2 text-left">
-        <div
-          className="min-w-0 truncate text-sm font-normal leading-snug"
-          // Names the row in full on hover only when it is cut off.
-          onPointerEnter={(event) => {
-            const name = event.currentTarget;
-            name.title = name.scrollWidth > name.clientWidth ? getDisplayModelName(model) : "";
-          }}
-        >
-          {getDisplayModelName(model)}
-          {/* The logo is decorative, so name the provider for screen readers. */}
-          <span className="sr-only">, {props.providerDisplayName}</span>
-        </div>
-        {props.isSelected ? <CheckIcon className="size-3.5 shrink-0" aria-hidden="true" /> : null}
-        {props.subProvider ? (
-          <span className="min-w-0 shrink truncate text-xs text-muted-foreground/70">
-            {props.subProvider}
-          </span>
-        ) : null}
-        {props.showNewBadge ? (
-          <span
-            className="shrink-0 rounded border border-update/35 bg-update/15 px-0.5 py-px text-3xs font-bold uppercase leading-none tracking-wide text-update-foreground"
-            aria-label="New model"
+      <div className={cn("flex min-w-0 flex-1 flex-col text-left", hasSubtitle && "py-0.5")}>
+        <div className="flex min-w-0 items-center gap-2">
+          <div
+            className="min-w-0 truncate text-sm font-normal leading-snug"
+            // Names the row in full on hover only when it is cut off.
+            onPointerEnter={(event) => {
+              const name = event.currentTarget;
+              name.title = name.scrollWidth > name.clientWidth ? fullDisplayTitle : "";
+            }}
           >
-            New
-          </span>
-        ) : null}
-        {props.unavailable ? (
-          <Badge variant="outline" size="sm">
-            Unavailable
-          </Badge>
+            <span className={props.roleHint || hasSubtitle ? "font-medium" : undefined}>
+              {displayName}
+            </span>
+            {props.roleHint ? (
+              <span className="text-muted-foreground"> - {props.roleHint}</span>
+            ) : null}
+            {/* The logo is decorative, so name the provider for screen readers. */}
+            <span className="sr-only">, {props.providerDisplayName}</span>
+          </div>
+          {props.isSelected ? <CheckIcon className="size-3.5 shrink-0" aria-hidden="true" /> : null}
+          {props.subProvider ? (
+            <span className="min-w-0 shrink truncate text-xs text-muted-foreground/70">
+              {props.subProvider}
+            </span>
+          ) : null}
+          {props.showNewBadge ? (
+            <span
+              className="shrink-0 rounded border border-update/35 bg-update/15 px-0.5 py-px text-3xs font-bold uppercase leading-none tracking-wide text-update-foreground"
+              aria-label="New model"
+            >
+              New
+            </span>
+          ) : null}
+          {props.unavailable ? (
+            <Badge variant="outline" size="sm">
+              Unavailable
+            </Badge>
+          ) : null}
+        </div>
+        {props.subtitle ? (
+          <div
+            className="min-w-0 truncate text-xs leading-tight text-muted-foreground/80"
+            onPointerEnter={(event) => {
+              const subtitle = event.currentTarget;
+              subtitle.title =
+                subtitle.scrollWidth > subtitle.clientWidth ? (props.subtitle ?? "") : "";
+            }}
+          >
+            {props.subtitle}
+          </div>
         ) : null}
       </div>
 

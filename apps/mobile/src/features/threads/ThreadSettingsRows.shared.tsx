@@ -51,7 +51,14 @@ export function ModelRowContent(
       )}
     >
       <Pressable
-        accessibilityLabel={[props.option.label, props.option.subtitle].filter(Boolean).join(", ")}
+        accessibilityLabel={[
+          props.option.roleHint
+            ? `${props.option.label} - ${props.option.roleHint}`
+            : props.option.label,
+          props.option.subtitle,
+        ]
+          .filter(Boolean)
+          .join(", ")}
         accessibilityRole="radio"
         accessibilityState={{
           checked: props.selected,
@@ -69,8 +76,14 @@ export function ModelRowContent(
               numberOfLines={props.labelNumberOfLines}
             >
               {props.option.label}
+              {props.option.roleHint ? (
+                <Text className="font-normal text-foreground-muted">
+                  {" "}
+                  - {props.option.roleHint}
+                </Text>
+              ) : null}
             </Text>
-            {props.option.isDefault ? (
+            {props.option.isDefault && props.option.label.trim().toLowerCase() !== "default" ? (
               <View className="rounded-md bg-subtle-strong px-1.5 py-0.5">
                 <Text className="text-3xs font-t3-bold text-foreground-muted">Default</Text>
               </View>

@@ -142,7 +142,7 @@ function curateVisibleCodexModels(
           ? {
               ...model,
               name: DEFAULT_TRITONAI_CODEX_MODEL_DISPLAY_NAME,
-              shortName: "Flash",
+              shortName: "Default",
               isCustom: false,
               capabilities: tritonAiCodexCapabilities(model.capabilities),
             }
@@ -153,6 +153,7 @@ function curateVisibleCodexModels(
         ...defaultModel,
         name: metadata.name,
         ...(metadata.shortName ? { shortName: metadata.shortName } : {}),
+        ...(metadata.roleHint ? { roleHint: metadata.roleHint } : {}),
         ...(metadata.capabilities !== undefined ? { capabilities: metadata.capabilities } : {}),
       };
     });
@@ -183,7 +184,7 @@ const DEFAULT_TRITONAI_REASONING_EFFORT = "high";
 const TRITONAI_REASONING_EFFORT_OPTIONS = [
   { id: "low", label: "Low" },
   { id: DEFAULT_TRITONAI_REASONING_EFFORT, label: "High", isDefault: true },
-  { id: "xhigh", label: "Extra High" },
+  { id: "max", label: "Max" },
 ] as const;
 
 const SERVICE_TIER_DESCRIPTIONS: Readonly<Record<string, string>> = {
@@ -461,6 +462,7 @@ function appendCustomCodexModels(
       slug: entry.slug,
       name: metadata?.name ?? entry.name,
       ...(metadata?.shortName ? { shortName: metadata.shortName } : {}),
+      ...(metadata?.roleHint ? { roleHint: metadata.roleHint } : {}),
       isCustom: true,
       capabilities: metadata?.capabilities ?? entry.capabilities ?? null,
     });

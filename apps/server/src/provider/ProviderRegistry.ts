@@ -25,6 +25,7 @@ import * as Semaphore from "effect/Semaphore";
 
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as ModelManifest from "./ModelManifest.ts";
+import * as TritonAiModelHub from "./TritonAiModelHub.ts";
 import { applyProviderCompatibility } from "./providerCompatibility.ts";
 import * as ServerConfig from "../config.ts";
 import * as ProviderInstanceRegistry from "./ProviderInstanceRegistry.ts";
@@ -372,6 +373,9 @@ export const layer = Layer.effect(
     const instanceRegistryMutator =
       yield* ProviderInstanceRegistryMutator.ProviderInstanceRegistryMutator;
     const manifestService = yield* ModelManifest.ModelManifest;
+    const tritonAiModelHub = Option.getOrUndefined(
+      yield* Effect.serviceOption(TritonAiModelHub.TritonAiModelHub),
+    );
     const latestVersions = yield* ProviderLatestVersions.ProviderLatestVersions;
     const serviceScope = yield* Effect.scope;
     const config = yield* ServerConfig.ServerConfig;
@@ -440,17 +444,26 @@ export const layer = Layer.effect(
       ),
     );
     const initialManifest = yield* manifestService.current;
-    const classifyCompatibility = (
+    const initialModelHubMetadata: TritonAiModelHub.TritonAiModelHubMetadata = tritonAiModelHub
+      ? yield* tritonAiModelHub.current
+      : {};
+    const decorateProvider = (
       provider: ServerProvider,
       manifest: ModelManifest.ModelManifestData,
+      modelHubMetadata: TritonAiModelHub.TritonAiModelHubMetadata,
     ) =>
-      applyProviderCompatibility(
-        provider,
-        manifest.compatibility,
-        ModelManifest.BUNDLED_MODEL_MANIFEST.compatibility,
+      TritonAiModelHub.applyTritonAiModelHubMetadata(
+        applyProviderCompatibility(
+          provider,
+          manifest.compatibility,
+          ModelManifest.BUNDLED_MODEL_MANIFEST.compatibility,
+        ),
+        modelHubMetadata,
       );
     const providersRef = yield* Ref.make<ReadonlyArray<ServerProvider>>(
-      cachedProviders.map((provider) => classifyCompatibility(provider, initialManifest)),
+      cachedProviders.map((provider) =>
+        decorateProvider(provider, initialManifest, initialModelHubMetadata),
+      ),
     );
     const workspaceRefreshesRef = yield* Ref.make<
       ReadonlyMap<ProviderInstance, ReadonlyMap<string, Deferred.Deferred<void>>>
@@ -505,6 +518,9 @@ export const layer = Layer.effect(
       },
     ) {
       const manifest = yield* manifestService.current;
+      const modelHubMetadata: TritonAiModelHub.TritonAiModelHubMetadata = tritonAiModelHub
+        ? yield* tritonAiModelHub.current
+        : {};
       const nextProvidersWithUpdateState = yield* Effect.forEach(
         nextProviders,
         applyProviderUpdateState,
@@ -533,7 +549,7 @@ export const layer = Layer.effect(
 
           const providers = orderProviderSnapshots(
             [...mergedProviders.values()].map((provider) =>
-              classifyCompatibility(provider, manifest),
+              decorateProvider(provider, manifest, modelHubMetadata),
             ),
           );
           const providersToPersist = providers.filter((provider) =>
@@ -1106,6 +1122,12 @@ export const layer = Layer.effect(
     });
 
     const refreshModelCatalog = Effect.fn("ProviderRegistry.refreshModelCatalog")(function* () {
+      if (tritonAiModelHub) {
+        yield* tritonAiModelHub.refreshOnDemand.pipe(
+          Effect.ignoreCause,
+          Effect.forkIn(serviceScope),
+        );
+      }
       const { updatedAt } = yield* manifestService.refreshOnDemand;
       // The first pass can be one that started before the fetch, so allow one more.
       for (let pass = 0; pass < 2; pass++) {
@@ -1115,6 +1137,24 @@ export const layer = Layer.effect(
         yield* refreshAll();
       }
     });
+
+    if (tritonAiModelHub) {
+      // Subscribe synchronously before reconciling current metadata so startup emissions cannot race.
+      const modelHubSubscription = yield* tritonAiModelHub.subscribeChanges;
+      const latestModelHubMetadata = yield* tritonAiModelHub.current;
+      yield* updateProviders((providers) =>
+        providers.map((provider) =>
+          TritonAiModelHub.applyTritonAiModelHubMetadata(provider, latestModelHubMetadata),
+        ),
+      );
+      yield* Stream.runForEach(Stream.fromSubscription(modelHubSubscription), (modelHubMetadata) =>
+        updateProviders((providers) =>
+          providers.map((provider) =>
+            TritonAiModelHub.applyTritonAiModelHubMetadata(provider, modelHubMetadata),
+          ),
+        ),
+      ).pipe(Effect.forkScoped);
+    }
 
     const registry = {
       getProviders: Ref.get(providersRef),

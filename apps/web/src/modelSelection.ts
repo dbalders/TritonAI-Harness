@@ -64,6 +64,8 @@ export interface AppModelOption {
   slug: string;
   name: string;
   shortName?: string;
+  roleHint?: string;
+  subtitle?: string;
   subProvider?: string;
   aliases?: ReadonlyArray<string>;
   badge?: "new";
@@ -103,6 +105,8 @@ function toAppModelOption(
   };
   const shortName = resolveModelShortName(model, driverKind);
   if (shortName) option.shortName = shortName;
+  if (model.roleHint) option.roleHint = model.roleHint;
+  if (model.subtitle) option.subtitle = model.subtitle;
   if (model.subProvider) option.subProvider = model.subProvider;
   if (model.aliases) option.aliases = model.aliases;
   if (model.badge) option.badge = model.badge;
