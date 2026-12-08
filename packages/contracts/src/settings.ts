@@ -778,6 +778,7 @@ export function makeProviderSettingsSchema<const Fields extends Schema.Struct.Fi
 const CustomModelMetadata = Schema.Struct({
   name: TrimmedNonEmptyString,
   shortName: Schema.optionalKey(TrimmedNonEmptyString),
+  roleHint: Schema.optionalKey(TrimmedNonEmptyString),
   capabilities: Schema.optionalKey(Schema.NullOr(ModelCapabilities)),
 });
 const CustomModelMetadataMap = Schema.Record(TrimmedNonEmptyString, CustomModelMetadata);

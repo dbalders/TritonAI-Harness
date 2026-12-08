@@ -35,6 +35,7 @@ export const DEFAULT_TRITONAI_AI_BASE_URL = "https://tritonai-api.ucsd.edu/v1";
 
 export const TRITONAI_CODEX_MODEL_PROVIDER_ID = "ucsd";
 export const TRITONAI_CODEX_MODEL_PROVIDER_NAME = "UCSD TritonAI";
-export const DEFAULT_TRITONAI_CODEX_MODEL = "api-glm-5.3-flash";
-export const DEFAULT_TRITONAI_CODEX_MODEL_DISPLAY_NAME = "GLM 5.3 Flash";
-export const TRITONAI_IMAGE_CONTEXT_MODEL = "api-glm-5.3-flash";
+export const DEFAULT_TRITONAI_CODEX_MODEL = "api-default";
+export const DEFAULT_TRITONAI_CODEX_MODEL_DISPLAY_NAME = "Default";
+export const TRITONAI_IMAGE_CONTEXT_MODEL = "api-default";
+export const TRITONAI_MODEL_HUB_URL = "https://tritonai-api.ucsd.edu/public/model_hub";

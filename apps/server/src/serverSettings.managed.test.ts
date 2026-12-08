@@ -337,7 +337,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, ManagedPolicy.laye
             }),
           );
           const reset = yield* settings.getSettings;
-          assert.equal(reset.defaultModelSelection?.model, "api-glm-5.3-flash");
+          assert.equal(reset.defaultModelSelection?.model, "api-default");
           assert.isTrue(reset.projectSettingsFolded);
           assert.deepEqual(reset.projectSettingsOverrides, {
             [ProjectId.make("explicit")]: { defaultAutoPull: true },

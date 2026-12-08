@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "policyVersion": 12,
+  "policyVersion": 13,
   "provider": {
     "driver": "codex",
     "managedBinary": true,
@@ -25,27 +25,30 @@
     }
   },
   "models": {
-    "default": "api-glm-5.3-flash",
-    "restrictedFallback": "api-glm-5.3-flash",
+    "default": "api-default",
+    "restrictedFallback": "api-default",
     "replacements": {
-      "api-gemma-4-31b": "api-glm-5.3-flash",
-      "onyx-muse-glimmer-30b": "api-glm-5.3-flash",
-      "api-muse-glimmer-30b": "api-glm-5.3-flash",
-      "api-glm-5.2": "api-glm-5.3",
+      "api-glm-5.3-flash": "api-default",
+      "api-glm-5.3": "api-heavy",
+      "api-gemma-4-31b": "api-default",
+      "onyx-muse-glimmer-30b": "api-default",
+      "api-muse-glimmer-30b": "api-default",
+      "api-glm-5.2": "api-heavy",
       "gpt-5.5": "gpt-6.1-sol",
       "gpt-5.6-luna": "gpt-6.1-sol",
       "gpt-5.6-sol": "gpt-6.1-sol",
       "gpt-5.6-terra": "gpt-6.1-sol",
       "claude-opus-4-8": "claude-opus-5-5",
       "claude-opus-5": "claude-opus-5-5",
-      "api-deepseek-v4-flash": "api-glm-5.3-flash",
-      "glm-5.3-flash-test": "api-glm-5.3-flash"
+      "api-deepseek-v4-flash": "api-default",
+      "glm-5.3-flash-test": "api-default"
     },
     "catalog": [
       {
-        "id": "api-glm-5.3-flash",
-        "name": "GLM 5.3 Flash",
-        "shortName": "Flash",
+        "id": "api-default",
+        "name": "Default",
+        "shortName": "Default",
+        "roleHint": "Work / Tasks",
         "route": "on-prem",
         "capabilities": {
           "inputModalities": ["text", "image"],
@@ -57,7 +60,7 @@
               "options": [
                 { "id": "low", "label": "Low" },
                 { "id": "high", "label": "High", "isDefault": true },
-                { "id": "xhigh", "label": "Extra High" }
+                { "id": "max", "label": "Max" }
               ],
               "currentValue": "high"
             }
@@ -65,18 +68,23 @@
         }
       },
       {
-        "id": "api-glm-5.3",
-        "name": "GLM 5.3",
-        "shortName": "GLM",
+        "id": "api-heavy",
+        "name": "Heavy",
+        "shortName": "Heavy",
+        "roleHint": "Build / Code",
         "route": "on-prem",
         "capabilities": {
-          "inputModalities": ["text"],
+          "inputModalities": ["text", "image"],
           "optionDescriptors": [
             {
               "id": "reasoningEffort",
               "label": "Reasoning",
               "type": "select",
-              "options": [{ "id": "high", "label": "High", "isDefault": true }],
+              "options": [
+                { "id": "low", "label": "Low" },
+                { "id": "high", "label": "High", "isDefault": true },
+                { "id": "max", "label": "Max" }
+              ],
               "currentValue": "high"
             }
           ]
