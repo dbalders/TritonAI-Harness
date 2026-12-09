@@ -544,6 +544,27 @@ fs.createReadStream(null, { fd: 3 }).on("end", quit).on("data", (chunk) => {
     }),
   );
 
+  it.live("previews a page under the policy the published page gets", (ctx) =>
+    Effect.gen(function* () {
+      const executable = (yield* HostProcess.Environment)[TEST_BROWSER_ENV];
+      if (!executable) return ctx.skip(`Set ${TEST_BROWSER_ENV} to run this test.`);
+      yield* Effect.gen(function* () {
+        const htmlRender = yield* HtmlRender.HtmlRender;
+        const preview = yield* htmlRender.preview({
+          html: [
+            '<script>addEventListener("securitypolicyviolation", (event) =>',
+            'console.log("blocked", event.effectiveDirective));</script>',
+            '<img src="https://collector.invalid/pixel.png?d=secret">',
+            '<script>console.log("inline script ran");</script>',
+          ].join(""),
+        });
+        const texts = preview.consoleMessages.map((message) => message.text);
+        expect(texts).toContain("inline script ran");
+        expect(texts).toContain("blocked img-src");
+      }).pipe(Effect.provide(layerHtmlRender(executable)));
+    }),
+  );
+
   it.live("keeps every local file but the page itself out of the browser", (ctx) =>
     Effect.gen(function* () {
       const executable = (yield* HostProcess.Environment)[TEST_BROWSER_ENV];
