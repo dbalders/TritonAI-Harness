@@ -256,7 +256,7 @@ export const CodexDriver: ProviderDriver<
     if (enabled && isManagedGateway && (hostPlatform === "darwin" || hostPlatform === "win32")) {
       yield* seedDictationSkill(homeLayout.sharedHomePath).pipe(
         Effect.catch((error) =>
-          Effect.logWarning("Could not prepare the Dictation skill.", { error }),
+          Effect.logWarning("Could not prepare the Dictation skill.", { category: error._tag }),
         ),
       );
     }

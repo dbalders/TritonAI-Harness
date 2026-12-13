@@ -3,7 +3,12 @@ import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Semaphore from "effect/Semaphore";
 
-import { installSkillBundle } from "./installProviderSkill.ts";
+import { writeFileStringAtomically } from "../atomicWrite.ts";
+import {
+  discardProviderSkillInstallRollback,
+  installSkillBundle,
+  readProviderSkillDirectoryBundle,
+} from "./installProviderSkill.ts";
 
 const name = "install-tritonai-dictation";
 const skill = `---
@@ -43,15 +48,43 @@ export const seedDictationSkill = Effect.fn("seedDictationSkill")(function* (hom
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const skillsDirectory = path.join(home, "skills");
-  // Keep removal sticky, including when a personal copy predates this default.
+  const directory = path.join(skillsDirectory, name);
+  // Only a previous default can authorize a refresh. A missing directory after setup is an opt-out.
   const marker = path.join(home, ".tritonai-dictation-skill-seeded");
-  if (yield* fs.exists(marker)) return;
-  if (!(yield* fs.exists(path.join(skillsDirectory, name)))) {
-    yield* installSkillBundle({
-      bundle: { version: 1, skillId: name, files: [{ path: "SKILL.md", content: skill }] },
-      skillsDirectory,
-      createOnly: true,
-    });
+  let previous: string | null = null;
+  if (yield* fs.exists(marker)) {
+    const info = yield* fs.stat(marker);
+    if (
+      info.type !== "File" ||
+      info.size > 64 * 1024 ||
+      (yield* fs.readLink(marker).pipe(Effect.isSuccess))
+    )
+      return;
+    previous = yield* fs.readFileString(marker);
   }
-  yield* fs.writeFileString(marker, "", { flag: "wx", mode: 0o600 });
+  if (previous === skill || previous === "personal") return;
+
+  const exists = yield* fs.exists(directory);
+  if (!exists && previous !== null) return;
+  if (exists) {
+    const bundle = yield* readProviderSkillDirectoryBundle(directory);
+    if (bundle.skillId !== name) return;
+    const current = bundle.files.find((file) => file.path === "SKILL.md")?.content;
+    if (current === skill || previous === null) {
+      yield* writeFileStringAtomically({
+        filePath: marker,
+        contents: current === skill ? skill : "personal",
+        mode: 0o600,
+      });
+      return;
+    }
+    if (current !== previous || (yield* fs.readDirectory(directory)).length !== 1) return;
+  }
+  const installed = yield* installSkillBundle({
+    bundle: { version: 1, skillId: name, files: [{ path: "SKILL.md", content: skill }] },
+    skillsDirectory,
+    expectedSingleFile: previous,
+  });
+  yield* discardProviderSkillInstallRollback(installed.rollback).pipe(Effect.ignore);
+  yield* writeFileStringAtomically({ filePath: marker, contents: skill, mode: 0o600 });
 }, lock.withPermits(1));

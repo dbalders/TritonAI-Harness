@@ -15,7 +15,14 @@ const fixture = Effect.gen(function* () {
   const home = yield* fs.makeTempDirectoryScoped();
   const skills = path.join(home, "skills");
   const directory = path.join(skills, name);
-  return { fs, home, skills, directory, entry: path.join(directory, "SKILL.md") };
+  return {
+    fs,
+    home,
+    skills,
+    directory,
+    marker: path.join(home, ".tritonai-dictation-skill-seeded"),
+    entry: path.join(directory, "SKILL.md"),
+  };
 });
 
 it.layer(NodeServices.layer)("Dictation installer discovery", (it) => {
@@ -41,7 +48,7 @@ it.layer(NodeServices.layer)("Dictation installer discovery", (it) => {
       yield* seedDictationSkill(home);
       yield* installSkillBundle({
         skillsDirectory: skills,
-        createOnly: true,
+        expectedSingleFile: null,
         bundle: {
           version: 1,
           skillId: name,
@@ -67,6 +74,41 @@ it.layer(NodeServices.layer)("Dictation installer discovery", (it) => {
       yield* fs.remove(manifest);
       yield* seedDictationSkill(home);
       expect(yield* fs.exists(directory)).toBe(true);
+    }),
+  );
+
+  it.effect("retries an incomplete destination without recording a successful setup", () =>
+    Effect.gen(function* () {
+      const { fs, home, directory, marker, entry } = yield* fixture;
+      yield* fs.makeDirectory(directory, { recursive: true });
+      yield* seedDictationSkill(home).pipe(Effect.flip);
+      expect(yield* fs.exists(marker)).toBe(false);
+      yield* fs.remove(directory, { recursive: true });
+      yield* seedDictationSkill(home);
+      expect(yield* fs.exists(entry)).toBe(true);
+    }),
+  );
+
+  it.effect("updates unchanged defaults while preserving user edits and extra files", () =>
+    Effect.gen(function* () {
+      const { fs, home, directory, marker, entry } = yield* fixture;
+      const path = yield* Path.Path;
+      const old = `---\nname: ${name}\ndescription: Earlier installer\n---\n`;
+      yield* fs.makeDirectory(directory, { recursive: true });
+      yield* fs.writeFileString(marker, old);
+      yield* fs.writeFileString(entry, old + "Edited");
+      yield* seedDictationSkill(home);
+      expect(yield* fs.readFileString(entry)).toBe(old + "Edited");
+      yield* fs.writeFileString(entry, old);
+      const extra = path.join(directory, ".notes");
+      yield* fs.writeFileString(extra, "Personal");
+      yield* seedDictationSkill(home);
+      expect(yield* fs.readFileString(extra)).toBe("Personal");
+      yield* fs.remove(extra);
+      yield* seedDictationSkill(home);
+      const updated = yield* fs.readFileString(entry);
+      expect(updated).not.toBe(old);
+      expect(yield* fs.readFileString(marker)).toBe(updated);
     }),
   );
 });
