@@ -857,6 +857,7 @@ export const installSkillBundle = Effect.fn("installProviderSkill.installSkillBu
   function* (input: {
     readonly bundle: ServerProviderSkillBundleData;
     readonly skillsDirectory: string;
+    readonly createOnly?: boolean;
   }): Effect.fn.Return<
     {
       readonly skillName: string;
@@ -897,6 +898,9 @@ export const installSkillBundle = Effect.fn("installProviderSkill.installSkillBu
 
     const existingSkillDirectoryIdentity = yield* inspectSkillDirectoryIdentity(skillDirectory);
     if (existingSkillDirectoryIdentity !== null) {
+      if (input.createOnly) {
+        return yield* installError(`Refusing to replace an existing skill '${skillName}'.`);
+      }
       const existingEntrypoint = yield* fs
         .exists(skillPath)
         .pipe(Effect.mapError((cause) => installError(`Failed to inspect ${skillPath}.`, cause)));
