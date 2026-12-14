@@ -105,6 +105,7 @@ type HookInput = {
   readonly offerSetup?: boolean | undefined;
   /** False keeps the transcript off the cleanup provider even when cleanup is on; the model test uses it. */
   readonly cleanup?: boolean | undefined;
+  readonly continuousDictation?: boolean | undefined;
   readonly readDraft: () => DraftInput;
   readonly commitDraft: (
     text: string,
@@ -282,6 +283,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       cloudProvider,
       cloudModel,
       hasAudioConsent,
+      continuousDictation: input.continuousDictation,
       getTranscriptionOptions: (): SpeechTranscriptionOptions => {
         const {
           clientSettings: settings,
@@ -394,7 +396,7 @@ export function useEnvironmentSpeechInput(input: HookInput) {
       controller.dispose();
       if (controllerRef.current === controller) controllerRef.current = null;
     };
-  }, [prepared, grantId, cloudProvider, cloudModel]);
+  }, [prepared, grantId, cloudProvider, cloudModel, input.continuousDictation]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- probes the chosen environment's speech status once its connection is available
   useEffect(() => {

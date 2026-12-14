@@ -7,7 +7,10 @@ import type {
 import workletUrl from "./pcmWorklet.ts?worker&url";
 
 type PreparedBrowserTranscription = PreparedVoiceTranscription & {
-  readonly streaming?: VoiceStreamingSession & { readonly feed: (pcm: Float32Array) => void };
+  readonly streaming?: VoiceStreamingSession & {
+    readonly feed: (pcm: Float32Array) => void;
+    readonly continuous?: boolean;
+  };
 };
 
 export function createBrowserPcmCapture(
@@ -26,7 +29,7 @@ export function createBrowserPcmCapture(
   let worklet: AudioWorkletNode | undefined;
   let durationTimer: ReturnType<typeof setTimeout> | undefined;
   let signal: AbortSignal | undefined;
-  let feed: ((pcm: Float32Array) => void) | undefined;
+  let streaming: PreparedBrowserTranscription["streaming"];
   let stopped:
     | { readonly resolve: () => void; readonly reject: (error: Error) => void }
     | undefined;
@@ -44,7 +47,7 @@ export function createBrowserPcmCapture(
     stopped?.resolve();
     stopped = undefined;
     chunks = [];
-    feed = undefined;
+    streaming = undefined;
     input.onLevel(0);
   };
 
@@ -88,7 +91,10 @@ export function createBrowserPcmCapture(
         audioContext = context;
         await context.audioWorklet.addModule(workletUrl);
         captureSignal.throwIfAborted();
-        const node = new AudioWorkletNode(context, "t3-pcm-capture", { channelCount: 1 });
+        const node = new AudioWorkletNode(context, "t3-pcm-capture", {
+          channelCount: 1,
+          processorOptions: { continuous: streaming?.continuous === true },
+        });
         worklet = node;
         node.port.onmessage = ({
           data,
@@ -106,7 +112,7 @@ export function createBrowserPcmCapture(
             input.onLevel(data);
             return;
           }
-          if (feed) feed(data);
+          if (streaming) streaming.feed(data);
           else chunks.push(data);
         };
         node.onprocessorerror = () => {
@@ -130,7 +136,8 @@ export function createBrowserPcmCapture(
     record: ({ forDuration }) => {
       // oxlint-disable-next-line unicorn/require-post-message-target-origin -- AudioWorklet MessagePorts do not accept a target origin
       worklet?.port.postMessage("start");
-      durationTimer = setTimeout(input.onDurationLimit, forDuration * 1_000);
+      if (!streaming?.continuous)
+        durationTimer = setTimeout(input.onDurationLimit, forDuration * 1_000);
     },
     stop: async () => {
       if (!worklet) return;
@@ -149,7 +156,7 @@ export function createBrowserPcmCapture(
       worklet.port.postMessage("stop");
       try {
         await pending;
-        if (!feed && chunks.length) {
+        if (!streaming && chunks.length) {
           const blob = new Blob(chunks, { type: "application/octet-stream" });
           recordingUri = URL.createObjectURL(blob);
         }
@@ -172,7 +179,7 @@ export function createBrowserPcmCapture(
         const prepared = await prepare(options);
         options.signal.throwIfAborted();
         signal = options.signal;
-        feed = prepared.streaming?.feed;
+        streaming = prepared.streaming;
         return prepared;
       },
     },

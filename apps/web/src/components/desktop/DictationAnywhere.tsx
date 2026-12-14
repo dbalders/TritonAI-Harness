@@ -50,6 +50,7 @@ function Recorder({
     draftText: "",
     offerSetup: false,
     cleanup: false,
+    continuousDictation: true,
     readDraft: () => ({ text: "", selection: { start: 0, end: 0 } }),
     commitDraft(text) {
       const id = session.current;

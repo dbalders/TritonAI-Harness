@@ -1,7 +1,6 @@
 import { expect, it, vi } from "vite-plus/test";
 
-it("meters microphone-only capture like transcription without emitting PCM", async () => {
-  using globals = new DisposableStack();
+async function loadProcessor(globals: DisposableStack, sampleRate: number) {
   const setGlobal = (name: string, value: unknown) => {
     const original = Object.getOwnPropertyDescriptor(globalThis, name);
     globals.defer(() => {
@@ -19,13 +18,22 @@ it("meters microphone-only capture like transcription without emitting PCM", asy
       return true;
     }
   }
-  let Processor!: new (options?: { processorOptions: { meterOnly: boolean } }) => Worklet;
-  setGlobal("sampleRate", 48_000);
+  let Processor!: new (options?: {
+    processorOptions: { meterOnly?: boolean; continuous?: boolean };
+  }) => Worklet;
+  setGlobal("sampleRate", sampleRate);
   setGlobal("AudioWorkletProcessor", Worklet);
   setGlobal("registerProcessor", (_name: string, processor: typeof Processor) => {
     Processor = processor;
   });
+  vi.resetModules();
   await import("./pcmWorklet");
+  return Processor;
+}
+
+it("meters microphone-only capture like transcription without emitting PCM", async () => {
+  using globals = new DisposableStack();
+  const Processor = await loadProcessor(globals, 48_000);
   const transcription = new Processor();
   const microphone = new Processor({ processorOptions: { meterOnly: true } });
   transcription.port.onmessage?.({ data: "start" });
@@ -34,7 +42,7 @@ it("meters microphone-only capture like transcription without emitting PCM", asy
     transcription.process([[samples]]);
     microphone.process([[samples]]);
   };
-  const levels = (processor: Worklet) =>
+  const levels = (processor: typeof transcription) =>
     processor.port.postMessage.mock.calls
       .map(([data]) => data)
       .filter((data) => typeof data === "number");
@@ -61,4 +69,22 @@ it("meters microphone-only capture like transcription without emitting PCM", asy
   );
   microphone.port.onmessage?.({ data: "stop" });
   expect(microphone.port.postMessage).toHaveBeenLastCalledWith("stopped");
+});
+
+it("keeps capturing dictation past five minutes while ordinary voice input stops", async () => {
+  using globals = new DisposableStack();
+  const Processor = await loadProcessor(globals, 16_000);
+  const capture = (continuous: boolean) => {
+    const processor = new Processor({ processorOptions: { continuous } });
+    processor.port.onmessage?.({ data: "start" });
+    const second = new Float32Array(16_000).fill(0.25);
+    for (let i = 0; i < 301; i++) processor.process([[second]]);
+    processor.port.onmessage?.({ data: "stop" });
+    return processor.port.postMessage.mock.calls.reduce(
+      (size, [data]) => size + (data instanceof Float32Array ? data.length : 0),
+      0,
+    );
+  };
+  expect(capture(false)).toBe(4_800_000);
+  expect(capture(true)).toBe(4_816_000);
 });

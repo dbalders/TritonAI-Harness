@@ -15,6 +15,7 @@ import type { SpeechTranscriptionOptions, SpeechStreamText } from "@t3tools/cont
 import type { CloudSpeechModelId, CloudSpeechProvider } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
+import { createDictationStream } from "./continuousDictation";
 import { createBrowserPcmCapture } from "./browserPcmCapture";
 import { runEnvironmentSpeech } from "./runEnvironmentSpeech";
 
@@ -22,6 +23,7 @@ const isVoiceTranscriptionError = Schema.is(VoiceTranscriptionError);
 
 export function createBrowserVoiceInputPlatform(input: {
   readonly prepared: PreparedConnection;
+  readonly continuousDictation?: boolean | undefined;
   readonly cloudProvider?: CloudSpeechProvider | undefined;
   /** The exact OpenRouter model the grant names; required with that provider. */
   readonly cloudModel?: CloudSpeechModelId | undefined;
@@ -35,6 +37,20 @@ export function createBrowserVoiceInputPlatform(input: {
 }) {
   return createBrowserPcmCapture(input, async (options) => {
     const recordingOptions = input.getTranscriptionOptions();
+    const transcribePcm = (pcm: Uint8Array, signal: AbortSignal) =>
+      runEnvironmentSpeech(
+        input.cloudProvider
+          ? transcribeCloudPcm(
+              input.prepared,
+              input.cloudProvider,
+              pcm,
+              recordingOptions,
+              input.hasAudioConsent,
+              input.cloudModel,
+            )
+          : transcribeEnvironmentPcm(input.prepared, pcm, recordingOptions, input.hasAudioConsent),
+        { signal },
+      );
     const transcribeRecording = async (
       uri: string,
       { signal: transcriptionSignal }: VoiceTranscriptionOptions,
@@ -42,24 +58,7 @@ export function createBrowserVoiceInputPlatform(input: {
       try {
         const response = await fetch(uri, { signal: transcriptionSignal });
         const pcm = new Uint8Array(await response.arrayBuffer());
-        const result = await runEnvironmentSpeech(
-          input.cloudProvider
-            ? transcribeCloudPcm(
-                input.prepared,
-                input.cloudProvider,
-                pcm,
-                recordingOptions,
-                input.hasAudioConsent,
-                input.cloudModel,
-              )
-            : transcribeEnvironmentPcm(
-                input.prepared,
-                pcm,
-                recordingOptions,
-                input.hasAudioConsent,
-              ),
-          { signal: transcriptionSignal },
-        );
+        const result = await transcribePcm(pcm, transcriptionSignal);
         throwIfVoiceTranscriptionAborted(transcriptionSignal);
         return result.text;
       } catch (cause) {
@@ -83,9 +82,19 @@ export function createBrowserVoiceInputPlatform(input: {
         options,
       );
       throwIfVoiceTranscriptionAborted(options.signal);
-      return {
+      const cloud = {
         locale: effectiveSpeechLanguage(cloudSpeechLanguages, recordingOptions.speechLanguage),
         transcribe: transcribeRecording,
+      };
+      if (!input.continuousDictation || input.cloudProvider !== "tritonai") return cloud;
+      return {
+        ...cloud,
+        streaming: createDictationStream({
+          locale: cloud.locale,
+          signal: options.signal,
+          canSend: input.hasAudioConsent,
+          transcribe: async (pcm) => (await transcribePcm(pcm, options.signal)).text,
+        }),
       };
     }
     const status = await runEnvironmentSpeech(getEnvironmentSpeechStatus(input.prepared), options);

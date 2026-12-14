@@ -109,6 +109,10 @@ type TranscriptCommitResult =
 
 const WORD_SPACELESS_LANGUAGES = new Set(["ja", "zh", "yue", "th", "lo", "km", "my"]);
 
+export function voiceUsesWordSpaces(locale: string) {
+  return !WORD_SPACELESS_LANGUAGES.has(locale.split(/[-_]/)[0]!.toLowerCase());
+}
+
 export function resolveTranscriptCommit(
   captured: VoiceDraftSnapshot,
   current: VoiceDraftSnapshot | null,
@@ -130,10 +134,9 @@ export function resolveTranscriptCommit(
   }
 
   const isEmptySelection = captured.selection.start === captured.selection.end;
-  const language = locale.split(/[-_]/)[0]!.toLowerCase();
   let insertion = replacement;
-  if (isEmptySelection && !WORD_SPACELESS_LANGUAGES.has(language)) {
-    const auto = language === "auto";
+  if (isEmptySelection && voiceUsesWordSpaces(locale)) {
+    const auto = locale === "auto";
     const caret = captured.selection.start;
     const left = captured.text.slice(Math.max(0, caret - 2), caret);
     const right = captured.text.slice(caret, caret + 2);

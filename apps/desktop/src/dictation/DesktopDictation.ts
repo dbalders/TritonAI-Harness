@@ -165,7 +165,7 @@ function listen(workerPath: string, owner: Electron.WebContents, key: DictationK
       if (command.type === "listening") {
         if (!released) popup.show("Listening");
       } else {
-        // A recording that hits Voice's duration limit before key-up is abandoned.
+        // Insert only after a physical release, even if a recorder finishes early.
         if (command.type === "insert" && !released) command = { type: "cancel", id: active };
         if (command.type === "error") {
           active = null;

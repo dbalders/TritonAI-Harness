@@ -80,7 +80,7 @@ while you record; models with built-in long-form support transcribe when you sto
 
 Press the microphone in the composer, or `mod+shift+d` (`mod` is Command on
 macOS and Ctrl elsewhere). Press again, or the check mark, to finish; `Esc`
-discards the recording and leaves your draft unchanged. Recordings last up to
+discards the recording and leaves your draft unchanged. Composer recordings last up to
 five minutes. Text is inserted at the cursor or replaces the selection you had
 when recording started, and the editor is read-only while dictation runs.
 
@@ -96,6 +96,18 @@ sees the recording, which runs in T3 Code itself.
 **Auto** tap-toggles or records while held, **Hold** records only while the keys
 are down, and **Toggle** always needs a second press. Change the chord itself in
 [Keybindings settings](./keybindings.md).
+
+### Dictate in other Mac apps
+
+Turn on **Settings → Labs → Dictate in other apps**. Place the cursor in a text
+field, hold **Right Option** or your chosen shortcut, and wait for **Listening**.
+Keep talking for as long as you like. Release the shortcut to insert one transcript
+at the original cursor position.
+
+Harness sends long recordings to TritonAI in parts while you speak. Press **Esc**
+to discard the transcript and stop further uploads. Audio already sent cannot be
+recalled. If one part fails twice, the transcript marks the gap with
+`[Transcription failed]` and keeps the other parts.
 
 ## Improve recognition
 

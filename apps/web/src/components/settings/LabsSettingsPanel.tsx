@@ -59,7 +59,8 @@ function DictationRow() {
       {...searchableSetting("dictation-anywhere")}
       description={
         <>
-          Hold your shortcut to speak. Release to insert text in another app using TritonAI.{" "}
+          Hold your shortcut to speak. TritonAI transcribes long recordings in parts as you talk.
+          Release to insert the text in another app.{" "}
           <Link to="/settings/voice" className="underline underline-offset-2">
             Voice settings
           </Link>
