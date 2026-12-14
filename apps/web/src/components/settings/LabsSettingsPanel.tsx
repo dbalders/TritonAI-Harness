@@ -1,6 +1,9 @@
 import { useAuth } from "@clerk/react";
 import { Link } from "@tanstack/react-router";
-import { managedCapabilityDenial } from "@t3tools/contracts";
+import { useEffect, useState } from "react";
+import { useDictationDestination } from "../desktop/DictationAnywhere";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
+import { DICTATION_KEYS, managedCapabilityDenial } from "@t3tools/contracts";
 
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
 import { useT3ConnectAuthPrompt } from "../clerk/useT3ConnectAuthPrompt";
@@ -20,6 +23,10 @@ export function LabsSettingsPanel() {
   return (
     <SettingsPageContainer>
       <SettingsSection id="beta" title="Beta">
+        {window.desktopBridge?.getClientPlatform() === "darwin" &&
+        window.desktopBridge.dictation ? (
+          <DictationRow />
+        ) : null}
         <BoringSidebarRow />
         {/* Harness: Guest links need T3 Connect, so builds without it hide the row. */}
         {hasCloudPublicConfig() ? <GuestLinksRowWithSignIn /> : null}
@@ -30,6 +37,80 @@ export function LabsSettingsPanel() {
       </SettingsSection>
       {isFeatureAvailable("guidedTour") ? <ExperimentalFeaturesSection /> : null}
     </SettingsPageContainer>
+  );
+}
+
+function DictationRow() {
+  const { dictationAnywhere, dictationKey } = useScopedSettings();
+  const update = useUpdateScopedSettings();
+  const ready = useDictationDestination();
+  const [access, setAccess] = useState<boolean | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- recheck the Mac grant after returning from System Settings
+  useEffect(() => {
+    if (!dictationAnywhere) return;
+    const check = () =>
+      void window.desktopBridge?.dictation?.({ type: "access", prompt: false }).then(setAccess);
+    check();
+    window.addEventListener("focus", check);
+    return () => window.removeEventListener("focus", check);
+  }, [dictationAnywhere]);
+  return (
+    <SettingsRow
+      {...searchableSetting("dictation-anywhere")}
+      description={
+        <>
+          Hold {dictationKey} to speak. Release to insert text in another app using TritonAI.{" "}
+          <Link to="/settings/voice" className="underline underline-offset-2">
+            Voice settings
+          </Link>
+        </>
+      }
+      control={
+        <Switch
+          aria-label="Dictate in other apps"
+          checked={dictationAnywhere}
+          onCheckedChange={(checked) => update({ dictationAnywhere: Boolean(checked) })}
+        />
+      }
+    >
+      {dictationAnywhere ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+          <span>Hold to talk</span>
+          <Select
+            value={dictationKey}
+            onValueChange={(value) => {
+              if (value) update({ dictationKey: value });
+            }}
+          >
+            <SelectTrigger className="w-auto" size="sm" aria-label="Hold to talk">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectPopup align="start" alignItemWithTrigger={false}>
+              {DICTATION_KEYS.map((key) => (
+                <SelectItem key={key} value={key}>
+                  {key}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
+          {!ready ? (
+            <span>Connect to TritonAI in Voice settings to dictate.</span>
+          ) : access === false ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                void window.desktopBridge
+                  ?.dictation?.({ type: "access", prompt: true })
+                  .then(setAccess)
+              }
+            >
+              Allow Accessibility
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </SettingsRow>
   );
 }
 

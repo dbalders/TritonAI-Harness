@@ -280,6 +280,39 @@ export const SnapShotKeyChord = KeybindingShortcut.check(
   ),
 );
 export type SnapShotKeyChord = typeof SnapShotKeyChord.Type;
+export const DICTATION_KEYS = [
+  "Right Option",
+  "Left Option",
+  "Right Control",
+  "Left Control",
+  "Right Command",
+  "Left Command",
+  "Right Shift",
+  "Left Shift",
+  "F1",
+  "F2",
+  "F3",
+  "F4",
+  "F5",
+  "F6",
+  "F7",
+  "F8",
+  "F9",
+  "F10",
+  "F11",
+  "F12",
+  "F13",
+  "F14",
+  "F15",
+  "F16",
+  "F17",
+  "F18",
+  "F19",
+  "F20",
+] as const;
+export const DictationKey = Schema.Literals(DICTATION_KEYS);
+export type DictationKey = typeof DictationKey.Type;
+
 export const SNAP_SHOT_MODIFIERS = ["shift", "meta", "control", "alt"] as const;
 export const SnapShotModifier = Schema.Literals(SNAP_SHOT_MODIFIERS);
 export type SnapShotModifier = typeof SnapShotModifier.Type;
@@ -651,6 +684,10 @@ export const ClientSettingsSchema = Schema.Struct({
     ),
   ),
   speechCorrectionWord: SpeechCorrectionCue.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
+  dictationAnywhere: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  dictationKey: DictationKey.pipe(
+    Schema.withDecodingDefault(Effect.succeed("Right Option" as const)),
+  ),
   snapShotEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   snapShotIncludeAccessibility: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(true)),
@@ -2184,6 +2221,8 @@ export const ClientSettingsPatch = Schema.Struct({
   speechRemoveFillerWords: Schema.optionalKey(Schema.Boolean),
   speechPostProcessingPrompt: Schema.optionalKey(SpeechPostProcessingPromptSettings),
   speechCorrectionWord: Schema.optionalKey(SpeechCorrectionCue),
+  dictationAnywhere: Schema.optionalKey(Schema.Boolean),
+  dictationKey: Schema.optionalKey(DictationKey),
   snapShotEnabled: Schema.optionalKey(Schema.Boolean),
   snapShotIncludeAccessibility: Schema.optionalKey(Schema.Boolean),
   snapShotShortcut: Schema.optionalKey(SnapShotShortcut),

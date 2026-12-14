@@ -12,7 +12,12 @@ import type {
 import { AuthAccessTokenResult, AuthSessionState } from "./auth.ts";
 import { AdvertisedEndpoint } from "./remoteAccess.ts";
 import { ExecutionEnvironmentDescriptor } from "./environment.ts";
-import { type ClientSettings, type QuitConfirmationMode, SnapShotShortcut } from "./settings.ts";
+import {
+  type ClientSettings,
+  type QuitConfirmationMode,
+  DictationKey,
+  SnapShotShortcut,
+} from "./settings.ts";
 import type { EditorId } from "./editor.ts";
 import { KeybindingShortcut, type PreviewForwardedShortcut } from "./keybindings.ts";
 
@@ -1210,7 +1215,18 @@ export type DesktopMediaRead = typeof DesktopMediaReadSchema.Type;
 export const SystemSettingsPaneSchema = Schema.Literals(["full-disk-access"]);
 export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
+export const DesktopDictationCommand = Schema.Union([
+  Schema.Struct({ type: Schema.Literal("configure"), key: Schema.NullOr(DictationKey) }),
+  Schema.Struct({ type: Schema.Literal("access"), prompt: Schema.Boolean }),
+  Schema.Struct({ type: Schema.Literals(["listening", "cancel", "error"]), id: Schema.String }),
+  Schema.Struct({ type: Schema.Literal("insert"), id: Schema.String, text: Schema.String }),
+]);
+export type DesktopDictationCommand = typeof DesktopDictationCommand.Type;
+export type DesktopDictationEvent = { type: "start" | "stop" | "cancel"; id: string };
+
 export interface DesktopBridge {
+  dictation?: (command: DesktopDictationCommand) => Promise<boolean>;
+  onDictation?: (listener: (event: DesktopDictationEvent) => void) => () => void;
   getAppBranding: () => DesktopAppBranding | null;
   getRelayTelemetryEnabled: () => boolean;
   getClientPlatform: () => string;

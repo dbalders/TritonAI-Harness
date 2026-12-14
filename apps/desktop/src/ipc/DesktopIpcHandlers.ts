@@ -1,6 +1,7 @@
 import * as Effect from "effect/Effect";
 
 import { receiveProviderAuthCallback, cancelProviderAuthCallback } from "./methods/providerAuth.ts";
+import { installDictation } from "../dictation/DesktopDictation.ts";
 import * as DesktopIpc from "./DesktopIpc.ts";
 import { installAccountLoginHandlers } from "./methods/accountLogin.ts";
 import { installNotificationBadge } from "./methods/notificationBadge.ts";
@@ -102,6 +103,7 @@ import {
 export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers")(function* () {
   const ipc = yield* DesktopIpc.DesktopIpc;
   yield* installAccountLoginHandlers();
+  yield* installDictation();
   yield* installNotificationBadge();
   yield* PreviewIpc.installPreviewEventForwarding();
 

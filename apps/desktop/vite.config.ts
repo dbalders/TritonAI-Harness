@@ -85,6 +85,7 @@ export default defineConfig({
         "src/snapShot/RegionSnapShotWorker.ts",
         "src/snapShot/SnapShotAccessibilityWorker.ts",
         "src/skillRecording/SkillRecordingWorker.ts",
+        "src/dictation/DictationWorker.ts",
       ],
       clean: false,
       deps: {

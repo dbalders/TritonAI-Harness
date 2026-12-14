@@ -488,6 +488,14 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["hide fold running monitoring threads inbox sidebar shelf"],
   },
   {
+    id: "dictation-anywhere",
+    title: "Dictate in other apps",
+    to: "/settings/labs",
+    desktopOnly: true,
+    macOnly: true,
+    searchTerms: ["voice microphone dictation anywhere global shortcut right option hold to talk"],
+  },
+  {
     id: "boring-sidebar",
     title: "Boring sidebar (group by project)",
     to: "/settings/labs",

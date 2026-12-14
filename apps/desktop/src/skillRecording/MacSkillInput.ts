@@ -87,18 +87,25 @@ export async function loadMacSkillInput() {
   const poolClass = objcClass("NSAutoreleasePool");
 
   const attributeNames = new Map(
-    ["AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXIdentifier", "AXFocusedUIElement"].map(
-      (name) => [
-        name,
-        call<bigint>(
-          "cf",
-          "CFStringCreateWithCString",
-          D.BigInt,
-          [D.BigInt, D.String, D.U32],
-          [0n, name, UTF8],
-        ),
-      ],
-    ),
+    [
+      "AXRole",
+      "AXSubrole",
+      "AXTitle",
+      "AXDescription",
+      "AXIdentifier",
+      "AXFocusedUIElement",
+      "AXSelectedText",
+      "AXSelectedTextRange",
+    ].map((name) => [
+      name,
+      call<bigint>(
+        "cf",
+        "CFStringCreateWithCString",
+        D.BigInt,
+        [D.BigInt, D.String, D.U32],
+        [0n, name, UTF8],
+      ),
+    ]),
   );
   const systemElement = call<bigint>("ax", "AXUIElementCreateSystemWide", D.BigInt);
   const shortTimeout = (element: bigint) =>
@@ -258,6 +265,15 @@ export async function loadMacSkillInput() {
 
   return {
     forApp,
+    call,
+    D,
+    copyAttribute,
+    identity,
+    ownerPid,
+    systemElement,
+    release,
+    shortTimeout,
+    attributeNames,
     close: () => {
       for (const pointer of attributeNames.values()) release(pointer);
       release(systemElement);

@@ -97,6 +97,14 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   getRelayTelemetryEnabled: () =>
     ipcRenderer.sendSync(IpcChannels.GET_RELAY_TELEMETRY_ENABLED_CHANNEL) === true,
   getClientPlatform: () => clientPlatform,
+  dictation: (command) => ipcRenderer.invoke(IpcChannels.DICTATION_CHANNEL, command),
+  onDictation: (listener) => {
+    const receive = (_: unknown, event: Parameters<typeof listener>[0]) => listener(event);
+    ipcRenderer.on(IpcChannels.DICTATION_CHANNEL, receive);
+    return () => {
+      ipcRenderer.off(IpcChannels.DICTATION_CHANNEL, receive);
+    };
+  },
   setNotificationBadge: (badge) =>
     ipcRenderer.invoke(IpcChannels.SET_NOTIFICATION_BADGE_CHANNEL, badge),
   onNotificationBadgeClear: (listener) => {

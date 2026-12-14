@@ -56,8 +56,8 @@ export type SkillRecordingProcess = {
   readonly cancel: () => void;
 };
 
-function forkWorker(workerPath: string) {
-  return NodeChildProcess.fork(workerPath, [], {
+export function forkWorker(workerPath: string, args: string[] = []) {
+  return NodeChildProcess.fork(workerPath, args, {
     // Electron defaults to its Helper executable on macOS, which does not
     // share the main app's Accessibility grant.
     execPath: process.execPath,

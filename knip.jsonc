@@ -94,6 +94,7 @@
         "src/snapShot/RegionSnapShotWorker.ts!",
         "src/snapShot/SnapShotAccessibilityWorker.ts!",
         "src/skillRecording/SkillRecordingWorker.ts!",
+        "src/dictation/DictationWorker.ts!",
         "src/boot.ts!",
         "src/compileCache.ts!",
         "src/serverCompileCache.ts!",
