@@ -12,8 +12,7 @@ import { MAC_PERMISSION_SETTINGS_URLS } from "../permissions/MacPermission.ts";
 import { DICTATION_CHANNEL } from "../ipc/channels.ts";
 import { DesktopIpc, makeIpcMethod } from "../ipc/DesktopIpc.ts";
 import type { WorkerEvent } from "./dictationHold.ts";
-import { parseKeybindingShortcut } from "@t3tools/shared/keybindings";
-import { snapShotShortcutSystemConflict, toElectronAccelerator } from "../snapShot/snapShot.ts";
+import { dictationAccelerator } from "./dictationAccelerator.ts";
 import { forkWorker } from "../skillRecording/SkillRecordingProcess.ts";
 
 function indicator() {
@@ -75,9 +74,8 @@ function isSystemChord(key: string) {
 
 function reserveShortcut(key: string) {
   if (!isSystemChord(key)) return () => undefined;
-  const shortcut = parseKeybindingShortcut(key.replace("Command", "mod"));
-  if (!shortcut || snapShotShortcutSystemConflict(shortcut)) return null;
-  const accelerator = toElectronAccelerator(shortcut);
+  const accelerator = dictationAccelerator(key);
+  if (!accelerator) return null;
   try {
     if (!Electron.globalShortcut.register(accelerator, () => undefined)) return null;
     return () => Electron.globalShortcut.unregister(accelerator);
