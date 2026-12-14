@@ -11,7 +11,8 @@ function Settings() {
 }
 
 it("records the complete hold, cancels without overwriting it, and restores Right Option", async () => {
-  vi.stubGlobal("desktopBridge", { dictation: async () => true });
+  const check = vi.fn<() => Promise<boolean>>().mockResolvedValue(true);
+  vi.stubGlobal("desktopBridge", { dictation: check });
   try {
     await using screen = await render(<Settings />);
     const button = screen.getByRole("button", { name: /Change dictation shortcut/ });
@@ -35,7 +36,16 @@ it("records the complete hold, cancels without overwriting it, and restores Righ
       });
     }
     await expect.element(button).toHaveTextContent("Left ControlRight Option");
+    let approve!: (available: boolean) => void;
+    check.mockReturnValueOnce(
+      new Promise<boolean>((resolve) => {
+        approve = resolve;
+      }),
+    );
+    await button.click();
+    await userEvent.keyboard("{Shift}");
     await screen.getByRole("button", { name: "Reset" }).click();
+    await act(async () => approve(true));
     await expect.element(button).toHaveTextContent("Right Option");
   } finally {
     vi.unstubAllGlobals();

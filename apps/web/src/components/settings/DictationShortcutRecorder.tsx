@@ -1,5 +1,5 @@
 import { DEFAULT_DICTATION_KEY, isDictationKey } from "@t3tools/contracts";
-import { useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { Button } from "../ui/button";
 import { Kbd } from "../ui/kbd";
 
@@ -24,6 +24,7 @@ export function DictationShortcutRecorder({
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState("");
   const recording = draft !== null;
+  const latestCheck = useRef(0);
 
   function cancel() {
     setDraft(null);
@@ -65,7 +66,12 @@ export function DictationShortcutRecorder({
     if (!draft) return;
     setDraft(null);
     if (draft === value) return;
-    if (await window.desktopBridge?.dictation?.({ type: "check", key: draft }).catch(() => false)) {
+    const check = ++latestCheck.current;
+    const available = await window.desktopBridge
+      ?.dictation?.({ type: "check", key: draft })
+      .catch(() => false);
+    if (check !== latestCheck.current) return;
+    if (available) {
       onChange(draft);
     } else {
       setError("That shortcut is unavailable. Choose another.");
@@ -81,6 +87,7 @@ export function DictationShortcutRecorder({
         aria-label={"Change dictation shortcut, currently " + value.replaceAll("+", " plus ")}
         aria-pressed={recording}
         onClick={() => {
+          latestCheck.current++;
           setError("");
           setDraft(recording ? null : "");
         }}
@@ -99,7 +106,14 @@ export function DictationShortcutRecorder({
       ) : recording ? (
         <span className="text-xs text-muted-foreground">Release to save. Esc cancels.</span>
       ) : value !== DEFAULT_DICTATION_KEY ? (
-        <Button size="xs" variant="ghost-muted" onClick={() => onChange(DEFAULT_DICTATION_KEY)}>
+        <Button
+          size="xs"
+          variant="ghost-muted"
+          onClick={() => {
+            latestCheck.current++;
+            onChange(DEFAULT_DICTATION_KEY);
+          }}
+        >
           Reset
         </Button>
       ) : null}
