@@ -1,4 +1,4 @@
-import { voiceUsesWordSpaces } from "@t3tools/client-runtime/voice-input";
+import { joinVoiceTranscripts } from "@t3tools/client-runtime/voice-input";
 
 const SAMPLE_RATE = 16_000;
 
@@ -94,10 +94,10 @@ export function createDictationStream(input: {
       if (!canSend()) throw new Error("Voice consent was revoked.");
       if (results.includes(null) && !results.some(Boolean))
         throw new Error("Could not transcribe dictation.");
-      return results
-        .map((text) => text ?? "[Transcription failed]")
-        .filter(Boolean)
-        .join(voiceUsesWordSpaces(input.locale) ? " " : "");
+      return joinVoiceTranscripts(
+        results.map((text) => text ?? "[Transcription failed]"),
+        input.locale,
+      );
     },
   };
 }

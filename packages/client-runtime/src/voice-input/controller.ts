@@ -109,8 +109,26 @@ type TranscriptCommitResult =
 
 const WORD_SPACELESS_LANGUAGES = new Set(["ja", "zh", "yue", "th", "lo", "km", "my"]);
 
-export function voiceUsesWordSpaces(locale: string) {
+function voiceUsesWordSpaces(locale: string) {
   return !WORD_SPACELESS_LANGUAGES.has(locale.split(/[-_]/)[0]!.toLowerCase());
+}
+
+// Auto-detect gives us text without a language tag. Inspect only the two
+// adjacent code points so a language change cannot affect later boundaries.
+const SPACELESS_SCRIPT =
+  /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Thai}\p{scx=Lao}\p{scx=Khmer}\p{scx=Myanmar}]/u;
+
+export function joinVoiceTranscripts(parts: readonly string[], locale: string) {
+  const spoken = parts.filter(Boolean);
+  if (locale !== "auto") return spoken.join(voiceUsesWordSpaces(locale) ? " " : "");
+  return spoken
+    .map((text, index) => {
+      const previous = spoken[index - 1];
+      if (!previous) return text;
+      const boundary = previous.match(/.$/su)![0] + text.match(/^./su)![0];
+      return SPACELESS_SCRIPT.test(boundary) ? text : " " + text;
+    })
+    .join("");
 }
 
 export function resolveTranscriptCommit(

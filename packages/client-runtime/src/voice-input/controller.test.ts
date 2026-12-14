@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
+  joinVoiceTranscripts,
   resetVoiceInputGlobalsForTests,
   resolveTranscriptCommit,
   VoiceInputController,
@@ -228,6 +229,19 @@ describe("environment voice input", () => {
     ]);
     expect(onPostProcessingError).toHaveBeenCalledOnce();
   });
+});
+
+it.each([
+  [
+    "auto",
+    ["Hello", "world.", "你好", "", "世界。今日は", "いい天気", "です。"],
+    "Hello world.你好世界。今日はいい天気です。",
+  ],
+  ["auto", ["𠮷", "野", "ABC", "한국어", "문장"], "𠮷野ABC 한국어 문장"],
+  ["ja-JP", ["ABC", "123"], "ABC123"],
+  ["en", ["Hello", "", "world"], "Hello world"],
+] as const)("joins %s speech sections at their text boundaries", (locale, parts, expected) => {
+  expect(joinVoiceTranscripts(parts, locale)).toBe(expected);
 });
 
 describe("resolveTranscriptCommit", () => {

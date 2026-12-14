@@ -3,7 +3,7 @@ export {
   VOICE_RECORDING_LIMIT_SECONDS,
   MICROPHONE_PERMISSION_ERROR,
   voiceInputBlocksSubmission,
-  voiceUsesWordSpaces,
+  joinVoiceTranscripts,
   type VoiceDraftSnapshot,
   type VoiceInputControllerDependencies,
   type VoiceInputPhase,
