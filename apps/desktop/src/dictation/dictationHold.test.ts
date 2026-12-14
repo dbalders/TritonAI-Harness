@@ -1,3 +1,4 @@
+import { macDictationShortcut } from "./macDictationShortcut.ts";
 import { assert, it } from "@effect/vitest";
 import { makeDictationHold, type WorkerEvent } from "./dictationHold.ts";
 
@@ -32,4 +33,25 @@ it("drops an interrupted hold's late transcript even after a second field is rea
   hold.receive({ type: "insert", id: events[2]!.id, text: "new draft" });
   hold.receive({ type: "insert", id: events[2]!.id, text: "duplicate" });
   assert.deepEqual(fields, ["", "new draft"]);
+});
+
+it("requires the full recorded combination and releases on either key without accepting a different side", () => {
+  const pressed = new Set<number>();
+  const down = (code: number) => pressed.has(code);
+  const leftControl = 0x01;
+  const rightOption = 0x40;
+  const leftOption = 0x20;
+  const modifiers = macDictationShortcut("Left Control+Right Option");
+  assert.isFalse(modifiers.down(leftControl | leftOption, down));
+  assert.isTrue(modifiers.down(leftControl | rightOption, down));
+  assert.isFalse(modifiers.down(rightOption, down));
+  assert.isFalse(modifiers.down(leftControl, down));
+
+  const shortcut = macDictationShortcut("Control+Option+D");
+  pressed.add(2); // ANSI D
+  assert.isFalse(shortcut.down(leftControl, down));
+  assert.isTrue(shortcut.down(leftControl | rightOption, down));
+  assert.isTrue(shortcut.extraModifier(leftControl | rightOption | 0x04));
+  pressed.clear();
+  assert.isFalse(shortcut.down(leftControl | rightOption, down));
 });

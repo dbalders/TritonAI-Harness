@@ -35,7 +35,7 @@ export type SkillInputStep = Omit<DesktopSkillRecordingStep, "atMs"> & {
 
 // Physical ANSI key labels by macOS virtual key code. Labels can differ on
 // other keyboard layouts; the reviewer sees and can correct them.
-const KEY_NAMES: Readonly<Record<number, string>> = {
+export const KEY_NAMES: Readonly<Record<number, string>> = {
   0: "A",
   1: "S",
   2: "D",

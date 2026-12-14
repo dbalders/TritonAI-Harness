@@ -1217,6 +1217,7 @@ export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
 export const DesktopDictationCommand = Schema.Union([
   Schema.Struct({ type: Schema.Literal("configure"), key: Schema.NullOr(DictationKey) }),
+  Schema.Struct({ type: Schema.Literal("check"), key: DictationKey }),
   Schema.Struct({ type: Schema.Literal("access"), prompt: Schema.Boolean }),
   Schema.Struct({ type: Schema.Literals(["listening", "cancel", "error"]), id: Schema.String }),
   Schema.Struct({ type: Schema.Literal("insert"), id: Schema.String, text: Schema.String }),

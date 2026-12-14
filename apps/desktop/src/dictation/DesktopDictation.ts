@@ -12,6 +12,8 @@ import { MAC_PERMISSION_SETTINGS_URLS } from "../permissions/MacPermission.ts";
 import { DICTATION_CHANNEL } from "../ipc/channels.ts";
 import { DesktopIpc, makeIpcMethod } from "../ipc/DesktopIpc.ts";
 import type { WorkerEvent } from "./dictationHold.ts";
+import { parseKeybindingShortcut } from "@t3tools/shared/keybindings";
+import { snapShotShortcutSystemConflict, toElectronAccelerator } from "../snapShot/snapShot.ts";
 import { forkWorker } from "../skillRecording/SkillRecordingProcess.ts";
 
 function indicator() {
@@ -65,9 +67,38 @@ function indicator() {
   return { show, close };
 }
 
+// Reserve ordinary chords so their keystrokes cannot type into the destination.
+// Modifier-only holds and single function keys keep the original passive behavior.
+function isSystemChord(key: string) {
+  return key.includes("+") && !key.includes(" ");
+}
+
+function reserveShortcut(key: string) {
+  if (!isSystemChord(key)) return () => undefined;
+  const shortcut = parseKeybindingShortcut(key.replace("Command", "mod"));
+  if (!shortcut || snapShotShortcutSystemConflict(shortcut)) return null;
+  const accelerator = toElectronAccelerator(shortcut);
+  try {
+    if (!Electron.globalShortcut.register(accelerator, () => undefined)) return null;
+    return () => Electron.globalShortcut.unregister(accelerator);
+  } catch {
+    return null;
+  }
+}
+
 function listen(workerPath: string, owner: Electron.WebContents, key: DictationKey) {
   const worker = forkWorker(workerPath, [key]);
   const popup = indicator();
+  const window = isSystemChord(key) ? Electron.BrowserWindow.fromWebContents(owner) : null;
+  let unregister: (() => void) | null = null;
+  function enable() {
+    unregister ??= reserveShortcut(key);
+    if (!unregister) popup.show("Shortcut unavailable. Check Labs.", true);
+  }
+  function disable() {
+    unregister?.();
+    unregister = null;
+  }
   let active: string | null = null;
   let released = false;
   let closed = false;
@@ -83,18 +114,33 @@ function listen(workerPath: string, owner: Electron.WebContents, key: DictationK
       owner.off("did-navigate", close);
       owner.off("render-process-gone", close);
     }
+    window?.off("focus", disable);
+    window?.off("blur", enable);
+    disable();
     worker.kill();
     popup.close();
   }
+  window?.on("focus", disable);
+  window?.on("blur", enable);
+  if (!window?.isFocused()) enable();
   owner.once("destroyed", close);
   owner.once("did-navigate", close);
   owner.once("render-process-gone", close);
-  worker.once("error", close);
-  worker.once("exit", close);
+  function failed() {
+    if (closed) return;
+    close();
+    popup.show("Dictation stopped. Re-enable in Labs.", true);
+  }
+  worker.once("error", failed);
+  worker.once("exit", failed);
   worker.on("message", (message: WorkerEvent) => {
     if (closed) return;
     const { id, type } = message;
     if (type === "start") {
+      if (!unregister) {
+        worker.send({ type: "cancel", id });
+        return;
+      }
       active = id;
       released = false;
       popup.show("Starting…");
@@ -131,7 +177,7 @@ function listen(workerPath: string, owner: Electron.WebContents, key: DictationK
           );
         }
         worker.send(command, (error) => {
-          if (error) close();
+          if (error) failed();
         });
       }
       return true;
@@ -161,6 +207,11 @@ export const installDictation = Effect.fn("desktop.dictation.install")(function*
                 .catch(() => undefined);
             }
             return granted;
+          }
+          if (command.type === "check") {
+            const unregister = reserveShortcut(command.key);
+            unregister?.();
+            return Boolean(unregister);
           }
           if (command.type !== "configure") return listener?.handle(command) ?? false;
           listener?.close();

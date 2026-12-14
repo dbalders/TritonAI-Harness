@@ -2,8 +2,8 @@ import { useAuth } from "@clerk/react";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useDictationDestination } from "../desktop/DictationAnywhere";
-import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { DICTATION_KEYS, managedCapabilityDenial } from "@t3tools/contracts";
+import { DictationShortcutRecorder } from "./DictationShortcutRecorder";
+import { managedCapabilityDenial } from "@t3tools/contracts";
 
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
 import { useT3ConnectAuthPrompt } from "../clerk/useT3ConnectAuthPrompt";
@@ -59,7 +59,7 @@ function DictationRow() {
       {...searchableSetting("dictation-anywhere")}
       description={
         <>
-          Hold {dictationKey} to speak. Release to insert text in another app using TritonAI.{" "}
+          Hold your shortcut to speak. Release to insert text in another app using TritonAI.{" "}
           <Link to="/settings/voice" className="underline underline-offset-2">
             Voice settings
           </Link>
@@ -76,23 +76,10 @@ function DictationRow() {
       {dictationAnywhere ? (
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
           <span>Hold to talk</span>
-          <Select
+          <DictationShortcutRecorder
             value={dictationKey}
-            onValueChange={(value) => {
-              if (value) update({ dictationKey: value });
-            }}
-          >
-            <SelectTrigger className="w-auto" size="sm" aria-label="Hold to talk">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectPopup align="start" alignItemWithTrigger={false}>
-              {DICTATION_KEYS.map((key) => (
-                <SelectItem key={key} value={key}>
-                  {key}
-                </SelectItem>
-              ))}
-            </SelectPopup>
-          </Select>
+            onChange={(key) => update({ dictationKey: key })}
+          />
           {!ready ? (
             <span>Connect to TritonAI in Voice settings to dictate.</span>
           ) : access === false ? (

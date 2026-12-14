@@ -280,37 +280,21 @@ export const SnapShotKeyChord = KeybindingShortcut.check(
   ),
 );
 export type SnapShotKeyChord = typeof SnapShotKeyChord.Type;
-export const DICTATION_KEYS = [
-  "Right Option",
-  "Left Option",
-  "Right Control",
-  "Left Control",
-  "Right Command",
-  "Left Command",
-  "Right Shift",
-  "Left Shift",
-  "F1",
-  "F2",
-  "F3",
-  "F4",
-  "F5",
-  "F6",
-  "F7",
-  "F8",
-  "F9",
-  "F10",
-  "F11",
-  "F12",
-  "F13",
-  "F14",
-  "F15",
-  "F16",
-  "F17",
-  "F18",
-  "F19",
-  "F20",
-] as const;
-export const DictationKey = Schema.Literals(DICTATION_KEYS);
+export const DEFAULT_DICTATION_KEY = "Right Option";
+
+// Preserve existing single-key settings. Modifier-only holds distinguish the two
+// sides. A shortcut with a regular key uses the system's side-independent modifiers.
+export function isDictationKey(value: string): boolean {
+  const keys = value.split("+");
+  if (new Set(keys).size !== keys.length) return false;
+  if (keys.every((key) => /^(Left|Right) (Control|Option|Shift|Command)$/.test(key))) return true;
+  const trigger = keys.pop()!;
+  if (!keys.every((key) => /^(Control|Option|Shift|Command)$/.test(key))) return false;
+  if (/^F([1-9]|1[0-9]|20)$/.test(trigger)) return true;
+  return keys.some((key) => key !== "Shift") && /^([A-Z0-9]|Space)$/.test(trigger);
+}
+
+export const DictationKey = Schema.String.check(Schema.makeFilter(isDictationKey));
 export type DictationKey = typeof DictationKey.Type;
 
 export const SNAP_SHOT_MODIFIERS = ["shift", "meta", "control", "alt"] as const;
@@ -686,7 +670,7 @@ export const ClientSettingsSchema = Schema.Struct({
   speechCorrectionWord: SpeechCorrectionCue.pipe(Schema.withDecodingDefault(Effect.succeed(""))),
   dictationAnywhere: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   dictationKey: DictationKey.pipe(
-    Schema.withDecodingDefault(Effect.succeed("Right Option" as const)),
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_DICTATION_KEY)),
   ),
   snapShotEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   snapShotIncludeAccessibility: Schema.Boolean.pipe(
