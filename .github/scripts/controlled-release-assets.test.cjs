@@ -90,11 +90,15 @@ function fixture(t) {
   const version = "0.3.4";
   const mac = `TritonAI-Harness-${version}-arm64`,
     win = `TritonAI-Harness-${version}-x64`;
+  const linux = [
+    `TritonAI-Harness-${version}-amd64.deb`,
+    `TritonAI-Harness-${version}-x86_64.AppImage`,
+  ];
   const artifacts = {};
-  for (const name of [`${mac}.zip`, `${mac}.dmg`, `${win}.exe`]) {
+  for (const name of [`${mac}.zip`, `${mac}.dmg`, `${win}.exe`, ...linux]) {
     const bytes = Buffer.from(name);
     fs.writeFileSync(path.join(root, name), bytes);
-    fs.writeFileSync(path.join(root, `${name}.blockmap`), "blockmap");
+    if (!linux.includes(name)) fs.writeFileSync(path.join(root, `${name}.blockmap`), "blockmap");
     artifacts[name] = {
       fileName: name,
       size: bytes.length,
@@ -104,6 +108,7 @@ function fixture(t) {
   const save = (name, value) => fs.writeFileSync(path.join(root, name), JSON.stringify(value));
   for (const [name, names] of [
     ["latest-mac.yml", [`${mac}.zip`, `${mac}.dmg`]],
+    ["latest-linux.yml", linux],
     ["latest.yml", [`${win}.exe`]],
   ])
     save(name, {
@@ -113,6 +118,10 @@ function fixture(t) {
       sha512: artifacts[names[0]].sha512,
     });
   const composition = { kind: "tritonai-harness-plugin-composition", packages: [{ id: "github" }] };
+  save("tritonai-plugin-composition-linux-x64.json", {
+    ...composition,
+    artifacts: linux.map((name) => artifacts[name]),
+  });
   for (const [platform, name] of [
     ["mac-arm64", `${mac}.dmg`],
     ["win-x64", `${win}.exe`],
@@ -132,8 +141,13 @@ test("accepts complete Stable assets but blocks a corrupt updater ZIP", (t) => {
   assert.throws(() => verifyControlledReleaseAssets(f.root, f.version), /size differs/);
 });
 // regression: #236 fix(desktop): harden macOS updates and release validation
-test("blocks missing platform assets", (t) => {
+test("blocks corrupt or missing platform assets", (t) => {
   const f = fixture(t);
+  const image = path.join(f.root, `TritonAI-Harness-${f.version}-x86_64.AppImage`);
+  const bytes = fs.readFileSync(image);
+  fs.writeFileSync(image, Buffer.alloc(bytes.length));
+  assert.throws(() => verifyControlledReleaseAssets(f.root, f.version), /checksum differs/);
+  fs.writeFileSync(image, bytes);
   fs.unlinkSync(path.join(f.root, `${f.win}.exe`));
   assert.throws(() => verifyControlledReleaseAssets(f.root, f.version));
 });

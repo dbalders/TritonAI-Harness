@@ -288,21 +288,26 @@ describe("managed plugin release composition", () => {
     expect(() => readManagedPluginComposition(sourceRoot)).toThrow(/directory limit/iu);
   });
 
-  it("finalizes distinct macOS and Windows proofs from final artifact bytes", async () => {
+  it("finalizes distinct desktop proofs from final artifact bytes", async () => {
     const sourceRoot = makeCompositionFixture();
     const composition = readManagedPluginComposition(sourceRoot);
     const outputDir = makeTemporaryDirectory();
     const targets = [
       { platform: "mac" as const, arch: "arm64", extension: "dmg" },
       { platform: "win" as const, arch: "x64", extension: "exe" },
+      { platform: "linux" as const, arch: "x64", extension: "AppImage" },
     ];
 
     for (const target of targets) {
       const artifactPath = NodePath.join(
         outputDir,
-        `TritonAI-Harness-0.3.0-${target.arch}.${target.extension}`,
+        `TritonAI-Harness-0.3.0-${target.platform === "linux" ? "x86_64" : target.arch}.${target.extension}`,
       );
-      NodeFS.writeFileSync(artifactPath, `final signed ${target.platform} bytes`);
+      const files = [artifactPath];
+      if (target.platform === "linux")
+        files.unshift(artifactPath.replace(/x86_64\.AppImage$/, "amd64.deb"));
+      for (const file of files)
+        NodeFS.writeFileSync(file, `final ${NodePath.basename(file)} bytes`);
       NodeFS.writeFileSync(
         NodePath.join(outputDir, managedPluginProofInputFileName(target.platform, target.arch)),
         JSON.stringify(composition),
@@ -324,13 +329,13 @@ describe("managed plugin release composition", () => {
       expect(NodePath.basename(proofPath)).toBe(
         managedPluginProofFileName(target.platform, target.arch),
       );
-      expect(proof.artifacts).toEqual([
-        {
-          fileName: NodePath.basename(artifactPath),
-          size: NodeFS.statSync(artifactPath).size,
-          sha512: sha512(artifactPath),
-        },
-      ]);
+      expect(proof.artifacts).toEqual(
+        files.map((file) => ({
+          fileName: NodePath.basename(file),
+          size: NodeFS.statSync(file).size,
+          sha512: sha512(file),
+        })),
+      );
       expect(
         NodeFS.existsSync(
           NodePath.join(outputDir, managedPluginProofInputFileName(target.platform, target.arch)),
@@ -338,7 +343,7 @@ describe("managed plugin release composition", () => {
       ).toBe(false);
 
       NodeFS.appendFileSync(artifactPath, "\npost-proof mutation");
-      expect(proof.artifacts[0]?.sha512).not.toBe(sha512(artifactPath));
+      expect(proof.artifacts.at(-1)?.sha512).not.toBe(sha512(artifactPath));
     }
 
     expect(managedPluginProofFileName("mac", "arm64")).not.toBe(

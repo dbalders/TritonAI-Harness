@@ -13,11 +13,15 @@ function fixture(t) {
     sha = "a".repeat(40);
   const mac = `TritonAI-Harness-${version}-arm64`,
     win = `TritonAI-Harness-${version}-x64`;
+  const linux = [
+    `TritonAI-Harness-${version}-amd64.deb`,
+    `TritonAI-Harness-${version}-x86_64.AppImage`,
+  ];
   const artifacts = {};
-  for (const name of [`${mac}.zip`, `${mac}.dmg`, `${win}.exe`]) {
+  for (const name of [`${mac}.zip`, `${mac}.dmg`, `${win}.exe`, ...linux]) {
     const bytes = Buffer.from(name);
     fs.writeFileSync(path.join(root, name), bytes);
-    fs.writeFileSync(path.join(root, `${name}.blockmap`), "blockmap");
+    if (!linux.includes(name)) fs.writeFileSync(path.join(root, `${name}.blockmap`), "blockmap");
     artifacts[name] = {
       fileName: name,
       size: bytes.length,
@@ -27,6 +31,7 @@ function fixture(t) {
   const save = (name, value) => fs.writeFileSync(path.join(root, name), JSON.stringify(value));
   for (const [name, names] of [
     ["nightly-mac.yml", [`${mac}.zip`, `${mac}.dmg`]],
+    ["nightly-linux.yml", linux],
     ["nightly.yml", [`${win}.exe`]],
   ])
     save(name, {
@@ -36,6 +41,10 @@ function fixture(t) {
       sha512: artifacts[names[0]].sha512,
     });
   const composition = { kind: "tritonai-harness-plugin-composition", packages: [{ id: "github" }] };
+  save("tritonai-plugin-composition-linux-x64.json", {
+    ...composition,
+    artifacts: linux.map((name) => artifacts[name]),
+  });
   save("tritonai-plugin-composition-mac-arm64.json", {
     ...composition,
     artifacts: [artifacts[`${mac}.dmg`]],
@@ -68,9 +77,14 @@ function fixture(t) {
   return { root, version, sha, mac, win, report, save };
 }
 
-test("validates both exact platform artifacts and rejects corruption", (t) => {
+test("validates all desktop artifacts and rejects corruption", (t) => {
   const f = fixture(t);
   assert.match(validateNightlyAssets(f.root, f.version, f.sha), /nightly-mac.yml/);
+  const proof = "tritonai-plugin-composition-linux-x64.json";
+  const original = JSON.parse(fs.readFileSync(path.join(f.root, proof)));
+  f.save(proof, { ...original, packages: [] });
+  assert.throws(() => validateNightlyAssets(f.root, f.version, f.sha), /compositions differ/);
+  f.save(proof, original);
   fs.appendFileSync(path.join(f.root, `${f.win}.exe`), "changed");
   assert.throws(() => validateNightlyAssets(f.root, f.version, f.sha));
 });

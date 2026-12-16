@@ -18,7 +18,9 @@ Optional computer use lets the Codex agent interact with local applications afte
 
 ## Get started
 
-**You’ll need a Mac or Windows PC, a TritonAI API key, and an internet connection for setup.**
+You’ll need a TritonAI API key and an internet connection for setup.
+
+### Mac and Windows
 
 1. Download the [latest TritonAI Installer](https://github.com/dbalders/TritonAI-Installer/releases/latest) for your computer.
 2. Run the installer and follow the guided setup. It installs Harness, its managed runtime, and UCSD skills, and configures TritonAI access.
@@ -27,6 +29,18 @@ Optional computer use lets the Codex agent interact with local applications afte
 For example: “Read these notes and draft a checklist. Flag anything that needs clarification.”
 
 The installer handles the runtime setup; you do not need to install Node.js or Codex separately. The upstream `t3` npm package is a separate distribution and does not provide the UCSD-managed setup.
+
+### Linux x64
+
+Install Codex CLI and check that `codex --version` works in your desktop session. Download
+the **x86_64.AppImage** or **amd64.deb** from a [Harness release](https://github.com/dbalders/TritonAI-Harness/releases) that includes Linux packages.
+
+- **AppImage** — Put it in a permanent, writable folder. Allow execution in file properties or run `chmod +x` on the file, then open it.
+- **Debian or Ubuntu** — Open the `.deb` in your software installer, then launch TritonAI Harness from the applications menu.
+
+Open **Settings → Runtime** to [configure your TritonAI access key](docs/user/tritonai-access-keys.md).
+Linux packages include the same managed plugins as the other desktops on that release.
+You manage Codex separately on Linux.
 
 Harness is actively developed. Check the [release notes](https://github.com/dbalders/TritonAI-Harness/releases) for changes in your version and the [update guide](docs/user/updates.md) for keeping it current.
 

@@ -477,6 +477,11 @@ jobs:
             platform: mac
             target: zip
             arch: arm64
+          - label: Linux AppImage and Debian package
+            runner: ubuntu-24.04
+            platform: linux
+            target: AppImage
+            arch: x64
           - label: Windows installer
             runner: windows-2025
             platform: win
@@ -496,6 +501,11 @@ jobs:
       - name: Install frozen desktop dependencies
         run: vp install --frozen-lockfile --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/scripts...
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+      - name: Install Linux build and launch dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsecret-1-dev pkg-config build-essential imagemagick xvfb dbus-x11 gnome-keyring
       - *packaging_plugins
       - uses: actions/download-artifact@v7
         if: matrix.platform == 'win'
@@ -527,6 +537,9 @@ jobs:
             args+=(--wsl-runtime "$GITHUB_WORKSPACE/wsl-runtime/t3-$PACKAGING_VERSION-linux-x64.tar.gz")
           fi
           vp run dist:desktop:artifact "${args[@]}"
+      - name: Open both Linux packages and verify the loaded plugins
+        if: matrix.platform == 'linux'
+        run: bash scripts/verify-linux-packages.sh "$PACKAGING_VERSION"
       - name: Verify final updater ZIP permissions
         if: matrix.platform == 'mac'
         shell: bash

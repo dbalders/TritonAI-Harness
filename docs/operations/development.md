@@ -280,14 +280,15 @@ Local artifact builds are unsigned by default and write to `release/`:
 
 ```sh
 vp run dist:desktop:dmg
-vp run dist:desktop:linux
+vp run dist:desktop:linux --mock-updates
 vp run dist:desktop:win
 ```
 
-`dist:desktop:linux` targets x64. For a native Linux ARM64 build, run:
+`dist:desktop:linux` builds both an AppImage and a Debian package for x64. Local tests can use
+`--mock-updates`. Release jobs take the update feed from `GITHUB_REPOSITORY`. For a native Linux ARM64 build, run:
 
 ```sh
-vp run dist:desktop:artifact --platform linux --target AppImage --arch arm64
+vp run dist:desktop:artifact --platform linux --target AppImage --arch arm64 --mock-updates
 ```
 
 DMGs default to the host architecture. Use `--arch` to choose another target and `--keep-stage`
@@ -345,7 +346,7 @@ sudo dnf install gcc gcc-c++ make libsecret-devel pkgconf-pkg-config ImageMagick
 Arch Linux:
 
 ```sh
-sudo pacman -S base-devel libsecret pkgconf imagemagick gtk3 nss alsa-lib mesa
+sudo pacman -S base-devel libsecret pkgconf imagemagick gtk3 nss alsa-lib mesa libxcrypt-compat
 ```
 
 The C toolchain, pkg-config, and libsecret headers are also needed for Linux desktop development.

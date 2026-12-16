@@ -2,6 +2,7 @@
 // Launches a packaged desktop app against a seeded T3 home, opens a thread, and checks its
 // messages render. Release jobs run it so a build whose backend or bundle cannot start fails
 // before it is published.
+import * as NodeAssert from "node:assert/strict";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -21,20 +22,26 @@ const { values } = NodeUtil.parseArgs({
     executable: { type: "string" },
     // An unpackaged app directory for a plain Electron executable, as PR CI runs it.
     app: { type: "string" },
+    "release-version": { type: "string" },
+    "plugin-manifest": { type: "string" },
     "artifacts-dir": { type: "string" },
   },
 });
 const executable = values.executable;
 if (!executable)
   throw new Error(
-    "Usage: smoke-desktop-app.ts --executable <app> [--app <dir>] [--artifacts-dir <dir>]",
+    "Usage: smoke-desktop-app.ts --executable <app> [--app <dir>] [--artifacts-dir <dir>] [--release-version <version>] [--plugin-manifest <file>]",
   );
 const artifactsDir = NodePath.resolve(values["artifacts-dir"] ?? "desktop-launch-check");
 
 const home = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-desktop-launch-"));
 const t3Home = NodePath.join(home, "t3");
-NodeFS.mkdirSync(NodePath.join(t3Home, "userdata"), { recursive: true });
-NodeFS.copyFileSync(FIXTURE_DB, NodePath.join(t3Home, "userdata/statev2.sqlite"));
+const version = values["release-version"];
+const pluginManifest = values["plugin-manifest"];
+const reportPath = NodePath.join(home, "loaded-plugins.json");
+const state = NodePath.join(t3Home, version?.includes("-nightly.") ? "nightly" : "", "userdata");
+NodeFS.mkdirSync(state, { recursive: true });
+NodeFS.copyFileSync(FIXTURE_DB, NodePath.join(state, "statev2.sqlite"));
 
 let step = "launching the app";
 let app: ElectronApplication | undefined;
@@ -49,7 +56,9 @@ try {
       ...process.env,
       XDG_CONFIG_HOME: NodePath.join(home, ".config"),
       XDG_DATA_HOME: NodePath.join(home, ".local/share"),
+      TRITONAI_HOME: t3Home,
       T3CODE_HOME: t3Home,
+      ...(pluginManifest ? { TRITONAI_PLUGIN_BOOT_REPORT_PATH: reportPath } : {}),
       T3CODE_TELEMETRY_ENABLED: "false",
       T3CODE_DISABLE_AUTO_UPDATE: "true",
     },
@@ -59,6 +68,10 @@ try {
   // thread wait below fails either way and its screenshot shows the startup error.
   step = "waiting for the first window";
   const page = await app.firstWindow({ timeout: STEP_TIMEOUT_MS });
+  if (version) {
+    step = "checking the packaged app version";
+    NodeAssert.equal(await app.evaluate(({ app }) => app.isPackaged && app.getVersion()), version);
+  }
   try {
     step = `finding "${THREAD_TITLE}" in the sidebar`;
     const thread = page.locator("li[data-thread-item]", { hasText: THREAD_TITLE });
@@ -73,12 +86,23 @@ try {
       .catch(() => {});
     throw error;
   }
+  if (pluginManifest) {
+    step = "checking the loaded managed plugins";
+    const expected = JSON.parse(NodeFS.readFileSync(pluginManifest, "utf8")).packages.map(
+      (plugin: { id: string }) => plugin.id,
+    );
+    const report = JSON.parse(NodeFS.readFileSync(reportPath, "utf8"));
+    NodeAssert.equal(report.version, 1);
+    NodeAssert.ok(expected.length > 0);
+    NodeAssert.deepEqual(report.pluginIds.sort(), expected.sort());
+    console.log(`Loaded all ${expected.length} managed plugins.`);
+  }
   console.log("Desktop launch check passed: the app opened and showed the seeded thread.");
 } catch (error) {
   console.error(`Desktop launch check failed while ${step}.`);
   NodeFS.mkdirSync(artifactsDir, { recursive: true });
   console.error(error instanceof Error ? error.message : error);
-  const logs = NodePath.join(t3Home, "userdata/logs");
+  const logs = NodePath.join(state, "logs");
   if (NodeFS.existsSync(logs)) {
     NodeFS.cpSync(logs, NodePath.join(artifactsDir, "logs"), { recursive: true });
     const serverLog = NodePath.join(logs, "server-child.log");

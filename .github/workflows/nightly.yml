@@ -513,6 +513,18 @@ jobs:
           path: release-publish/*
           if-no-files-found: error
           retention-days: 3
+  linux:
+    needs: [preflight, validate_managed_plugins]
+    if: needs.preflight.outputs.build == 'true'
+    uses: ./.github/workflows/release-linux.yml
+    with:
+      ref: ${{ needs.preflight.outputs.ref }}
+      version: ${{ needs.preflight.outputs.version }}
+      nightly: true
+    secrets:
+      plugin_configuration: ${{ secrets.NIGHTLY_PLUGIN_CONFIGURATION_JSON }}
+      api_base_url: ${{ secrets.NIGHTLY_UCSD_AI_BASE_URL }}
+
   mac:
     name: Build signed macOS nightly
     needs:
@@ -672,12 +684,13 @@ jobs:
       nightly_tag: ${{ needs.preflight.outputs.tag }}
       source_sha: ${{ needs.preflight.outputs.ref }}
   verify:
-    name: Verify both nightly artifact sets
+    name: Verify all desktop nightly artifacts
     needs:
       - preflight
       - quality
       - build
       - mac
+      - linux
       - test
       - test_server
     if: needs.preflight.outputs.build == 'true'
@@ -762,6 +775,7 @@ jobs:
       - build_wsl_runtime
       - build
       - mac
+      - linux
       - publish
       - mobile_testflight
       - verify

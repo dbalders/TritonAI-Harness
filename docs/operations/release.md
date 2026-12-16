@@ -40,7 +40,7 @@ with artifact-only publication in a separate job that never executes PR code.
 
 ## Required desktop packaging checks
 
-CI's required `Check` includes native macOS updater-ZIP and Windows installer checks
+CI's required `Check` includes native Linux, macOS updater-ZIP and Windows installer checks
 when desktop, server, web, shared-package, dependency, native-tool, or packaging inputs
 change. Documentation and mobile-source-only changes skip these jobs; an unknown diff runs
 them. A failed scope job or missing scope output cannot excuse a skipped package check.
@@ -49,7 +49,9 @@ The jobs build unsigned Nightly candidates with the pinned Nightly plugin compos
 and public fixture configuration. Windows embeds a matching Linux WSL archive and runs
 the existing install, upgrade, and boot verifier. macOS runs the existing final ZIP
 permission validator, including access after an administrator installs the update.
-Neither job publishes a release. Signing, notarization, and production configuration
+Linux builds an x64 AppImage and a Debian package. CI extracts each package, opens an
+existing thread in an isolated profile and checks that the server loaded every selected plugin.
+These jobs do not publish a release. Signing, notarization, and production configuration
 remain separate release gates; green packaging checks do not prove those services work.
 
 ## Workflow contract
@@ -92,15 +94,15 @@ The workflow:
 9. builds and signs the Windows x64 NSIS Harness artifact, then verifies its publisher and timestamp;
 10. builds, signs, notarizes, and boot-verifies macOS arm64 on a hosted Mac runner using the
     finalizer from the same Harness source and the same immutable plugin composition as Windows;
-11. finalizes the managed-plugin composition proofs;
-12. uploads the Mac DMG/updater ZIP, Windows installer, blockmaps, updater metadata, and
+11. builds and boots the Linux x64 AppImage and Debian package and finalizes all plugin proofs;
+12. uploads the Mac DMG/updater ZIP, Windows installer, Linux packages, blockmaps, updater metadata, and
     composition proofs;
-13. downloads the final draft assets and verifies both updater manifests, artifact hashes,
+13. downloads the final draft assets and verifies all three updater manifests, artifact hashes,
     matching plugin composition, Mac ZIP permissions, and the source tag before publication;
 14. leaves the verified draft available for testing by default; when explicitly dispatched with
     `publish=true`, publishes it, updates version metadata on `main`, and announces the release.
 
-Stable and nightly workflows both build macOS and Windows on standard GitHub-hosted runners.
+Stable and nightly workflows both build Linux, macOS and Windows on standard GitHub-hosted runners.
 Stable uses the same signing credentials and managed API URL as nightly, but stamps the stable
 version and produces stable app identity and update manifests. Stable reads the
 `RELEASE_PLUGIN_CONFIGURATION_JSON` repository secret; nightly reads
@@ -262,7 +264,7 @@ an administrator-owned installation can appear empty and fail to relaunch even
 though signing and a boot test under the build account passed. This gate does
 not remove ShipIt or suppress administrator authorization for protected installs.
 
-Both platform jobs must pass along with quality checks before the read-only artifact gate
+All desktop jobs must pass along with quality checks before the read-only artifact gate
 verifies exact filenames, byte sizes, hashes, nightly updater metadata, matching plugin
 compositions, and platform reports. Only then can the publisher create a draft, upload assets,
 and publish the nightly. The publisher verifies uploaded asset names, sizes, completion state,
@@ -310,9 +312,9 @@ modifying the vendored source or retaining checkout credentials.
 3. Create an unpublished GitHub draft targeting the frozen commit.
 4. Push the exact tag or create it through the GitHub API after the draft exists.
 5. Dispatch the workflow for that version if tag creation did not already start it.
-6. Wait for preflight, signed Mac and Windows builds, installed-app boot proof, managed-plugin proof, and required-asset checks.
+6. Wait for preflight, signed Mac and Windows builds, Linux packages, packaged-app boot proof, managed-plugin proof, and required-asset checks.
 7. Let the workflow validate Authenticode publisher identity and timestamps, then attach verified
-   Mac and Windows assets while leaving the release as a draft.
+   Mac, Windows and Linux assets while leaving the release as a draft.
 8. Test those exact assets, explicitly publish the existing draft, and verify the published release
    state and downloaded asset identities.
 9. Only then build and publish TritonAI Installer against those exact Harness assets.
@@ -354,7 +356,7 @@ release package versions through a PR if needed. Only build and publish TritonAI
 Harness publication and asset verification.
 
 For a release already authorized for immediate publication, manually dispatch with `-F publish=true`.
-That run rebuilds both platforms, validates the complete asset set, publishes, finalizes versions, and
+That run rebuilds all desktop platforms, validates the complete asset set, publishes, finalizes versions, and
 announces. It is not the promotion command for files already tested. Draft mode uses the same
 signing and validation gates as immediate publication.
 
@@ -479,13 +481,19 @@ The release job refuses publication unless every required platform pattern match
 - `*.dmg`
 - `*.zip`
 - `*.exe`
+- `*-x86_64.AppImage` and `*-amd64.deb`
 - `*.blockmap`
 - updater `*.yml`
 - `tritonai-plugin-composition-*.json`
 
-Both platforms must match the frozen artifact contract. A workflow success
+The Linux packages are unsigned. Their update manifest (`latest-linux.yml` or
+`nightly-linux.yml`) and the single Linux plugin proof each bind both packages by size and
+SHA-512. AppImage embeds its block map. Test a direct AppImage launch with FUSE and a
+Debian package install and upgrade on the draft before publication.
+
+All platforms must match the frozen artifact contract. A workflow success
 proves the automated build and boot checks and asset validation (plus publication when explicitly selected);
-it does not by itself prove the full upgrade path or runtime behavior on either platform.
+it does not by itself prove the full upgrade path or runtime behavior on every platform.
 
 ## Release validation
 
