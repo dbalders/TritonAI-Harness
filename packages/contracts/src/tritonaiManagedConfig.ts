@@ -10,6 +10,7 @@ const ManagedModel = Schema.Struct({
   id: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(128)),
   name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(128)),
   shortName: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64))),
+  roleHint: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64))),
   route: Schema.Literals(["on-prem", "frontier"]),
   capabilities: Schema.optionalKey(ModelCapabilities),
 });

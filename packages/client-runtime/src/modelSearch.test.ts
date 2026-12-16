@@ -58,6 +58,9 @@ type CatalogModel = {
   providerDisplayName: string;
   name: string;
   slug?: string;
+  shortName?: string;
+  roleHint?: string;
+  subtitle?: string;
   subProvider?: string;
   isFavorite?: boolean;
 };
@@ -166,6 +169,40 @@ describe("rankModelPickerSearch", () => {
   it("finds a model by its full or bare ID when the name is written differently", () => {
     expect(search("opencode-go/deepseek-v4.1-flash")).toEqual(["DeepSeek V4.1 Flash 1017"]);
     expect(search("deepseek-v4.1-flash")).toEqual(["DeepSeek V4.1 Flash 1017"]);
+  });
+
+  it("matches underlying model subtitles and role hints for static model tiers", () => {
+    const tieredModels: ReadonlyArray<CatalogModel> = [
+      {
+        driverKind: "codex",
+        providerDisplayName: "On-prem models",
+        name: "Default",
+        shortName: "Default",
+        roleHint: "Work / Tasks",
+        subtitle: "GLM 5.3 Flash",
+      },
+      {
+        driverKind: "codex",
+        providerDisplayName: "On-prem models",
+        name: "Heavy",
+        shortName: "Heavy",
+        roleHint: "Build / Code",
+        subtitle: "Deepseek 4.1",
+      },
+    ];
+    expect(rankModelPickerSearch(tieredModels, "glm", (m) => m).map((m) => m.name)).toEqual([
+      "Default",
+    ]);
+    expect(rankModelPickerSearch(tieredModels, "deepseek", (m) => m).map((m) => m.name)).toEqual([
+      "Heavy",
+    ]);
+    expect(rankModelPickerSearch(tieredModels, "code", (m) => m)[0]?.name).toBe("Heavy");
+    expect(rankModelPickerSearch(tieredModels, "build", (m) => m).map((m) => m.name)).toEqual([
+      "Heavy",
+    ]);
+    expect(rankModelPickerSearch(tieredModels, "tasks", (m) => m).map((m) => m.name)).toEqual([
+      "Default",
+    ]);
   });
 
   it("ranks a favorite above newer models in the same family", () => {

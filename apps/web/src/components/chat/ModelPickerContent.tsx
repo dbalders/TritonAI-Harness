@@ -79,6 +79,8 @@ type ModelPickerItem = {
   slug: string;
   name: string;
   shortName?: string;
+  roleHint?: string;
+  subtitle?: string;
   subProvider?: string;
   badge?: "new";
   instanceId: ProviderInstanceId;
@@ -175,6 +177,7 @@ const EMPTY_MODEL_JUMP_LABELS = new Map<string, string>();
 const MODEL_LIST_ESTIMATED_ITEM_SIZE = 32;
 // Rendered heights in `--spacing` units. Chrome is the search box and list padding, plus a 1px border.
 const ROW_UNITS = 8;
+const ROW_WITH_SUBTITLE_UNITS = 12.5;
 const ROW_SEPARATOR_UNITS = 0.5;
 const LIST_CHROME_UNITS = 15.5;
 
@@ -612,6 +615,8 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
           slug: model.slug,
           name: model.name,
           ...(model.shortName ? { shortName: model.shortName } : {}),
+          ...(model.roleHint ? { roleHint: model.roleHint } : {}),
+          ...(model.subtitle ? { subtitle: model.subtitle } : {}),
           ...(model.subProvider ? { subProvider: model.subProvider } : {}),
           ...(model.badge ? { badge: model.badge } : {}),
           ...(model.isLegacy ? { isLegacy: true } : {}),
@@ -643,22 +648,23 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   // Fit the tallest tab so switching tabs never resizes the popup and moves the rail under the cursor.
   const tallestTabUnits = (() => {
     const unitsByTab = new Map<ProviderInstanceId | "favorites", number>();
-    const addRow = (tab: ProviderInstanceId | "favorites") => {
+    const addRow = (tab: ProviderInstanceId | "favorites", rowUnits = ROW_UNITS) => {
       const previous = unitsByTab.get(tab);
       unitsByTab.set(
         tab,
-        previous === undefined ? ROW_UNITS : previous + ROW_SEPARATOR_UNITS + ROW_UNITS,
+        previous === undefined ? rowUnits : previous + ROW_SEPARATOR_UNITS + rowUnits,
       );
     };
     const tabsWithLegacyRow = new Set<ProviderInstanceId>();
     for (const model of flatModels) {
       if (!matchesLockedProvider(model)) continue;
+      const rowUnits = model.subtitle ? ROW_WITH_SUBTITLE_UNITS : ROW_UNITS;
       const isFavorite = favoritesSet.has(providerModelKey(model.instanceId, model.slug));
-      if (isFavorite) addRow("favorites");
+      if (isFavorite) addRow("favorites", rowUnits);
       if (model.isLegacy && !isFavorite) {
         tabsWithLegacyRow.add(model.instanceId);
       } else {
-        addRow(model.instanceId);
+        addRow(model.instanceId, rowUnits);
       }
     }
     for (const instanceId of tabsWithLegacyRow) addRow(instanceId);
@@ -710,6 +716,8 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
         name: model.name,
         slug: model.slug,
         ...(model.shortName ? { shortName: model.shortName } : {}),
+        ...(model.roleHint ? { roleHint: model.roleHint } : {}),
+        ...(model.subtitle ? { subtitle: model.subtitle } : {}),
         ...(model.subProvider ? { subProvider: model.subProvider } : {}),
         driverKind: model.driverKind,
         providerDisplayName: model.instanceDisplayName,
@@ -895,6 +903,7 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
   const modelListExtraData = {
     badgedInstanceIds,
     favoritesSet,
+    filteredModelByKey,
     modelJumpLabelByKey,
     activeModelKey,
     selectedModelKeySet,
@@ -1217,6 +1226,8 @@ export const ModelPickerContent = memo(function ModelPickerContent(props: {
                     index={index}
                     slug={model.slug}
                     name={model.name}
+                    roleHint={model.roleHint}
+                    subtitle={model.subtitle}
                     subProvider={model.subProvider}
                     instanceId={model.instanceId}
                     driverKind={model.driverKind}

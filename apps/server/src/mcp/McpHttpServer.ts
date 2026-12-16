@@ -97,6 +97,7 @@ import {
 import * as IntegrationTools from "./IntegrationTools.ts";
 import * as Integrations from "../integrations/IntegrationRegistry.ts";
 import type { IntegrationProviderTool } from "../integrations/IntegrationRegistry.ts";
+import type { IntegrationToolAvailabilityProbe } from "../integrations/IntegrationToolGate.ts";
 import { TRITONAI_COMMONS_SUBMIT_TOOL_NAME } from "./TritonAiCommonsTool.ts";
 import * as WorktreeHandlers from "./toolkits/worktree/handlers.ts";
 import { WorktreeToolkit } from "./toolkits/worktree/tools.ts";
@@ -391,6 +392,30 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       limited.thread === undefined
         ? undefined
         : yield* Cache.get(forgeOfThread, limited.thread.threadId);
+    const revalidate = Effect.fn("McpHttpServer.revalidateRequest")(function* (): Effect.fn.Return<
+      McpInvocationContext.McpInvocationScope | undefined
+    > {
+      const fresh =
+        (yield* registry.resolve(token)) ??
+        (Option.isSome(clients) && token.length > 0
+          ? yield* clients.value.authenticate(request)
+          : undefined);
+      if (!fresh) return undefined;
+      const freshAsked = withModeLimit(withSenderThread(fresh, request), request);
+      if (freshAsked === undefined) return undefined;
+      const freshLimited = McpInvocationContext.withRuntimeModeCeiling(
+        freshAsked,
+        runtimeModeCeiling,
+      );
+      const freshFlags = yield* settingsFlags;
+      if (freshLimited.client?.linked === true && !freshFlags.linkedEnvironments) return undefined;
+      return {
+        ...freshLimited,
+        ...freshFlags,
+        origin,
+        ...(forge === undefined ? {} : { forge }),
+      };
+    });
     return {
       ...limited,
       linkedEnvironments,
@@ -398,6 +423,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       workflows,
       origin,
       ...(forge === undefined ? {} : { forge }),
+      revalidate,
     };
   });
   // Untraced: a span here would wrap the tool call; the HTTP server span already covers it.
@@ -1556,7 +1582,7 @@ export const layerMcpTransport = <RA, RE, RR>(registrations: Layer.Layer<RA, RE,
 
 const registerIntegrationTool = Effect.fn("McpHttpServer.registerIntegrationTool")(function* (
   definition: IntegrationProviderTool,
-  isAvailable: (name: string) => boolean,
+  availability: IntegrationToolAvailabilityProbe,
   reservedToolNames: ReadonlySet<string>,
 ) {
   const server = yield* McpServer.McpServer;
@@ -1569,7 +1595,7 @@ const registerIntegrationTool = Effect.fn("McpHttpServer.registerIntegrationTool
       toolName: definition.name,
     });
   }
-  const registration = IntegrationTools.toolRegistration(definition, isAvailable);
+  const registration = IntegrationTools.toolRegistration(definition, availability);
   yield* server.addTool({
     tool: registration.tool,
     annotations: registration.annotations,
@@ -1605,13 +1631,13 @@ type IntegrationRegistrationLayer = Layer.Layer<
 
 export const integrationToolsRegistrationLayerFor = (
   definitions: ReadonlyArray<IntegrationProviderTool>,
-  isAvailable: (name: string) => boolean = IntegrationTools.activeToolAvailable,
+  availability: IntegrationToolAvailabilityProbe = IntegrationTools.activeToolAvailability,
   reservedToolNames: ReadonlySet<string> = new Set(),
 ): IntegrationRegistrationLayer =>
   Layer.effectDiscard(
     Effect.forEach(
       definitions,
-      (definition) => registerIntegrationTool(definition, isAvailable, reservedToolNames),
+      (definition) => registerIntegrationTool(definition, availability, reservedToolNames),
       { discard: true },
     ),
   );
@@ -1627,7 +1653,7 @@ export const integrationToolsRegistrationLayer = (
       Effect.map((registry) =>
         integrationToolsRegistrationLayerFor(
           registry.toolDefinitions(),
-          IntegrationTools.activeToolAvailable,
+          IntegrationTools.activeToolAvailability,
           reservedToolNames,
         ),
       ),

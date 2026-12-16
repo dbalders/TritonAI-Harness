@@ -40,6 +40,7 @@ export type ModelOption = {
   readonly key: string;
   readonly label: string;
   readonly shortName?: string;
+  readonly roleHint?: string;
   readonly subtitle: string;
   readonly providerKey: string;
   readonly providerLabel: string;
@@ -421,7 +422,8 @@ export function buildModelOptions(
         key,
         label: model.name,
         ...(shortName ? { shortName } : {}),
-        subtitle: model.subProvider ?? "",
+        ...(model.roleHint ? { roleHint: model.roleHint } : {}),
+        subtitle: model.subtitle ?? model.subProvider ?? "",
         providerKey: provider.instanceId,
         providerLabel,
         providerDriver: provider.driver,
@@ -491,7 +493,8 @@ export function buildModelOptions(
         key,
         label: model?.name ?? fallbackModelSelection.model,
         ...(shortName ? { shortName } : {}),
-        subtitle: model?.subProvider ?? "",
+        ...(model?.roleHint ? { roleHint: model.roleHint } : {}),
+        subtitle: model?.subtitle ?? model?.subProvider ?? "",
         providerKey: fallbackModelSelection.instanceId,
         providerLabel,
         providerDriver,

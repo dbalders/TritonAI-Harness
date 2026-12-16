@@ -67,7 +67,7 @@ it.layer(testLayer)("CodexImageContext", (it) => {
             "X-TritonAI-Client-Version": TRITONAI_CLIENT_VERSION,
           });
           const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
-          expect(body.model).toBe("api-glm-5.3-flash");
+          expect(body.model).toBe("api-default");
           expect(body).not.toHaveProperty("tools");
           expect(body.reasoning_effort).toBe("low");
           expect(JSON.stringify(body)).toContain("untrusted user-provided data");

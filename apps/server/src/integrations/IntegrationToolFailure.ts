@@ -62,7 +62,12 @@ function isProviderPublicError(error: unknown): error is Error {
  */
 export function describeIntegrationToolFailure(error: unknown): IntegrationToolFailure {
   if (error instanceof IntegrationToolUnavailableError) {
-    return { code: "integration_tool_unavailable", text: error.message };
+    return {
+      code: "integration_tool_unavailable",
+      text: bounded(
+        error.details ? describeUnavailableIntegrationTool(error.details) : error.message,
+      ),
+    };
   }
   if (isIntegrationOperationError(error)) {
     return {

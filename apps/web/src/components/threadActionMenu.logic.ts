@@ -39,6 +39,14 @@ export type DraftActionMenuId =
   | "project-settings"
   | "discard";
 
+export function isRightClickContextMenu(
+  event: Pick<MouseEvent, "button" | "ctrlKey"> & Partial<Pick<PointerEvent, "pointerType">>,
+): boolean {
+  return (
+    event.pointerType !== "touch" && (event.button === 2 || (event.button === 0 && event.ctrlKey))
+  );
+}
+
 export function buildDraftActionMenuItems(
   options: {
     readonly hasPath: boolean;
@@ -100,6 +108,7 @@ export interface ThreadActionMenuState {
   readonly canFind?: boolean;
   /** False where no inline title editor is rendered, such as sidebar search results. */
   readonly canRename?: boolean;
+  readonly hideThreadLink?: boolean;
   readonly branch: string | null;
   readonly projectFilter: {
     readonly label: string;
@@ -305,11 +314,15 @@ export function buildThreadActionMenuItems(
               },
             ]
           : []),
-        {
-          id: "copy-thread",
-          label: resolve(msg("Thread", { $context: "copy the thread contents" })),
-          icon: "message-square",
-        },
+        ...(state.hideThreadLink
+          ? []
+          : [
+              {
+                id: "copy-thread" as const,
+                label: resolve(msg("Thread", { $context: "copy the thread contents" })),
+                icon: "message-square",
+              },
+            ]),
         { id: "copy-thread-id", label: resolve(msg("Thread ID")), icon: "hash" },
       ],
     },

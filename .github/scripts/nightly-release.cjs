@@ -1,7 +1,15 @@
+const path = require("node:path");
+const { readManagedPluginCatalog } = require("./managed-plugins/plugin-catalog.cjs");
+const { parseGitHubRepository } = require("./managed-plugins/plugin-provenance.cjs");
+
 const NIGHTLY_TAG = /^v\d+\.\d+\.\d+-nightly\.\d{8}\.[1-9]\d*$/;
 // The downstream repository is moving from dbalders to the UCSD organization; accept
 // both owners so the scheduled nightly keeps publishing across the transfer.
 const NIGHTLY_REPOSITORIES = new Set(["dbalders/TritonAI-Harness", "UCSD/TritonAI-Harness"]);
+const DEFAULT_NIGHTLY_CATALOG_PATH = path.resolve(
+  __dirname,
+  "../../config/managed-plugin-catalog.nightly.json",
+);
 
 function assertNightlyPublication({ repository, ref, defaultBranch, tag }) {
   if (!NIGHTLY_REPOSITORIES.has(repository))
@@ -14,7 +22,39 @@ function assertNightlyPublication({ repository, ref, defaultBranch, tag }) {
     );
 }
 
-async function resolveNightly({ github, context, core, enabled }) {
+function parsePluginsCommit(body) {
+  let lastMatch = null;
+  for (const match of String(body || "").matchAll(/^Plugins commit:\s*([a-f0-9]{40})\s*$/gm)) {
+    lastMatch = match[1];
+  }
+  return lastMatch;
+}
+
+async function resolveTrackedPluginsCommit({ github, catalogPath = DEFAULT_NIGHTLY_CATALOG_PATH }) {
+  const catalog = readManagedPluginCatalog(catalogPath);
+  const trackedRef = catalog.source.ref;
+  if (!trackedRef || !trackedRef.startsWith("refs/heads/")) {
+    return catalog.source.commit;
+  }
+  const parsed = parseGitHubRepository(catalog.source.repository);
+  if (!parsed) {
+    throw new Error("Nightly plugin catalog repository must be a GitHub URL.");
+  }
+  const { data: commit } = await github.rest.repos.getCommit({
+    owner: parsed.owner,
+    repo: parsed.repository,
+    ref: trackedRef.slice("refs/heads/".length),
+  });
+  return typeof commit?.sha === "string" ? commit.sha.toLowerCase() : null;
+}
+
+async function resolveNightly({
+  github,
+  context,
+  core,
+  enabled,
+  catalogPath = DEFAULT_NIGHTLY_CATALOG_PATH,
+}) {
   const publish =
     context.eventName === "schedule" || String(context.payload.inputs?.publish) === "true";
   const repository = `${context.repo.owner}/${context.repo.repo}`;
@@ -51,13 +91,23 @@ async function resolveNightly({ github, context, core, enabled }) {
         ref: latest.tag_name,
       });
       if (commit.sha === context.sha) {
-        core.setOutput("build", "false");
-        core.notice("No source changes since the last successful nightly.");
-        return;
+        const currentPluginsCommit = await resolveTrackedPluginsCommit({ github, catalogPath });
+        const previousPluginsCommit = parsePluginsCommit(latest.body);
+        if (currentPluginsCommit && previousPluginsCommit === currentPluginsCommit) {
+          core.setOutput("build", "false");
+          core.notice("No Harness or Plugins changes since the last successful nightly.");
+          return;
+        }
       }
     }
   }
   core.setOutput("build", "true");
 }
 
-module.exports = { NIGHTLY_TAG, assertNightlyPublication, resolveNightly };
+module.exports = {
+  NIGHTLY_TAG,
+  assertNightlyPublication,
+  parsePluginsCommit,
+  resolveNightly,
+  resolveTrackedPluginsCommit,
+};

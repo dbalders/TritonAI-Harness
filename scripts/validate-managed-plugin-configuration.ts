@@ -1,13 +1,11 @@
-// @effect-diagnostics nodeBuiltinImport:off - This isolated CLI validates untrusted plugin code before the Effect build runtime continues.
+// @effect-diagnostics nodeBuiltinImport:off - This isolated CLI validates plugin configuration before the signing job continues.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
-import * as NodeUtil from "node:util";
 import {
   createManagedPluginValidationReceipt,
   loadManagedPluginCompositionFromEnvironment,
   PRODUCTION_PLUGIN_CONFIGURATION_ENV,
   readManagedPluginBuildConfiguration,
-  readManagedPluginComposition,
 } from "./lib/managed-plugin-composition.ts";
 import { validateManagedPluginBuildConfiguration } from "./build-desktop-artifact.ts";
 
@@ -22,11 +20,6 @@ await validateManagedPluginBuildConfiguration(input.composition, configuration, 
   NodePath.join(input.root, "packages", plugin.id),
 );
 
-const verifiedAfterExecution = readManagedPluginComposition(input.root);
-if (!NodeUtil.isDeepStrictEqual(verifiedAfterExecution, input.composition)) {
-  throw new Error("Managed plugin composition changed while provider validation was running.");
-}
-
 const receiptIndex = process.argv.indexOf("--receipt");
 const receiptPath = receiptIndex >= 0 ? process.argv[receiptIndex + 1]?.trim() : "";
 if (!receiptPath) {
@@ -35,7 +28,7 @@ if (!receiptPath) {
 NodeFS.writeFileSync(
   NodePath.resolve(receiptPath),
   `${JSON.stringify(
-    createManagedPluginValidationReceipt(verifiedAfterExecution, serializedConfiguration),
+    createManagedPluginValidationReceipt(input.composition, serializedConfiguration),
     null,
     2,
   )}\n`,

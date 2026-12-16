@@ -1,6 +1,7 @@
 import { ThreadId } from "@t3tools/contracts";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import { IntegrationToolUnavailableError } from "../integrations/IntegrationToolFailure.ts";
 import {
   dynamicToolApprovalPrompt,
   gateDynamicToolCall,
@@ -123,3 +124,59 @@ it("approves plugin writes per service environment and names it in the prompt", 
   assert.isTrue(dev.prompt.startsWith("n8n__update_workflow (n8n Dev)"));
   assert.include(dev.prompt, 'workflowId: "wf-1"');
 });
+
+it.effect(
+  "formats invoke-time structured unavailability errors with tool, reason, and detail",
+  () =>
+    Effect.gen(function* () {
+      const response = yield* invokeFailing(
+        new IntegrationToolUnavailableError("The plugin tool is unavailable.", {
+          toolName: "microsoft365.mail.search",
+          reason: "not_connected",
+          detail: "Microsoft 365 is not connected. Connect it in Settings > Plugins.",
+        }),
+      );
+      assert.isFalse(response.success);
+      assert.equal(
+        responseText(response),
+        "microsoft365.mail.search is unavailable (not_connected): Microsoft 365 is not connected. Connect it in Settings > Plugins.",
+      );
+    }),
+);
+
+it.effect("retains initial refusal when awaiting transient availability fails", () =>
+  Effect.gen(function* () {
+    const definition = {
+      name: "microsoft365_mail_search",
+      description: "Search mail.",
+      inputSchema: { type: "object" },
+    };
+    const transientUnavailable = {
+      available: false,
+      canonicalName: "microsoft365.mail.search",
+      reason: "connection_changing",
+      detail: "Microsoft 365 is refreshing its connection. Try again shortly.",
+      transient: true,
+    } as const;
+
+    const refused = yield* gateDynamicToolCall({
+      options: {
+        threadId,
+        dynamicTools: [definition],
+        dynamicToolAvailability: () => transientUnavailable,
+        awaitDynamicToolAvailability: async () => {
+          throw new Error("refresh wait failed");
+        },
+        invokeDynamicTool: async () => "ok",
+      },
+      payload: { tool: definition.name },
+    });
+    assert.isFalse(refused.allowed);
+    if (!refused.allowed) {
+      assert.equal(
+        responseText(refused.response),
+        "microsoft365.mail.search is unavailable (connection_changing): Microsoft 365 is refreshing its connection. Try again shortly.",
+      );
+    }
+  }),
+);

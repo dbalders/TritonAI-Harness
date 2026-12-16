@@ -9,7 +9,7 @@ import { hasPluginSdkArtifact, verifyPluginSdkArtifact } from "@t3tools/shared/p
 import effectPackageJson from "effect/package.json" with { type: "json" };
 
 export const MANAGED_PLUGIN_COMPOSITION_KIND = "tritonai-harness-plugin-composition";
-export const MANAGED_PLUGIN_COMPOSITION_VERSION = 1;
+export const MANAGED_PLUGIN_COMPOSITION_VERSION = 2;
 export const MANAGED_PLUGIN_VALIDATION_RECEIPT_KIND = "tritonai-managed-plugin-validation";
 export const MANAGED_PLUGIN_VALIDATION_RECEIPT_VERSION = 1;
 export const PRODUCTION_PLUGIN_SOURCE_ENV = "TRITONAI_PLUGIN_COMPOSITION_SOURCE";
@@ -27,10 +27,10 @@ type AcceptedPluginRepository = (typeof ACCEPTED_PLUGIN_REPOSITORIES)[number];
 export function isAcceptedPluginRepository(value: unknown): value is AcceptedPluginRepository {
   return (ACCEPTED_PLUGIN_REPOSITORIES as ReadonlyArray<unknown>).includes(value);
 }
+
 const MANAGED_PLUGIN_SOURCE_MANIFEST_FILE = "manifest.json";
 const MANAGED_PLUGIN_ID = /^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/u;
 const COMMIT = /^[a-f0-9]{40}$/u;
-const SHA256 = /^[a-f0-9]{64}$/u;
 const SAFE_REF = /^refs\/(?:heads|tags)\/[A-Za-z0-9][A-Za-z0-9._/-]{0,180}$/u;
 const STABLE_SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/u;
 const MAX_PLUGIN_ID_LENGTH = 64;
@@ -44,22 +44,14 @@ function compareText(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
-export interface ManagedPluginFile {
-  readonly path: string;
-  readonly sha256: string;
-  readonly size: number;
-}
-
 export interface ManagedPluginPackage {
   readonly id: string;
   readonly name: string;
   readonly version: string;
-  readonly digest: string;
-  readonly files: ReadonlyArray<ManagedPluginFile>;
 }
 
 export interface ManagedPluginComposition {
-  readonly version: 1;
+  readonly version: typeof MANAGED_PLUGIN_COMPOSITION_VERSION;
   readonly kind: typeof MANAGED_PLUGIN_COMPOSITION_KIND;
   readonly source: {
     readonly repository: AcceptedPluginRepository;
@@ -149,28 +141,6 @@ function assertProviderlessRuntimeMetadata(
   }
 }
 
-function isSafeRelativePath(value: unknown): value is string {
-  if (typeof value !== "string" || !value || !/^[\x20-\x7e]+$/u.test(value)) return false;
-  if (
-    value.startsWith("/") ||
-    value.includes("\\") ||
-    value.includes(":") ||
-    value.includes("//")
-  ) {
-    return false;
-  }
-  return value
-    .split("/")
-    .every(
-      (segment) =>
-        segment && segment !== "." && segment !== ".." && segment.toLowerCase() !== "node_modules",
-    );
-}
-
-function sha256(contents: NodeJS.ArrayBufferView): string {
-  return NodeCrypto.createHash("sha256").update(contents).digest("hex");
-}
-
 function assertRealDirectory(path: string, label: string): void {
   const stat = NodeFS.lstatSync(path);
   if (!stat.isDirectory() || stat.isSymbolicLink()) {
@@ -185,29 +155,22 @@ function assertRegularFile(path: string, label: string): void {
   }
 }
 
-function digestFileSet(packageRoot: string, files: ReadonlyArray<ManagedPluginFile>): string {
-  const hash = NodeCrypto.createHash("sha256");
-  for (const file of files) {
-    hash.update(file.path, "utf8");
-    hash.update("\0");
-    hash.update(String(file.size), "utf8");
-    hash.update("\0");
-    hash.update(NodeFS.readFileSync(NodePath.join(packageRoot, file.path)));
-    hash.update("\0");
-  }
-  return hash.digest("hex");
-}
-
-function describeFiles(root: string): ReadonlyArray<ManagedPluginFile> {
-  const result: Array<ManagedPluginFile> = [];
+function readPackageFiles(
+  root: string,
+): ReadonlyArray<{ readonly path: string; readonly contents: Uint8Array }> {
+  const result: Array<{ readonly path: string; readonly contents: Uint8Array }> = [];
   const pendingDirectories = [""];
   let directoryCount = 0;
+  let totalBytes = 0;
 
   while (pendingDirectories.length > 0) {
     const relative = pendingDirectories.pop()!;
     for (const entry of NodeFS.readdirSync(NodePath.join(root, relative), {
       withFileTypes: true,
     })) {
+      if (entry.name.toLowerCase() === "node_modules") {
+        throw new Error(`Managed plugin package cannot contain node_modules content.`);
+      }
       const childRelative = relative ? `${relative}/${entry.name}` : entry.name;
       const child = NodePath.join(root, childRelative);
       const stat = NodeFS.lstatSync(child);
@@ -231,8 +194,13 @@ function describeFiles(root: string): ReadonlyArray<ManagedPluginFile> {
             `Managed plugin file exceeds the ${MAX_PLUGIN_FILE_BYTES}-byte limit: ${childRelative}.`,
           );
         }
-        const contents = NodeFS.readFileSync(child);
-        result.push({ path: childRelative, sha256: sha256(contents), size: stat.size });
+        totalBytes += stat.size;
+        if (totalBytes > MAX_PLUGIN_PACKAGE_BYTES) {
+          throw new Error(
+            `Managed plugin package exceeds the ${MAX_PLUGIN_PACKAGE_BYTES}-byte package limit.`,
+          );
+        }
+        result.push({ path: childRelative, contents: NodeFS.readFileSync(child) });
       } else {
         throw new Error(`Managed plugin package contains a special file: ${childRelative}.`);
       }
@@ -247,8 +215,8 @@ function validatePackage(
   previousId: string,
 ): ManagedPluginPackage {
   assertRecord(value, "Managed plugin package");
-  assertOnlyKeys(value, ["id", "name", "version", "digest", "files"], "Managed plugin package");
-  const { id, name, version, digest, files } = value;
+  assertOnlyKeys(value, ["id", "name", "version"], "Managed plugin package");
+  const { id, name, version } = value;
   if (typeof id !== "string" || id.length > MAX_PLUGIN_ID_LENGTH || !MANAGED_PLUGIN_ID.test(id)) {
     throw new Error(`Managed plugin package has an invalid id: ${String(id)}.`);
   }
@@ -260,76 +228,40 @@ function validatePackage(
   ) {
     throw new Error(`Managed plugin ${id} has invalid package metadata.`);
   }
-  if (typeof digest !== "string" || !SHA256.test(digest)) {
-    throw new Error(`Managed plugin ${id} has an invalid package digest.`);
-  }
-  if (!Array.isArray(files) || files.length === 0 || files.length > MAX_PLUGIN_FILES) {
-    throw new Error(`Managed plugin ${id} has an invalid file count.`);
-  }
-  let previousPath = "";
-  let totalBytes = 0;
-  const normalizedFiles = files.map((file): ManagedPluginFile => {
-    assertRecord(file, `Managed plugin ${id} file`);
-    assertOnlyKeys(file, ["path", "sha256", "size"], `Managed plugin ${id} file`);
-    if (!isSafeRelativePath(file.path) || file.path <= previousPath) {
-      throw new Error(`Managed plugin ${id} file paths must be safe, unique, and sorted.`);
-    }
-    previousPath = file.path;
-    if (typeof file.sha256 !== "string" || !SHA256.test(file.sha256)) {
-      throw new Error(`Managed plugin ${id} file ${file.path} has an invalid digest.`);
-    }
-    if (
-      !Number.isSafeInteger(file.size) ||
-      (file.size as number) < 0 ||
-      (file.size as number) > MAX_PLUGIN_FILE_BYTES
-    ) {
-      throw new Error(`Managed plugin ${id} file ${file.path} has an invalid size.`);
-    }
-    totalBytes += file.size as number;
-    return { path: file.path, sha256: file.sha256, size: file.size as number };
-  });
-  if (totalBytes > MAX_PLUGIN_PACKAGE_BYTES) {
-    throw new Error(
-      `Managed plugin ${id} exceeds the ${MAX_PLUGIN_PACKAGE_BYTES}-byte package limit.`,
-    );
-  }
 
   const packageRoot = NodePath.join(sourceRoot, "packages", id);
   assertRealDirectory(packageRoot, `Managed plugin ${id} package root`);
-  const actualFiles = describeFiles(packageRoot);
-  if (!NodeUtil.isDeepStrictEqual(actualFiles, normalizedFiles)) {
-    throw new Error(`Managed plugin ${id} files do not match their composition proof.`);
-  }
-  if (digestFileSet(packageRoot, actualFiles) !== digest) {
-    throw new Error(`Managed plugin ${id} package digest does not match its composition proof.`);
+  const files = readPackageFiles(packageRoot);
+  if (files.length === 0) {
+    throw new Error(`Managed plugin ${id} has no package files.`);
   }
 
-  const artifactFiles = actualFiles.map((file) => ({
-    path: file.path,
-    contents: NodeFS.readFileSync(NodePath.join(packageRoot, file.path)),
-  }));
-  if (hasPluginSdkArtifact(artifactFiles)) {
-    const artifact = verifyPluginSdkArtifact(artifactFiles, { hostNodeVersion: null });
+  if (hasPluginSdkArtifact(files)) {
+    const artifact = verifyPluginSdkArtifact(files, { hostNodeVersion: null });
     if (artifact.sdkManifest.id !== id || artifact.sdkManifest.version !== version) {
-      throw new Error(`Managed plugin ${id} SDK artifact does not match its composition proof.`);
+      throw new Error(`Managed plugin ${id} SDK artifact does not match its composition.`);
     }
-    return { id, name, version, digest, files: normalizedFiles };
+    return { id, name, version };
   }
 
-  const packageJson = JSON.parse(
-    NodeFS.readFileSync(NodePath.join(packageRoot, "package.json"), "utf8"),
-  ) as unknown;
+  const packageJsonFile = files.find((file) => file.path === "package.json");
+  if (!packageJsonFile) {
+    throw new Error(`Managed plugin ${id} package.json is missing.`);
+  }
+  const packageJson = JSON.parse(Buffer.from(packageJsonFile.contents).toString("utf8")) as unknown;
   assertRecord(packageJson, `Managed plugin ${id} package.json`);
   if (packageJson.name !== name || packageJson.version !== version) {
-    throw new Error(`Managed plugin ${id} package.json does not match its composition proof.`);
+    throw new Error(`Managed plugin ${id} package.json does not match its composition.`);
+  }
+  const manifestFile = files.find((file) => file.path === ".tritonai-plugin/plugin.json");
+  if (!manifestFile) {
+    throw new Error(`Managed plugin ${id} manifest is missing.`);
   }
   const manifest = validateIntegrationManifest(
-    JSON.parse(
-      NodeFS.readFileSync(NodePath.join(packageRoot, ".tritonai-plugin", "plugin.json"), "utf8"),
-    ),
+    JSON.parse(Buffer.from(manifestFile.contents).toString("utf8")),
   );
   if (manifest.id !== id || manifest.version !== version) {
-    throw new Error(`Managed plugin ${id} manifest does not match its composition proof.`);
+    throw new Error(`Managed plugin ${id} manifest does not match its composition.`);
   }
   if (manifest.provider === undefined) {
     assertProviderlessRuntimeMetadata(packageJson, id);
@@ -342,7 +274,7 @@ function validatePackage(
       });
     }
   }
-  return { id, name, version, digest, files: normalizedFiles };
+  return { id, name, version };
 }
 
 export function readManagedPluginComposition(sourceRoot: string): ManagedPluginComposition {
@@ -424,14 +356,21 @@ export function snapshotManagedPluginComposition(
   sourceRoot: string,
   targetRoot: string,
 ): ManagedPluginComposition {
-  const expected = readManagedPluginComposition(sourceRoot);
-  NodeFS.rmSync(targetRoot, { recursive: true, force: true });
-  NodeFS.cpSync(NodePath.resolve(sourceRoot), targetRoot, { recursive: true, errorOnExist: true });
-  const copied = readManagedPluginComposition(targetRoot);
-  if (!NodeUtil.isDeepStrictEqual(copied, expected)) {
-    throw new Error("Managed plugin composition changed while it was being snapshotted.");
+  const resolvedSource = NodePath.resolve(sourceRoot);
+  const resolvedTarget = NodePath.resolve(targetRoot);
+  const parentDir = NodePath.dirname(resolvedTarget);
+  NodeFS.mkdirSync(parentDir, { recursive: true });
+  const tempRoot = NodeFS.mkdtempSync(NodePath.join(parentDir, ".managed-plugin-snapshot-"));
+  const stagedCopy = NodePath.join(tempRoot, "composition");
+  try {
+    NodeFS.cpSync(resolvedSource, stagedCopy, { recursive: true, errorOnExist: true });
+    const composition = readManagedPluginComposition(stagedCopy);
+    NodeFS.rmSync(resolvedTarget, { recursive: true, force: true });
+    NodeFS.renameSync(stagedCopy, resolvedTarget);
+    return composition;
+  } finally {
+    NodeFS.rmSync(tempRoot, { recursive: true, force: true });
   }
-  return copied;
 }
 
 export function loadManagedPluginCompositionFromEnvironment(
@@ -544,8 +483,9 @@ export async function bindManagedPluginCompositionToArtifacts(
         throw new Error(`Managed plugin composition cannot bind unsupported artifact ${fileName}.`);
       }
       const stat = NodeFS.statSync(artifactPath);
-      if (!stat.isFile() || stat.size <= 0)
+      if (!stat.isFile() || stat.size <= 0) {
         throw new Error(`Harness artifact is not a non-empty file: ${fileName}.`);
+      }
       return { fileName, size: stat.size, sha512: await sha512Base64(artifactPath) };
     }),
   );

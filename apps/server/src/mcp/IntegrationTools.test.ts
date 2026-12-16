@@ -4,6 +4,7 @@ import {
   EnvironmentId,
   IntegrationOperationError,
   ProviderInstanceId,
+  RunId,
   ThreadId,
 } from "@t3tools/contracts";
 import * as Cause from "effect/Cause";
@@ -16,6 +17,7 @@ import { HttpRouter } from "effect/http";
 import * as McpSessionRegistry from "./McpSessionRegistry.ts";
 import { EmptyIntegrationToolInput } from "../integrations/IntegrationTool.ts";
 import * as Integrations from "../integrations/IntegrationRegistry.ts";
+import type { IntegrationToolAvailabilityProbe } from "../integrations/IntegrationToolGate.ts";
 import {
   integrationToolsRegistrationLayer as registrationLayer,
   integrationToolsRegistrationLayerFor as registrationLayerFor,
@@ -73,11 +75,15 @@ const writeFixtureTool = {
   idempotent: false,
 } as const;
 
+const availableProbe: IntegrationToolAvailabilityProbe = {
+  checkSync: (name) => ({ available: true, canonicalName: name }),
+};
+
 const registryWith = (definitions: ReadonlyArray<typeof fixtureTool>) => ({
   toolDefinitions: () => definitions,
 });
 
-const testLayer = registrationLayerFor([fixtureTool], () => true).pipe(
+const testLayer = registrationLayerFor([fixtureTool], availableProbe).pipe(
   Layer.provideMerge(
     Layer.mergeAll(
       McpServer.McpServer.layer,
@@ -144,7 +150,7 @@ it.effect("registers write-capable tools with conservative MCP annotations", () 
       });
     }).pipe(
       Effect.provide(
-        registrationLayerFor([writeFixtureTool], () => true).pipe(
+        registrationLayerFor([writeFixtureTool], availableProbe).pipe(
           Layer.provideMerge(
             Layer.mergeAll(
               McpServer.McpServer.layer,
@@ -164,7 +170,7 @@ it.effect("rejects integration tool names that collide with existing MCP tools",
     const exit = yield* Effect.exit(
       Effect.void.pipe(
         Effect.provide(
-          registrationLayerFor([fixtureTool], () => true).pipe(
+          registrationLayerFor([fixtureTool], availableProbe).pipe(
             Layer.provideMerge(serverWithBuiltInFixture),
           ),
         ),
@@ -184,7 +190,7 @@ it.effect("rejects reserved built-in names before built-in registration complete
     const exit = yield* Effect.exit(
       Effect.void.pipe(
         Effect.provide(
-          registrationLayerFor([fixtureTool], () => true, new Set([fixtureTool.name])).pipe(
+          registrationLayerFor([fixtureTool], availableProbe, new Set([fixtureTool.name])).pipe(
             Layer.provideMerge(
               Layer.mergeAll(
                 McpServer.McpServer.layer,
@@ -364,9 +370,16 @@ it.effect("hides integration tools from MCP credentials without integration acce
 
 it.effect("hides and rejects an unavailable tool despite read authorization", () => {
   let availabilityChecks = 0;
-  const unavailable = () => {
-    availabilityChecks += 1;
-    return false;
+  const unavailableProbe: IntegrationToolAvailabilityProbe = {
+    checkSync: (name) => {
+      availabilityChecks += 1;
+      return {
+        available: false,
+        canonicalName: name,
+        reason: "not_connected",
+        detail: "Fixture is not connected.",
+      };
+    },
   };
   return Effect.scoped(
     Effect.gen(function* () {
@@ -389,7 +402,7 @@ it.effect("hides and rejects an unavailable tool despite read authorization", ()
       expect(availabilityChecks).toBe(2);
     }).pipe(
       Effect.provide(
-        registrationLayerFor([fixtureTool], unavailable).pipe(
+        registrationLayerFor([fixtureTool], unavailableProbe).pipe(
           Layer.provideMerge(
             Layer.mergeAll(
               McpServer.McpServer.layer,
@@ -432,7 +445,7 @@ it.effect.each(["approval-required", "auto"] as const)(
         expect(invokeTool).not.toHaveBeenCalled();
       }).pipe(
         Effect.provide(
-          registrationLayerFor([writeFixtureTool], () => true).pipe(
+          registrationLayerFor([writeFixtureTool], availableProbe).pipe(
             Layer.provideMerge(Layer.mergeAll(McpServer.McpServer.layer, liveThreadsLayer)),
           ),
         ),
@@ -477,7 +490,7 @@ it.effect.each([true, false])(
         }
       }).pipe(
         Effect.provide(
-          registrationLayerFor([writeFixtureTool], () => true).pipe(
+          registrationLayerFor([writeFixtureTool], availableProbe).pipe(
             Layer.provideMerge(Layer.mergeAll(McpServer.McpServer.layer, threads)),
           ),
         ),
@@ -533,7 +546,7 @@ it("keeps Codex plugin tools on their dynamic route while preserving core MCP an
     layerMcpTransport(
       Layer.mergeAll(
         coreLayer,
-        registrationLayerFor([fixtureTool, writeFixtureTool], () => true),
+        registrationLayerFor([fixtureTool, writeFixtureTool], availableProbe),
       ),
     ).pipe(
       Layer.provide(
@@ -627,4 +640,336 @@ it("keeps Codex plugin tools on their dynamic route while preserving core MCP an
     await app.dispose();
     registrySpy.mockRestore();
   }
+});
+
+it.effect(
+  "waits out disclosable transient refreshes on MCP while hiding ungranted refreshes and throwing probes",
+  () => {
+    const invokeTool = vi
+      .fn<Integrations.RegistryRuntime["invokeTool"]>()
+      .mockResolvedValue({ ok: true });
+    const registrySpy = vi
+      .spyOn(Integrations, "getIntegrationRegistry")
+      .mockReturnValue({ invokeTool } as unknown as Integrations.RegistryRuntime);
+    const authorized = invocation(new Set(["integrations.invoke"]));
+    let nextResolution:
+      | { readonly available: true; readonly canonicalName: string }
+      | {
+          readonly available: false;
+          readonly canonicalName: string;
+          readonly reason: string;
+          readonly detail: string;
+        } = { available: true, canonicalName: fixtureTool.name };
+
+    const disclosableTransientProbe: IntegrationToolAvailabilityProbe = {
+      checkSync: (name) => ({
+        available: false,
+        canonicalName: name,
+        reason: "connection_changing",
+        detail: "Fixture is refreshing its connection. Try again shortly.",
+        transient: true,
+        disclosable: true,
+      }),
+      awaitAvailable: async () => nextResolution,
+    };
+    const ungrantedTransientProbe: IntegrationToolAvailabilityProbe = {
+      checkSync: (name) => ({
+        available: false,
+        canonicalName: name,
+        reason: "connection_changing",
+        detail: "Fixture is refreshing its connection. Try again shortly.",
+        transient: true,
+      }),
+    };
+    const throwingProbe: IntegrationToolAvailabilityProbe = {
+      checkSync: () => {
+        throw new Error("availability probe exploded");
+      },
+    };
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const disclosableServer = yield* McpServer.McpServer.pipe(
+          Effect.provide(
+            registrationLayerFor([fixtureTool], disclosableTransientProbe).pipe(
+              Layer.provideMerge(Layer.mergeAll(McpServer.McpServer.layer, liveThreadsLayer)),
+            ),
+          ),
+        );
+        const succeeded = yield* disclosableServer
+          .callTool({ name: fixtureTool.name, arguments: {} })
+          .pipe(
+            Effect.provideService(McpInvocationContext.McpInvocationContext, authorized),
+            Effect.provideService(McpSchema.McpServerClient, client),
+          );
+        expect(succeeded.isError).toBe(false);
+        expect(invokeTool).toHaveBeenCalledTimes(1);
+
+        nextResolution = {
+          available: false,
+          canonicalName: fixtureTool.name,
+          reason: "not_connected",
+          detail: "Fixture is not connected. Connect it in Settings > Plugins.",
+        };
+        const refused = yield* disclosableServer
+          .callTool({ name: fixtureTool.name, arguments: {} })
+          .pipe(
+            Effect.provideService(McpInvocationContext.McpInvocationContext, authorized),
+            Effect.provideService(McpSchema.McpServerClient, client),
+          );
+        expect(refused.isError).toBe(true);
+        expect(refused.structuredContent).toEqual({ error: "integration_tool_unavailable" });
+        expect(refused.content).toEqual([
+          {
+            type: "text",
+            text: "fixture.read is unavailable (not_connected): Fixture is not connected. Connect it in Settings > Plugins.",
+          },
+        ]);
+        expect(invokeTool).toHaveBeenCalledTimes(1);
+
+        for (const hiddenProbe of [ungrantedTransientProbe, throwingProbe]) {
+          const hiddenServer = yield* McpServer.McpServer.pipe(
+            Effect.provide(
+              registrationLayerFor([fixtureTool], hiddenProbe).pipe(
+                Layer.provideMerge(Layer.mergeAll(McpServer.McpServer.layer, liveThreadsLayer)),
+              ),
+            ),
+          );
+          const enabledWhen = Context.getUnsafe(
+            hiddenServer.tools[0]!.annotations,
+            McpSchema.EnabledWhen,
+          );
+          const visible = yield* Effect.sync(() => enabledWhen({} as never)).pipe(
+            Effect.provideService(McpInvocationContext.McpInvocationContext, authorized),
+          );
+          expect(visible).toBe(false);
+          const error = yield* hiddenServer
+            .callTool({ name: fixtureTool.name, arguments: {} })
+            .pipe(
+              Effect.provideService(McpInvocationContext.McpInvocationContext, authorized),
+              Effect.provideService(McpSchema.McpServerClient, client),
+              Effect.flip,
+            );
+          expect(error).toBeInstanceOf(McpSchema.InvalidParams);
+        }
+      }),
+    ).pipe(Effect.ensuring(Effect.sync(() => registrySpy.mockRestore())));
+  },
+);
+
+it.effect(
+  "refuses an MCP write if its authorizing run ends, changes, or its credential is revoked during an availability wait",
+  () => {
+    const invokeTool = vi
+      .fn<Integrations.RegistryRuntime["invokeTool"]>()
+      .mockResolvedValue({ ok: true });
+    const registrySpy = vi
+      .spyOn(Integrations, "getIntegrationRegistry")
+      .mockReturnValue({ invokeTool } as unknown as Integrations.RegistryRuntime);
+
+    let activeRunId: RunId | null = RunId.make("run:initial");
+    let latestRunId: RunId | null = RunId.make("run:initial");
+    let pendingBackgroundTasks: ReadonlyArray<{
+      readonly taskId: string;
+      readonly kind: "subagent";
+      readonly providerInstanceId: ProviderInstanceId;
+    }> = [];
+    let onWait: () => void = () => undefined;
+    let credentialStillValid = true;
+    const threads = Layer.mock(ThreadManagementService.ThreadManagementService)({
+      getThreadShell: (threadId) =>
+        Effect.succeed({
+          ...liveThreadShell(threadId, { activeRunId }),
+          latestRunId,
+          pendingBackgroundTasks,
+        }),
+    });
+    const probe: IntegrationToolAvailabilityProbe = {
+      checkSync: (name) => ({
+        available: false,
+        canonicalName: name,
+        reason: "connection_changing",
+        detail: "Fixture is refreshing its connection.",
+        transient: true,
+        disclosable: true,
+      }),
+      awaitAvailable: async (name) => {
+        onWait();
+        return { available: true, canonicalName: name };
+      },
+    };
+    const scope: McpInvocationContext.McpInvocationScope = {
+      ...invocation(new Set(["integrations.invoke"])),
+      revalidate: () => Effect.succeed(credentialStillValid ? scope : undefined),
+    };
+
+    return Effect.scoped(
+      Effect.gen(function* () {
+        const server = yield* McpServer.McpServer;
+        const callWrite = () =>
+          server
+            .callTool({ name: writeFixtureTool.name, arguments: {} })
+            .pipe(
+              Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
+              Effect.provideService(McpSchema.McpServerClient, client),
+            );
+
+        // Case 1: run ends while availability wait is pending.
+        activeRunId = RunId.make("run:first");
+        credentialStillValid = true;
+        onWait = () => {
+          activeRunId = null;
+        };
+        const endedRun = yield* callWrite();
+        expect(endedRun.isError).toBe(true);
+        expect(endedRun.structuredContent).toEqual({ error: "parent_not_active" });
+
+        // Case 2: original run ends and a different run starts while availability wait is pending.
+        activeRunId = RunId.make("run:second");
+        onWait = () => {
+          activeRunId = RunId.make("run:third");
+        };
+        const switchedRun = yield* callWrite();
+        expect(switchedRun.isError).toBe(true);
+        expect(switchedRun.structuredContent).toEqual({ error: "parent_not_active" });
+
+        // Case 3: credential is revoked while availability wait is pending.
+        activeRunId = RunId.make("run:fourth");
+        latestRunId = activeRunId;
+        pendingBackgroundTasks = [];
+        onWait = () => {
+          credentialStillValid = false;
+        };
+        const revoked = yield* callWrite();
+        expect(revoked.isError).toBe(true);
+        expect(revoked.structuredContent).toEqual({ error: "integration_tool_unavailable" });
+
+        // Case 4: original run settles, a later run settles with a subagent -> refused.
+        activeRunId = RunId.make("run:stale");
+        latestRunId = activeRunId;
+        pendingBackgroundTasks = [];
+        credentialStillValid = true;
+        onWait = () => {
+          activeRunId = null;
+          latestRunId = RunId.make("run:later");
+          pendingBackgroundTasks = [
+            {
+              taskId: "subagent-later",
+              kind: "subagent",
+              providerInstanceId: ProviderInstanceId.make("codex"),
+            },
+          ];
+        };
+        const laterSubagent = yield* callWrite();
+        expect(laterSubagent.isError).toBe(true);
+        expect(laterSubagent.structuredContent).toEqual({ error: "parent_not_active" });
+
+        expect(invokeTool).not.toHaveBeenCalled();
+
+        // Case 5: root run settles while its own background subagent continues -> allowed.
+        activeRunId = RunId.make("run:background-owner");
+        latestRunId = activeRunId;
+        pendingBackgroundTasks = [];
+        credentialStillValid = true;
+        onWait = () => {
+          activeRunId = null;
+          pendingBackgroundTasks = [
+            {
+              taskId: "subagent-owner",
+              kind: "subagent",
+              providerInstanceId: ProviderInstanceId.make("codex"),
+            },
+          ];
+        };
+        const continuingSubagent = yield* callWrite();
+        expect(continuingSubagent.isError).toBe(false);
+        expect(invokeTool).toHaveBeenCalledTimes(1);
+
+        // Case 6: valid write that waits still pins the pre-wait service environment.
+        let currentEnv = "development";
+        const optionalSpy = vi
+          .spyOn(Integrations, "getIntegrationRegistryOptional")
+          .mockReturnValue({
+            toolServiceEnvironmentSync: () => ({ id: currentEnv, label: `Env ${currentEnv}` }),
+          } as unknown as Integrations.RegistryRuntime);
+        try {
+          activeRunId = RunId.make("run:fifth");
+          latestRunId = activeRunId;
+          pendingBackgroundTasks = [];
+          credentialStillValid = true;
+          onWait = () => {
+            currentEnv = "production";
+          };
+          const pinned = yield* callWrite();
+          expect(pinned.isError).toBe(false);
+          expect(invokeTool).toHaveBeenCalledWith(
+            writeFixtureTool.name,
+            {},
+            expect.objectContaining({
+              writeApproved: true,
+              expectedServiceEnvironment: "development",
+            }),
+          );
+        } finally {
+          optionalSpy.mockRestore();
+        }
+      }).pipe(
+        Effect.provide(
+          registrationLayerFor([writeFixtureTool], probe).pipe(
+            Layer.provideMerge(Layer.mergeAll(McpServer.McpServer.layer, threads)),
+          ),
+        ),
+      ),
+    ).pipe(Effect.ensuring(Effect.sync(() => registrySpy.mockRestore())));
+  },
+);
+
+it.effect("surfaces post-gate registry operation refusals with their exact code and text", () => {
+  const invokeTool = vi
+    .fn<Integrations.RegistryRuntime["invokeTool"]>()
+    .mockRejectedValueOnce(
+      new IntegrationOperationError({
+        code: "disabled",
+        message: "Fixture is not enabled.",
+      }),
+    )
+    .mockRejectedValueOnce(
+      new IntegrationOperationError({
+        code: "capability_required",
+        message: "Fixture read requires enabled access to fixture.read.",
+      }),
+    );
+  const registrySpy = vi
+    .spyOn(Integrations, "getIntegrationRegistry")
+    .mockReturnValue({ invokeTool } as unknown as Integrations.RegistryRuntime);
+  const authorized = invocation(new Set(["integrations.invoke"]));
+
+  return Effect.scoped(
+    Effect.gen(function* () {
+      const server = yield* McpServer.McpServer;
+      const call = server
+        .callTool({ name: fixtureTool.name, arguments: {} })
+        .pipe(
+          Effect.provideService(McpInvocationContext.McpInvocationContext, authorized),
+          Effect.provideService(McpSchema.McpServerClient, client),
+        );
+
+      const disabled = yield* call;
+      expect(disabled.isError).toBe(true);
+      expect(disabled.structuredContent).toEqual({ error: "disabled" });
+      expect(disabled.content).toEqual([
+        { type: "text", text: "Integration tool call failed (disabled): Fixture is not enabled." },
+      ]);
+
+      const capability = yield* call;
+      expect(capability.isError).toBe(true);
+      expect(capability.structuredContent).toEqual({ error: "capability_required" });
+      expect(capability.content).toEqual([
+        {
+          type: "text",
+          text: "Integration tool call failed (capability_required): Fixture read requires enabled access to fixture.read.",
+        },
+      ]);
+    }).pipe(Effect.provide(testLayer)),
+  ).pipe(Effect.ensuring(Effect.sync(() => registrySpy.mockRestore())));
 });

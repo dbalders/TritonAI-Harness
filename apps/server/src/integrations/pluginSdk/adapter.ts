@@ -448,15 +448,13 @@ async function importPluginModule(moduleUrl: string, timeoutMs: number): Promise
   });
 }
 
-async function closeRejectedProvider(value: unknown, timeoutMs: number): Promise<void> {
+export async function closeRejectedProvider(value: unknown, timeoutMs: number): Promise<void> {
   try {
     if (!isRecord(value)) return;
     const close = value.close;
     if (typeof close !== "function") return;
-    const result = close.call(value) as unknown;
-    await Effect.runPromise(
-      Effect.promise(() => Promise.resolve(result)).pipe(Effect.timeoutOption(timeoutMs)),
-    );
+    const result = Promise.resolve(close.call(value) as unknown).catch(() => undefined);
+    await Effect.runPromise(Effect.promise(() => result).pipe(Effect.timeoutOption(timeoutMs)));
   } catch {
     // Admission already failed. Cleanup is bounded and best-effort before quarantine.
   }
@@ -515,8 +513,11 @@ export async function loadPluginSdkIntegration(input: {
       configuration: configuration as JsonObject,
     });
     if (isPromiseLike(created)) {
-      void Promise.resolve(created).catch(() => undefined);
+      const pending = created;
       created = undefined;
+      void Promise.resolve(pending)
+        .then((resolved) => closeRejectedProvider(resolved, admissionTimeoutMs))
+        .catch(() => undefined);
       throw new Error("Invalid provider factory.");
     }
     if (!isRecord(created)) throw new Error("Invalid provider factory.");

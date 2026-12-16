@@ -250,6 +250,7 @@ function modelMetadata(
       {
         name: model.name,
         ...(model.shortName ? { shortName: model.shortName } : {}),
+        ...(model.roleHint ? { roleHint: model.roleHint } : {}),
         ...(model.capabilities ? { capabilities: model.capabilities } : {}),
       },
     ]),

@@ -13,6 +13,7 @@ import {
 } from "../../state/use-model-option-memory";
 import {
   canCommitPendingModel,
+  modelMatchesCatalogQuery,
   pendingModelAfterPress,
   visibleCatalogModels,
 } from "./thread-settings-sheet-state";
@@ -180,5 +181,24 @@ describe("thread settings sheet state", () => {
     expect(visible("")).toEqual(["gpt-next"]);
     expect(visible("   ")).toEqual(["gpt-next"]);
     expect(visible("Claude Opus 4.8")).toEqual(["Claude Opus 4.8"]);
+  });
+
+  it("matches models by visible roleHint queries", () => {
+    const heavy: ModelOption = {
+      ...modelOption("api-heavy"),
+      label: "Heavy",
+      roleHint: "Build / Code",
+      subtitle: "DeepSeek 4.1",
+    };
+
+    expect(
+      modelMatchesCatalogQuery({ model: heavy, providerLabel: "TritonAI", query: "Build" }),
+    ).toBe(true);
+    expect(
+      modelMatchesCatalogQuery({ model: heavy, providerLabel: "TritonAI", query: "code" }),
+    ).toBe(true);
+    expect(
+      modelMatchesCatalogQuery({ model: heavy, providerLabel: "TritonAI", query: "tasks" }),
+    ).toBe(false);
   });
 });

@@ -4887,10 +4887,12 @@ describe("IntegrationRegistry lifecycle", () => {
         NodePath.join(root, "state.json"),
         JSON.stringify({
           version: 1,
+          futureTopLevelKey: true,
           installed: {
             [fixtureManifest.id]: {
               version: "1.0.0-01",
               enabled: true,
+              futurePluginKey: "ignored",
             },
           },
           removing: {},
@@ -4902,6 +4904,90 @@ describe("IntegrationRegistry lifecycle", () => {
       await expect(registry.list()).rejects.toThrow(/Invalid installed integration state/u);
       expect(await NodeFSP.readFile(marker, "utf8")).toBe("preserve me");
     } finally {
+      await NodeFSP.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("ignores unknown keys in persisted state while preserving known fields", async () => {
+    const root = await NodeFSP.mkdtemp(
+      NodePath.join(NodeOS.tmpdir(), "tritonai-state-unknown-keys-"),
+    );
+    const connectedState: ProviderState = {
+      status: {
+        state: "connected",
+        accountLabel: "Test User",
+        grantedCapabilities: ["records.read", "events.read"],
+        message: null,
+      },
+      credential: "present",
+      disconnectFails: false,
+    };
+    const fixtureState: ProviderState = {
+      status: {
+        state: "not_connected",
+        accountLabel: null,
+        grantedCapabilities: [],
+        message: null,
+      },
+      credential: null,
+      disconnectFails: false,
+    };
+    const tombstoneName = `${fixtureManifest.id}.downgrade-tombstone`;
+    let registry: RegistryRuntime | undefined;
+    try {
+      await NodeFSP.mkdir(NodePath.join(root, "installed", connectedManifest.id), {
+        recursive: true,
+      });
+      await NodeFSP.mkdir(NodePath.join(root, ".trash", tombstoneName), { recursive: true });
+      await NodeFSP.writeFile(
+        NodePath.join(root, "state.json"),
+        JSON.stringify({
+          version: 1,
+          futureTopLevelMetadata: { writtenBy: "nightly", build: 999 },
+          installed: {
+            [connectedManifest.id]: {
+              version: connectedManifest.version,
+              enabled: true,
+              enabledCapabilities: ["records.read"],
+              futurePluginSetting: { mode: "experimental" },
+            },
+          },
+          removing: {
+            [fixtureManifest.id]: {
+              version: fixtureManifest.version,
+              tombstone: tombstoneName,
+              futureRemovalReason: "channel-switch",
+            },
+          },
+          uninstalled: ["retired-plugin"],
+        }),
+      );
+      registry = new RegistryRuntime(root, [
+        packaged(connectedManifest, provider("test-connected-provider", connectedState)),
+        packaged(fixtureManifest, provider("test-fixture-provider", fixtureState)),
+      ]);
+      const listed = await registry.list();
+      const cloud = listed.integrations.find(({ id }) => id === connectedManifest.id);
+      const removed = listed.integrations.find(({ id }) => id === fixtureManifest.id);
+      expect(cloud).toMatchObject({
+        installed: true,
+        enabled: true,
+        capabilities: [
+          { id: "records.read", enabled: true },
+          { id: "events.read", enabled: false },
+        ],
+      });
+      expect(removed).toMatchObject({ installed: false, enabled: false });
+      await expect(NodeFSP.access(NodePath.join(root, ".trash"))).rejects.toMatchObject({
+        code: "ENOENT",
+      });
+      const persisted = JSON.parse(
+        await NodeFSP.readFile(NodePath.join(root, "state.json"), "utf8"),
+      ) as Record<string, unknown>;
+      expect(persisted.futureTopLevelMetadata).toBeUndefined();
+      expect(persisted.uninstalled).toEqual(["retired-plugin", fixtureManifest.id].toSorted());
+    } finally {
+      await registry?.close();
       await NodeFSP.rm(root, { recursive: true, force: true });
     }
   });

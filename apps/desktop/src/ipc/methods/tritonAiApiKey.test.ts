@@ -162,7 +162,7 @@ describe("TritonAI credential IPC", () => {
           assert.equal(request.url, "https://configured.tritonai.example/v1/models");
           assert.equal(request.headers.authorization, "Bearer replacement-key");
           return jsonResponse(request, {
-            data: [{ id: "api-glm-5.3-flash" }, { id: "gpt-6.1-sol" }],
+            data: [{ id: "api-default" }, { id: "gpt-6.1-sol" }],
           });
         }),
       );
@@ -211,7 +211,7 @@ describe("TritonAI credential IPC", () => {
               {
                 id: (request.headers.authorization ?? "").includes("frontier-key")
                   ? "gpt-6.1-sol"
-                  : "api-glm-5.3-flash",
+                  : "api-default",
               },
             ],
           }),
@@ -298,7 +298,7 @@ describe("TritonAI credential IPC", () => {
       const validationLayer = makeHttpClientLayer((request) =>
         Effect.succeed(
           jsonResponse(request, {
-            data: [{ id: "api-glm-5.3-flash" }, { id: "gpt-6.1-sol" }],
+            data: [{ id: "api-default" }, { id: "gpt-6.1-sol" }],
           }),
         ),
       );

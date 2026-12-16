@@ -621,9 +621,9 @@ it.layer(
         assert.deepStrictEqual(status.setup, { canAuthenticate: false, canInstall: false });
         assert.deepStrictEqual(status.models, [
           {
-            slug: "api-glm-5.3-flash",
-            name: "GLM 5.3 Flash",
-            shortName: "Flash",
+            slug: "api-default",
+            name: "Default",
+            shortName: "Default",
             isCustom: false,
             isDefault: true,
             capabilities: {
@@ -632,7 +632,7 @@ it.layer(
                 selectDescriptor("reasoningEffort", "Reasoning", [
                   { id: "low", label: "Low" },
                   { id: "high", label: "High", isDefault: true },
-                  { id: "xhigh", label: "Extra High" },
+                  { id: "max", label: "Max" },
                 ]),
               ],
             },

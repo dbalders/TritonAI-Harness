@@ -7,9 +7,10 @@ on or off and choose the user-facing abilities exposed by that plugin under **Ac
 may instead make an ability part of its own sign-in consent flow.
 
 Production connector source and compiled provider entrypoints remain in TritonAI-Plugins. A
-release-only, digest-verified composition is the explicit package allowlist; Harness does not carry
-provider-specific implementations or discover arbitrary packages at runtime. Harness verifies and
-packages the prebuilt bytes supplied by that composition—it does not compile provider code.
+release-only composition pinned to a `TritonAI-Plugins` commit and approved plugin ID list is the
+explicit package allowlist; Harness does not carry provider-specific implementations or discover
+arbitrary packages at runtime. Harness validates and packages the prebuilt bytes supplied by that
+composition—it does not compile provider code.
 Development fixtures still prove the same host supports both a skills-only package and a
 credential-backed package with tools.
 
@@ -111,7 +112,7 @@ marketplace or arbitrary package update mechanism. The build must assemble the c
 before registry construction; post-start package discovery and registration are intentionally not
 supported.
 
-The managed composition validates exact package inventories and source provenance before build.
+The managed composition validates source provenance and plugin selection before build.
 Private build configuration is supplied through one bounded
 `TRITONAI_PLUGIN_CONFIGURATION_JSON` object whose keys must exactly match the selected package IDs.
 The configuration is not included in the public composition proof. The build embeds each selected
@@ -303,17 +304,17 @@ Production providers use one Harness-owned Effect runtime. The released Microsof
 exact `4.0.0-beta.78` dependency is a narrow legacy exception; new provider packages declare the
 reviewed `>=4.0.0-beta.78 <5.0.0` peer contract instead. Composition and startup reject every other
 exact build pin, extra runtime dependencies, broader peers, and stable or next-major Effect
-versions. Package provenance, file inventory, digests, and immutable snapshots remain exact; only
-the already-verified runtime link is supplied by the host.
+versions. The signed application bundle owns on-disk integrity; legacy Effect providers are staged
+with the host-supplied runtime link at startup.
 
 Additive SDK artifacts are curated, fully trusted Harness backend code. Their sealed descriptor
 proves identity, payload integrity, compatibility, and the exact static ESM import inventory; it is
 not a JavaScript capability sandbox, and `nodeBuiltins` does not police access through Node globals.
-After the complete package bytes pass composition verification, SDK descriptor, compatibility,
-schema, configuration, module, and provider-factory admission failures quarantine only that plugin.
-Package inventory or digest failure remains composition-fatal. An admission timeout stops waiting
-and quarantines the plugin, but native module import is not abortable: evaluation, timers, or handles
-started before the timeout may continue in the process. Admission also cannot preempt hostile or
+Individual plugin load, descriptor, compatibility, schema, configuration, module, and
+provider-factory failures disable only that plugin so healthy sibling plugins stay available.
+Top-level composition provenance or configuration mismatches disable all managed integrations. An
+admission timeout stops waiting and quarantines the plugin, but native module import is not
+abortable: evaluation, timers, or handles started before the timeout may continue in the process. Admission also cannot preempt hostile or
 defective synchronous code in the same process;
 accepting untrusted providers requires the planned process-isolation boundary. Secret scoping and
 commit admission are provider contracts enforced at host choke points, not defenses against a
