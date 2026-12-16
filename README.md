@@ -38,7 +38,8 @@ the **x86_64.AppImage** or **amd64.deb** from a [Harness release](https://github
 - **AppImage** — Put it in a permanent, writable folder. Allow execution in file properties or run `chmod +x` on the file, then open it.
 - **Debian or Ubuntu** — Open the `.deb` in your software installer, then launch TritonAI Harness from the applications menu.
 
-Open **Settings → Runtime** to [configure your TritonAI access key](docs/user/tritonai-access-keys.md).
+Open **Settings → Providers**, select **On-prem models** or **Cloud models**, then
+choose **Add key** to [configure TritonAI access](docs/user/tritonai-access-keys.md).
 Linux packages include the same managed plugins as the other desktops on that release.
 You manage Codex separately on Linux.
 
