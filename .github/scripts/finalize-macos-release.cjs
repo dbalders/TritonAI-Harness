@@ -97,10 +97,8 @@ function getNotaryConfig(
   configPath = path.join(os.homedir(), ".agents", "secrets", "appstore", "config.json"),
 ) {
   let config = {};
-  if (
-    !(env.APPLE_API_KEY && env.APPLE_API_KEY_ID && env.APPLE_API_ISSUER) &&
-    fs.existsSync(configPath)
-  ) {
+  // An individual key is complete without an issuer. Never borrow one from a local team key.
+  if (!(env.APPLE_API_KEY && env.APPLE_API_KEY_ID) && fs.existsSync(configPath)) {
     try {
       config = JSON.parse(fs.readFileSync(configPath, "utf8"));
     } catch {
@@ -111,9 +109,10 @@ function getNotaryConfig(
     env.APPLE_API_KEY || (config.keyFile && path.resolve(path.dirname(configPath), config.keyFile));
   const keyId = env.APPLE_API_KEY_ID || config.keyId;
   const issuer = env.APPLE_API_ISSUER || config.issuerId;
-  if (![key, keyId, issuer].every((value) => typeof value === "string" && value.trim())) {
+  const credentials = issuer == null || issuer === "" ? [key, keyId] : [key, keyId, issuer];
+  if (!credentials.every((value) => typeof value === "string" && value.trim())) {
     throw new Error(
-      "Set APPLE_API_KEY, APPLE_API_KEY_ID and APPLE_API_ISSUER, or configure ~/.agents/secrets/appstore/config.json.",
+      "Set APPLE_API_KEY and APPLE_API_KEY_ID, or configure ~/.agents/secrets/appstore/config.json. Team keys also require APPLE_API_ISSUER.",
     );
   }
   regularFile(key);
@@ -165,8 +164,7 @@ function notarize(file, label, notary, exec) {
       notary.key,
       "--key-id",
       notary.keyId,
-      "--issuer",
-      notary.issuer,
+      ...(notary.issuer ? ["--issuer", notary.issuer] : []),
       "--wait",
       "--timeout",
       "45m",
