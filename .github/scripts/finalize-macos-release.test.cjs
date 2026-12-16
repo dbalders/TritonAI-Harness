@@ -687,6 +687,8 @@ test("full finalization binds metadata after stapling, verifies payload and boot
     (call) => call.program === "xcrun" && call.args[0] === "notarytool",
   );
   assert(validation > 0 && validation < notarization);
+  const teamArgs = mock.calls[notarization].args;
+  assert.equal(teamArgs[teamArgs.indexOf("--issuer") + 1], "ISSUER");
   const finalizer = mock.calls.find((call) => call.args.includes("--artifact"));
   assert.equal(finalizer.args.at(-1), f.release);
   assert.equal(report.appNotarization.status, "Accepted");
@@ -1134,12 +1136,15 @@ test("nightly finalization preserves product identity and writes only the nightl
   const version = "0.3.4-nightly.20260912.42";
   const f = fixture(t, version);
   const mock = packagingMocks(f);
+  const configPath = path.join(f.root, "config.json");
+  fs.writeFileSync(configPath, JSON.stringify({ issuerId: "UNRELATED-TEAM" }));
   const report = await finalizeMacRelease({
     harnessRoot: f.root,
     stageRoot: f.stageRoot,
     version,
     outputDir: f.release,
-    env: f.env,
+    env: { ...f.env, APPLE_API_ISSUER: "" },
+    configPath,
     platform: "darwin",
     runCommand: mock.command,
     packagingTools: mock.tools,
@@ -1149,6 +1154,12 @@ test("nightly finalization preserves product identity and writes only the nightl
     },
   });
   assert.equal(report.version, version);
+  const submissions = mock.calls.filter((call) => call.args[0] === "notarytool");
+  assert.equal(submissions.length, 2);
+  for (const { args } of submissions) {
+    assert.equal(args[args.indexOf("--key-id") + 1], "KEY");
+    assert(!args.includes("--issuer"));
+  }
   assert.match(
     fs.readFileSync(path.join(f.release, "nightly-mac.yml"), "utf8"),
     /0\.3\.4-nightly\.20260912\.42/,

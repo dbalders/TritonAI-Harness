@@ -245,7 +245,9 @@ Required repository secrets (values are never committed):
 - `NIGHTLY_MAC_CERTIFICATE`: base64-encoded Developer ID PKCS#12 identity.
 - `NIGHTLY_MAC_CERTIFICATE_PASSWORD`: PKCS#12 password.
 - `NIGHTLY_DEVELOPER_ID_APPLICATION`: expected Developer ID Application signer.
-- `NIGHTLY_APPLE_API_KEY`, `NIGHTLY_APPLE_API_KEY_ID`, `NIGHTLY_APPLE_API_ISSUER`: notarization key and identifiers.
+- `NIGHTLY_APPLE_API_KEY` and `NIGHTLY_APPLE_API_KEY_ID` provide the notarization key and its ID.
+  Set `NIGHTLY_APPLE_API_ISSUER` for team keys and leave it unset for individual keys.
+  For individual keys, both workflows select Xcode 26.3 so `notarytool` supports this mode.
 
 Mac signing uses a temporary runner keychain, removes signing inputs afterward, and verifies
 signatures, notarization, Gatekeeper, plugin payloads, and isolated packaged-app boot before
@@ -370,8 +372,8 @@ Shared stable/nightly repository secrets:
 - `NIGHTLY_UCSD_AI_BASE_URL`: managed API base URL.
 - `NIGHTLY_MAC_CERTIFICATE`, `NIGHTLY_MAC_CERTIFICATE_PASSWORD`, and
   `NIGHTLY_DEVELOPER_ID_APPLICATION`: Developer ID signing identity.
-- `NIGHTLY_APPLE_API_KEY`, `NIGHTLY_APPLE_API_KEY_ID`, and `NIGHTLY_APPLE_API_ISSUER`: notarization
-  credentials. The historical secret names are shared; they do not select the runtime release track.
+- `NIGHTLY_APPLE_API_KEY` and `NIGHTLY_APPLE_API_KEY_ID` provide the notarization credentials for
+  both tracks. Only team keys require `NIGHTLY_APPLE_API_ISSUER`. Omit it for individual keys.
 
 To promote a tested nightly composition, update `config/managed-plugin-catalog.json` to that
 reviewed Plugins commit (preserving Stable's approved plugin ID list unless promoting a plugin was
