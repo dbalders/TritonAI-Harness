@@ -21,7 +21,7 @@ import {
   UnplugIcon,
   WrenchIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { ensureLocalApi } from "../../localApi";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
@@ -201,18 +201,20 @@ function IntegrationFlowPoller({
   readonly flow: ScheduledIntegrationFlow;
   readonly poll: PollIntegrationFlow;
 }) {
+  // A render while the response is in flight must not start a second one-use redemption.
+  const pollCurrent = useEffectEvent(poll);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Own the integration sign-in polling timer and cancel it when this flow unmounts.
   useEffect(() => {
     let cancelled = false;
     const timer = window.setTimeout(
-      () => void poll(id, flow, () => cancelled),
+      () => void pollCurrent(id, flow, () => cancelled),
       Math.max(0, flow.nextPollAtMilliseconds - Date.now()),
     );
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [flow, id, poll]);
+  }, [flow, id]);
   return null;
 }
 
@@ -914,10 +916,11 @@ function EnvironmentPluginsSettingsPanel({
       });
   };
 
+  const loadInitial = useEffectEvent(load);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Load the remote integration inventory for the currently mounted environment.
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (environmentId) void loadInitial();
+  }, [environmentId]);
 
   const pollFlow: PollIntegrationFlow = async (id, flow, cancelled) => {
     if (!environmentId) return;

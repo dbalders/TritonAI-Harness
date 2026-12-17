@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
-import { render } from "../../../test/render";
+import { act, fakeTimers, render } from "../../../test/render";
 import { PluginsSettingsPanel } from "./PluginsSettings";
 
 const mocks = vi.hoisted(() => ({
@@ -33,8 +33,19 @@ vi.mock("../onboarding/GettingStartedContextHint", () => ({
 }));
 vi.mock("./settingsLayout", () => ({
   SettingsPageContainer: ({ children }: { children: ReactNode }) => <div>{children}</div>,
-  SettingsSection: ({ title, children }: { title: string; children: ReactNode }) => (
-    <section aria-label={title}>{children}</section>
+  SettingsSection: ({
+    title,
+    children,
+    headerAction,
+  }: {
+    title: string;
+    children: ReactNode;
+    headerAction?: ReactNode;
+  }) => (
+    <section aria-label={title}>
+      {headerAction}
+      {children}
+    </section>
   ),
 }));
 
@@ -143,6 +154,53 @@ describe("PluginsSettingsPanel", () => {
     expect(writeText).toHaveBeenCalledWith("ABCD-1234");
     expect(mocks.openExternal).toHaveBeenCalledWith("https://login.microsoft.com/device");
     await expect.element(screen.getByText("Finishing sign-in")).toBeVisible();
+  });
+
+  it("keeps one hosted redemption in flight across renders", async () => {
+    const commands = setup(microsoft({ connectionState: "not_connected", accountLabel: null }));
+    commands.connect.mockResolvedValue(
+      success({
+        kind: "authorization_url",
+        flowId: "hosted.once",
+        authorizationUrl: "https://broker.example/verify",
+        message: "Sign in through your browser.",
+        expiresAt: "2099-01-01T00:00:00Z",
+        intervalSeconds: 1,
+      }),
+    );
+    const first = Promise.withResolvers<unknown>();
+    commands.poll.mockReturnValue(first.promise);
+    await using screen = await render(<PluginsSettingsPanel />);
+    await expect
+      .element(screen.getByRole("button", { name: "Connect: Microsoft 365" }))
+      .toBeVisible();
+    using _clock = fakeTimers();
+    const button = screen.getByRole("button", { name: "Connect: Microsoft 365" }).element();
+    if (!(button instanceof HTMLButtonElement)) throw new Error("Expected a Connect button.");
+    await act(async () => button.click());
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    expect(commands.poll).toHaveBeenCalledTimes(1);
+
+    const duplicate = vi
+      .fn()
+      .mockResolvedValue(
+        success({ state: "expired", integration: microsoft(), message: "Already redeemed." }),
+      );
+    mocks.commands.set("pollIntegration", duplicate);
+    const secondRender = success({
+      integrations: [microsoft({ connectionState: "not_connected", accountLabel: null })],
+    });
+    commands.list.mockResolvedValue(secondRender);
+    const refresh = screen.getByRole("button", { name: "Refresh plugins" }).element();
+    if (!(refresh instanceof HTMLButtonElement)) throw new Error("Expected a refresh button.");
+    await act(async () => refresh.click());
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    expect(commands.poll).toHaveBeenCalledTimes(1);
+    expect(duplicate).not.toHaveBeenCalled();
+    await act(async () => first.resolve(success({ state: "connected", integration: microsoft() })));
+    expect(screen.container.textContent).toContain("Microsoft 365 is connected.");
+    expect(screen.container.textContent).not.toContain("Not signed in");
+    expect(screen.container.textContent).not.toContain("Already redeemed.");
   });
 
   it("cancels a hosted sign-in in the environment that opened the browser", async () => {
