@@ -1,10 +1,21 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { assert, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as SqlClient from "effect/sql/SqlClient";
+import * as Ref from "effect/Ref";
+import * as Logger from "effect/Logger";
+import * as Console from "effect/Console";
+import * as NodeUtil from "node:util";
+import type { DatabaseMigrationProgress as Progress } from "@t3tools/contracts";
+import {
+  databaseMigrationProgress,
+  DATABASE_MIGRATION_PROGRESS_MESSAGE,
+} from "@t3tools/shared/databaseMigrationLog";
+import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 
 import { migrationManifest, runMigrations } from "./Migrations.ts";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
@@ -70,6 +81,45 @@ const POST_032_MIGRATION_IDENTITIES: Array<readonly [number, string]> = [
   [89, "DelegatedRecoveryIndexes"],
   [90, "ScheduledTaskThreadMode"],
   [91, "ProjectionMessageSearchText"],
+  // Upstream v0.1.7-v0.1.13 migrations 82-119, appended after Harness's shipped 91.
+  [92, "TurnItemConversationIndex"],
+  [93, "CommandReadIndexes"],
+  [94, "LastExecutedRunIndex"],
+  [95, "TurnItemCounts"],
+  [96, "QueuedTurnInputIndex"],
+  [97, "ProjectionProjectsCustomTitle"],
+  [98, "TurnItemTypeStatusIndex"],
+  [99, "ShellThreadReadIndexes"],
+  [100, "AuthConnectDevices"],
+  [101, "AuthConnectDeniedRequests"],
+  [102, "QueuedTurnInputIndexJsonValid"],
+  [103, "ProviderTurnAttemptIndex"],
+  [104, "TurnItemMessageOrdinalIndex"],
+  [105, "TurnItemInlineWorkOutput"],
+  [106, "RepairStaleTitleRegeneration"],
+  [107, "IssueTrackerBindings"],
+  [108, "ActiveShellIndexIndexes"],
+  [109, "BackgroundRecoveryIndexes"],
+  [110, "TurnStartReadIndexes"],
+  [111, "DelegatedTaskReadIndexes"],
+  [112, "ThreadItemCounts"],
+  [113, "IssueTrackerAdditionalScopes"],
+  [114, "ProjectionProjectsTrackedFolders"],
+  [115, "TaskFolders"],
+  [116, "WorktreePathKeyIndex"],
+  [117, "DeferredSlashCommandIndex"],
+  [118, "AgentFeedback"],
+  [119, "IssueTrackerAccounts"],
+  [120, "Workflows"],
+  [121, "SupersededRunAttemptIndex"],
+  [122, "LayoutCommandApprovals"],
+  [123, "WorkflowSkippedRuns"],
+  [124, "WorkflowRunIndexes"],
+  [125, "WorkflowRunTags"],
+  [126, "ForkHistoryMembership"],
+  [127, "WorkflowMailSender"],
+  [128, "WorkflowPools"],
+  [129, "WorkflowRunSubject"],
 ];
 
 it.layer(NodeSqliteClient.layer({ filename: ":memory:" }))(
@@ -273,6 +323,114 @@ it.effect("upgrades the packaged launch fixture and preserves its seeded convers
     }),
   ).pipe(Effect.provide(NodeServices.layer)),
 );
+
+const v2Migrations = migrationManifest.filter(([id]) => id >= 59);
+
+const history = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* sql<{ readonly migration_id: number; readonly name: string }>`
+    SELECT migration_id, name FROM effect_sql_migrations ORDER BY migration_id
+  `;
+  return rows.map((row) => [row.migration_id, row.name] as const);
+});
+
+const v2TableCount = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* sql`
+    SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'orchestration_v2_%'
+  `;
+  return rows.length;
+});
+
+describe("runMigrations progress and resume", () => {
+  it.effect("upgrades a database at exactly 58, then rechecks it without a write lock", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 58 });
+      const current = yield* Ref.make<Progress | null>(null);
+      const steps: Array<Progress | null> = [];
+      const loggedSteps: Array<Progress | null> = [];
+      let output = "";
+      const pretty = Logger.consolePretty({ mode: "tty", colors: false });
+      const logger = Logger.make((options) => {
+        pretty.log(options);
+        if (String(options.message).startsWith(DATABASE_MIGRATION_PROGRESS_MESSAGE)) {
+          steps.push(Ref.getUnsafe(current));
+          loggedSteps.push(databaseMigrationProgress(output.slice(-4_000)));
+        }
+      });
+      assert.deepStrictEqual(
+        yield* runMigrations().pipe(
+          Effect.provideService(DatabaseMigrationProgress.DatabaseMigrationProgress, { current }),
+          Effect.provide(Logger.layer([logger], { mergeWithExisting: false })),
+          Effect.provideService(Console.Console, {
+            ...globalThis.console,
+            log: (...args) => {
+              output += `${NodeUtil.format(...args)}\n`;
+            },
+          }),
+        ),
+        v2Migrations,
+      );
+      assert.deepStrictEqual(
+        steps,
+        v2Migrations.map((_, index) => ({ current: index + 1, total: v2Migrations.length })),
+      );
+      assert.deepStrictEqual(loggedSteps, steps);
+      assert.isNull(yield* Ref.get(current));
+      assert.deepStrictEqual(
+        yield* runMigrations().pipe(
+          Effect.provideService(DatabaseMigrationProgress.DatabaseMigrationProgress, { current }),
+        ),
+        [],
+      );
+      assert.isNull(yield* Ref.get(current));
+      assert.deepStrictEqual(yield* history, migrationManifest);
+      assert.isAbove(yield* v2TableCount, 0);
+
+      // query_only rejects BEGIN IMMEDIATE, which CLI startup would otherwise take on the live database.
+      yield* sql`PRAGMA query_only = ON`;
+      assert.deepStrictEqual(yield* runMigrations(), []);
+      assert.deepStrictEqual(yield* history, migrationManifest);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("keeps the migrations that finished before a later one failed", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 91 });
+      yield* sql`CREATE TABLE orchestration_v2_projection_turn_item_counts (thread_id TEXT)`;
+
+      const current = yield* Ref.make<Progress | null>(null);
+      const exit = yield* Effect.exit(
+        runMigrations().pipe(
+          Effect.provideService(DatabaseMigrationProgress.DatabaseMigrationProgress, { current }),
+        ),
+      );
+
+      assert.isTrue(Exit.isFailure(exit));
+      assert.isNull(yield* Ref.get(current));
+      assert.deepStrictEqual(
+        yield* history,
+        migrationManifest.filter(([id]) => id <= 94),
+      );
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
+  it.effect("reapplies peer link migrations whose ledger rows are missing", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient;
+      yield* runMigrations({ toMigrationInclusive: 82 });
+      yield* sql`DELETE FROM effect_sql_migrations WHERE migration_id BETWEEN 80 AND 82`;
+
+      assert.deepStrictEqual(
+        yield* runMigrations(),
+        migrationManifest.filter(([id]) => id >= 80),
+      );
+      assert.deepStrictEqual(yield* history, migrationManifest);
+    }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+});
 
 it.layer(NodeSqliteClient.layer({ filename: ":memory:" }))("v0.1.9 appended migrations", (it) => {
   it.effect("drops the unused correlation index and keeps correlation values", () =>

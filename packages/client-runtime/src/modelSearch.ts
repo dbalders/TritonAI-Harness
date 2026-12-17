@@ -4,6 +4,7 @@ export type ModelPickerSearchableModel = {
   driverKind: string;
   providerDisplayName: string;
   name: string;
+  slug?: string;
   shortName?: string;
   roleHint?: string;
   subtitle?: string;
@@ -24,6 +25,7 @@ function getModelPickerSearchFields(model: ModelPickerSearchableModel): string[]
     normalizeSearchQuery(model.driverKind),
     normalizeSearchQuery(model.providerDisplayName),
     buildModelPickerSearchText(model),
+    ...(model.slug ? [normalizeSearchQuery(model.slug)] : []),
   ];
 }
 

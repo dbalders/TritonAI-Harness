@@ -94,7 +94,11 @@ const makeHarness = (
     const events: Array<{ readonly event: string; readonly properties: unknown }> = [];
     const layer = Layer.mergeAll(
       Layer.mock(AnalyticsService)({
-        record: (event, properties) => Effect.sync(() => events.push({ event, properties })),
+        record: (event, properties) =>
+          Effect.sync(() => {
+            events.push({ event, properties });
+            return true;
+          }),
         flush: Effect.void,
       }),
       ServerSettings.layerTest({ memoryEnabled: false }),

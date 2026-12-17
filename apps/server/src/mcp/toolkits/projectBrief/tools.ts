@@ -5,7 +5,7 @@ import {
   ProjectBriefReportInput,
   ProjectBriefState,
 } from "@t3tools/contracts";
-import { Tool, Toolkit } from "effect/ai";
+import { McpSchema, Tool, Toolkit } from "effect/ai";
 import * as ProjectBrief from "../../../projectBrief/ProjectBriefService.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
@@ -29,17 +29,22 @@ export const ProjectBriefToolkit = Toolkit.make(
     parameters: ProjectBriefGetInput,
   })
     .annotate(Tool.Readonly, true)
-    .annotate(Tool.Destructive, false),
+    .annotate(Tool.Destructive, false)
+    .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients),
   Tool.make("project_brief_propose", {
     ...shared,
     description:
       "Publish a proposed brief from the project's designated brief-generation run. Use its exact synthesisId/sourceDigest and cite snapshot IDs with verbatim supporting excerpts. Only that run or its recorded restart continuation may publish. This creates proposals for the owner's review; it never approves or executes them. Keep requestId stable when retrying an identical publication.",
     parameters: ProjectBriefPublishInput,
-  }).annotate(Tool.Destructive, false),
+  })
+    .annotate(Tool.Destructive, false)
+    .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients),
   Tool.make("project_brief_return_result", {
     ...shared,
     description:
       "Return an artifact and summary for the project-brief execution assigned to this calling run. artifactPaths must be project-relative existing files; the server verifies their contents and records digests. Report the actual outcome and remaining gaps. A return awaits owner review and is not a completion approval. Keep requestId stable on retries.",
     parameters: ProjectBriefReportInput,
-  }).annotate(Tool.Destructive, false),
+  })
+    .annotate(Tool.Destructive, false)
+    .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients),
 );

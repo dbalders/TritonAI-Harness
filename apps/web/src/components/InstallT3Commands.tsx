@@ -1,11 +1,11 @@
+import { TRITONAI_APP_BASE_NAME } from "@t3tools/contracts";
+import { T, Var } from "gt-react";
+import { DESKTOP_DOWNLOAD_URL } from "~/branding";
 import { cn } from "~/lib/utils";
 
 import { CommandBlock } from "./CommandBlock";
 
-/**
- * Setup steps for another computer: install `t3`, then run `command`. Both installers are shown
- * because the browser showing this is often not the computer being set up.
- */
+/** Setup steps for another computer: install Harness with the Installer, then run `command`. */
 export function InstallT3Commands({
   command,
   className,
@@ -15,17 +15,22 @@ export function InstallT3Commands({
 }) {
   return (
     <div className={cn("space-y-2", className)}>
-      <p className="text-xs text-muted-foreground">macOS, Linux</p>
-      <CommandBlock command="curl -fsSL https://t3.codes/install.sh | sh" />
-      <p className="text-xs text-muted-foreground">Windows (PowerShell)</p>
-      <CommandBlock command="irm https://t3.codes/install.ps1 | iex" />
-      <p className="text-xs text-muted-foreground">Then</p>
-      <CommandBlock command={command} />
       <p className="text-xs text-muted-foreground">
-        Skip the install if you already have <code className="font-mono">t3</code>. If{" "}
-        <code className="font-mono">t3</code> is not found after installing, add the folder the
-        installer names to your PATH.
+        <T>
+          Install <Var>{TRITONAI_APP_BASE_NAME}</Var> with the{" "}
+          <a
+            className="underline underline-offset-2 hover:text-foreground"
+            href={DESKTOP_DOWNLOAD_URL}
+            target="_blank"
+            rel="noreferrer noopener"
+          >
+            TritonAI Installer
+          </a>
+          , then turn on the <code className="font-mono">t3</code> command in Settings → About. Then
+          run:
+        </T>
       </p>
+      <CommandBlock command={command} />
     </div>
   );
 }
