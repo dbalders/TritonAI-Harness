@@ -277,18 +277,18 @@ feed state before taking recovery action. Published nightlies are never overwrit
 
 ### Desktop update failure boundaries
 
-Nightly checks allow downgrades within the Nightly track so its feed can offer an older release.
-Stable checks disable downgrades. Packaged apps stay on their installed track; unpackaged mock
-tooling retains an explicit channel-switch override. Account for older-version selection when
-withdrawing a Nightly release or repairing its feed.
+Routine Stable and Nightly checks reject downgrades. Only a guarded track switch can
+offer an older version. Withdrawing a bad Nightly can protect new installations, but
+users who already installed it will stay on that build.
 
-Once a channel ships Linux, keep both the x64 AppImage and Debian package in corrective
-releases, even when reverting application code. Preserve the Linux plugin proof and the
-channel manifest (`latest-linux.yml` for Stable or `nightly-linux.yml` for Nightly).
-Verify the public feed and test an update from each affected package. A release that
-omits Linux cannot deliver the fix to those installations. If the feed cannot be restored,
-provide manual recovery instructions with verified downloads for each package on the same
-channel. Use a higher version for a Stable fix.
+For either channel, publish a higher version on the same track, even when reverting
+application code. Once a channel ships Linux, include both the x64 AppImage and Debian
+package in every corrective release. Preserve the Linux plugin proof and the channel
+manifest (`latest-linux.yml` for Stable or `nightly-linux.yml` for Nightly). Verify the
+public feed and test an update from each affected package. If the feed cannot be
+restored, provide verified downloads and manual recovery instructions for each package.
+Check profile compatibility before recommending an older build, since it may lack
+migrations that have already run.
 
 On macOS, a completed ZIP transfer is not installation readiness. The desktop waits for the
 native Squirrel `update-downloaded` acknowledgement before offering restart. Further checks
