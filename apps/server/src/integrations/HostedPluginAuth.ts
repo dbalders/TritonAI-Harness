@@ -439,6 +439,7 @@ export class HostedPluginAuth {
         }
         throw new Error("Hosted credential could not be saved.");
       }
+      if (cancelled) return expired();
       return { state: "failed", retryAfterSeconds: null, message: "Sign-in failed. Start again." };
     }
   }

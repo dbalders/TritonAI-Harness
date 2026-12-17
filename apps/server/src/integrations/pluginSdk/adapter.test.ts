@@ -632,9 +632,9 @@ export function createIntegrationProvider() {
        async status({ signal })`,
     );
     const stored = new Map<string, string>();
-    const load = (level: number) =>
+    const load = (level: number, entry = source) =>
       loadPluginSdkIntegration({
-        files: artifact(source, "# Fixture reader\n", { requiredHostContractLevel: level }),
+        files: artifact(entry, "# Fixture reader\n", { requiredHostContractLevel: level }),
         secrets: {
           ...secretStore(),
           set: (key, bytes) =>
@@ -647,6 +647,9 @@ export function createIntegrationProvider() {
         hostNodeVersion: "24.13.1",
       });
     await expect(load(3)).rejects.toBeInstanceOf(PluginSdkQuarantineError);
+    await expect(load(4, source.replace("async prepare() {},", ""))).rejects.toBeInstanceOf(
+      PluginSdkQuarantineError,
+    );
     const loaded = await load(4);
     const signal = new AbortController().signal;
     await loaded.provider!.completeHostedSignIn!("fixture-grant", {

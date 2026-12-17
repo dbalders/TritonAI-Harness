@@ -38,6 +38,7 @@ import {
   integrationConnectResultNeedsPolling,
   integrationFlowCanRetryAfterPollError,
   integrationFlowIsActive,
+  recoverHostedConnection,
   scheduleIntegrationFlow,
   type ScheduledIntegrationFlow,
   updateIntegrationFlowIfCurrent,
@@ -985,12 +986,31 @@ function EnvironmentPluginsSettingsPanel({
         activeFlowIdsRef.current.get(id) !== flow.flowId
       )
         return;
-      setError(id, errorMessage(cause));
       if (integrationFlowCanRetryAfterPollError(flow, pollClock(), cause)) {
+        if (flow.kind === "device_code") setError(id, errorMessage(cause));
         setFlows((current) =>
           updateIntegrationFlowIfCurrent(current, id, flow.flowId, scheduleIntegrationFlow(flow)),
         );
       } else {
+        const generation = dataGenerationRef.current;
+        const recovered = await recoverHostedConnection(flow, async () =>
+          unwrap(
+            await listCommand({ environmentId: targetEnvironmentId, input: {} }),
+          ).integrations.find((row) => row.id === id),
+        );
+        if (
+          cancelled() ||
+          environmentIdRef.current !== targetEnvironmentId ||
+          activeFlowIdsRef.current.get(id) !== flow.flowId
+        )
+          return;
+        if (recovered && generation === dataGenerationRef.current) {
+          applyData((current) => ({
+            integrations: current.integrations.map((row) => (row.id === id ? recovered : row)),
+          }));
+          notifyConnectionsChanged();
+        }
+        setError(id, recovered ? null : errorMessage(cause));
         activeFlowIdsRef.current.delete(id);
         setFlows((current) => updateIntegrationFlowIfCurrent(current, id, flow.flowId, null));
       }

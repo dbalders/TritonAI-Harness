@@ -16,6 +16,7 @@ import {
   integrationConnectResultNeedsPolling,
   integrationFlowCanRetryAfterPollError,
   integrationFlowIsActive,
+  recoverHostedConnection,
   scheduleIntegrationFlow,
   withIntegrationPollDelay,
   type ScheduledIntegrationFlow,
@@ -249,7 +250,15 @@ export function useIntegrationConnection(
               scheduled: scheduleIntegrationFlow(scheduled),
             });
           } else {
-            finish(errorMessage(cause));
+            const recoveryRequest = ++requests.current;
+            const recovered = await recoverHostedConnection(scheduled, async () =>
+              unwrap(await listCurrent({ environmentId, input: {} })).integrations.find(
+                (row) => row.id === integrationId,
+              ),
+            );
+            if (!live()) return;
+            if (recovered) applyCurrent(key, recoveryRequest, recovered);
+            finish(recovered ? null : errorMessage(cause));
           }
         }
       },

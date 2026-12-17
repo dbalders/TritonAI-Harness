@@ -87,6 +87,39 @@ describe("useIntegrationConnection", () => {
     expect(fixture.latest?.error).toBeNull();
   });
 
+  it("rechecks the account when a hosted redemption response was lost", async () => {
+    await using fixture = await setupTest();
+    await fixture.render("local");
+    mocks.connect.mockResolvedValueOnce({
+      _tag: "Success",
+      value: {
+        kind: "authorization_url",
+        flowId: "hosted.lost",
+        authorizationUrl: "https://broker.example/verify",
+        message: "Sign in.",
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        intervalSeconds: 1,
+      },
+    });
+    mocks.poll.mockRejectedValueOnce(new Error("socket closed")).mockRejectedValueOnce({
+      _tag: "IntegrationOperationError",
+      code: "invalid_input",
+    });
+    mocks.list.mockResolvedValueOnce({
+      _tag: "Success",
+      value: { integrations: [outlook("connected")] },
+    });
+    await act(async () => {
+      await fixture.latest?.connect();
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    expect(fixture.latest?.status).toBe("waiting");
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    expect(mocks.poll).toHaveBeenCalledTimes(2);
+    expect(fixture.latest?.status).toBe("connected");
+    expect(fixture.latest?.error).toBeNull();
+  });
+
   it("keeps a finished sign-in when an older plugin list answers after it", async () => {
     await using _fixture = await setupTest();
 

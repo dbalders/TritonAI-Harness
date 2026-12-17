@@ -1,4 +1,8 @@
-import { HOSTED_PLUGIN_FLOW_PREFIX, type IntegrationConnectResult } from "@t3tools/contracts";
+import {
+  HOSTED_PLUGIN_FLOW_PREFIX,
+  type IntegrationConnectResult,
+  type IntegrationSummary,
+} from "@t3tools/contracts";
 
 export type PollingIntegrationFlow = Extract<
   IntegrationConnectResult,
@@ -57,6 +61,16 @@ export function integrationFlowCanRetryAfterPollError(
       cause._tag === "IntegrationOperationError"
     )
   );
+}
+
+// The backend can finish redemption while a mobile browser is reconnecting.
+export async function recoverHostedConnection(
+  flow: PollingIntegrationFlow,
+  read: () => Promise<IntegrationSummary | undefined>,
+) {
+  if (!flow.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX)) return undefined;
+  const current = await read().catch(() => undefined);
+  return current?.connectionState === "connected" ? current : undefined;
 }
 
 export function integrationConnectResultNeedsPolling(
