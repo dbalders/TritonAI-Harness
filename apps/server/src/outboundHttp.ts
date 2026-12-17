@@ -6,6 +6,15 @@ import type * as Undici from "undici";
 // undici is external to the CLI bundle; Node single-executables can load it from disk only with require.
 const requireUndici = NodeModule.createRequire(import.meta.url);
 
+export function makeMutualTlsClient(identity: { readonly cert: string; readonly key: string }) {
+  const undici = requireUndici("undici") as typeof Undici;
+  const dispatcher = new undici.Agent({ allowH2: false, connect: identity });
+  return {
+    request: (url: string, init: Undici.RequestInit) => undici.fetch(url, { ...init, dispatcher }),
+    close: () => dispatcher.close(),
+  };
+}
+
 /** Node 26 bundles h2-capable undici 8; Node 22/24 and Electron stay on HTTP/1.1 with 6/7. */
 export const builtinFetchUsesHttp2 = (bundledUndiciVersion: string | undefined) =>
   Number.parseInt(bundledUndiciVersion ?? "", 10) >= 8;

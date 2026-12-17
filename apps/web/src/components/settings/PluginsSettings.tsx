@@ -1,9 +1,10 @@
 import { GettingStartedContextHint } from "../onboarding/GettingStartedContextHint";
-import type {
-  IntegrationConnectResult,
-  EnvironmentId,
-  IntegrationSummary,
-  IntegrationsListResult,
+import {
+  HOSTED_PLUGIN_FLOW_PREFIX,
+  type IntegrationConnectResult,
+  type EnvironmentId,
+  type IntegrationSummary,
+  type IntegrationsListResult,
 } from "@t3tools/contracts";
 import {
   squashAtomCommandFailure,
@@ -337,7 +338,7 @@ function SignInPanel({
             variant="outline"
             render={<a href={flow.authorizationUrl} target="_blank" rel="noreferrer" />}
           >
-            <ExternalLinkIcon /> Open the sign-in page again
+            <ExternalLinkIcon /> Open the sign-in page
           </Button>
           {waiting}
         </div>
@@ -869,7 +870,17 @@ function EnvironmentPluginsSettingsPanel({
       delete rest[id];
       return rest;
     });
+  const cancelHostedFlow = (target: EnvironmentId, id: string, flowId: string | undefined) => {
+    if (!flowId?.startsWith(HOSTED_PLUGIN_FLOW_PREFIX)) return;
+    // A completed sign-in can win the race with Cancel. Refresh the row in either case.
+    void pollCommand({ environmentId: target, input: { id, flowId, cancel: true } })
+      .catch(() => undefined)
+      .then(() => {
+        if (environmentIdRef.current === target) void load();
+      });
+  };
   const dropFlow = (id: string) => {
+    if (environmentId) cancelHostedFlow(environmentId, id, activeFlowIdsRef.current.get(id));
     activeFlowIdsRef.current.delete(id);
     setFlows((current) => {
       if (!current.has(id)) return current;
@@ -1018,7 +1029,10 @@ function EnvironmentPluginsSettingsPanel({
         input: { id: integration.id, ...serviceEnvironmentInput(integration) },
       }),
     );
-    if (!stillMounted()) return;
+    if (!stillMounted()) {
+      cancelHostedFlow(targetEnvironmentId, integration.id, flow.flowId);
+      return;
+    }
     if (flow.kind === "connected") {
       dropFlow(integration.id);
       setConnectionAttention((current) => (current?.id === integration.id ? null : current));

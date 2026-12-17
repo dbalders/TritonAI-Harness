@@ -116,7 +116,9 @@ export const IntegrationDisconnectInput = Schema.Struct({
   /** The service environment the client showed; the server refuses if the selection changed. */
   serviceEnvironment: Schema.optional(IntegrationServiceEnvironmentId),
 });
+export const HOSTED_PLUGIN_FLOW_PREFIX = "hosted.";
 export const IntegrationPollInput = Schema.Struct({
+  cancel: Schema.optional(Schema.Literal(true)),
   id: TrimmedNonEmptyString,
   flowId: TrimmedNonEmptyString,
 });

@@ -145,6 +145,34 @@ describe("PluginsSettingsPanel", () => {
     await expect.element(screen.getByText("Finishing sign-in")).toBeVisible();
   });
 
+  it("cancels a hosted sign-in in the environment that opened the browser", async () => {
+    const commands = setup(microsoft({ connectionState: "not_connected", accountLabel: null }));
+    const authorizationUrl = "https://broker.example/v1/plugin-auth/verify?requestId=fixture#proof";
+    commands.connect.mockResolvedValue(
+      success({
+        kind: "authorization_url",
+        flowId: "hosted.fixture",
+        authorizationUrl,
+        message: "Sign in through your browser.",
+        expiresAt: "2099-01-01T00:00:00Z",
+        intervalSeconds: 600,
+      }),
+    );
+    commands.poll.mockResolvedValue(success({ state: "expired" }));
+    await using screen = await render(<PluginsSettingsPanel />);
+    await userEvent.click(screen.getByRole("button", { name: "Connect: Microsoft 365" }));
+    await expect.element(screen.getByRole("button", { name: "Cancel" })).toBeVisible();
+    expect(mocks.openExternal).toHaveBeenCalledWith(authorizationUrl);
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(commands.poll).toHaveBeenCalledWith({
+      environmentId: "local",
+      input: { id: "microsoft-365", flowId: "hosted.fixture", cancel: true },
+    });
+    await expect
+      .element(screen.getByRole("button", { name: "Connect: Microsoft 365" }))
+      .toBeVisible();
+  });
+
   it("does not offer another sign-in while one is in progress", async () => {
     const commands = setup(microsoft());
     commands.connect.mockResolvedValue(

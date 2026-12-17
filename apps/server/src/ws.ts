@@ -1751,6 +1751,17 @@ export const layerWsRpc = (
         WorkspaceFileSystem.WorkspaceFileSystem,
       );
       const serverEnvironment = Context.get(requestServices, ServerEnvironment.ServerEnvironment);
+      const pluginSignInContext = Effect.gen(function* () {
+        return config.mode === "desktop" && currentSession.subject === "desktop-bootstrap"
+          ? { localDesktop: true as const }
+          : {
+              caller: {
+                sessionId: currentSessionId,
+                subject: currentSession.subject,
+                environmentId: yield* serverEnvironment.getEnvironmentId,
+              },
+            };
+      });
       const backgroundPolicy = Context.get(requestServices, BackgroundPolicy.BackgroundPolicy);
       const nativeChildWork = Context.get(
         requestServices,
@@ -3852,17 +3863,26 @@ export const layerWsRpc = (
             Integrations.getIntegrationRegistry().setServiceEnvironment(id, serviceEnvironment),
           ),
         [WS_METHODS.integrationsConnect]: ({ id, submission, serviceEnvironment }) =>
-          integrationRpcEffect((signal) =>
-            Integrations.getIntegrationRegistry().connect(id, submission, {
-              signal,
-              ...(serviceEnvironment === undefined
-                ? {}
-                : { expectedServiceEnvironment: serviceEnvironment }),
-            }),
+          Effect.flatMap(pluginSignInContext, (identity) =>
+            integrationRpcEffect((signal) =>
+              Integrations.getIntegrationRegistry().connect(id, submission, {
+                ...identity,
+                signal,
+                ...(serviceEnvironment === undefined
+                  ? {}
+                  : { expectedServiceEnvironment: serviceEnvironment }),
+              }),
+            ),
           ),
-        [WS_METHODS.integrationsPoll]: ({ id, flowId }) =>
-          integrationRpcEffect((signal) =>
-            Integrations.getIntegrationRegistry().poll(id, flowId, { signal }),
+        [WS_METHODS.integrationsPoll]: ({ id, flowId, cancel }) =>
+          Effect.flatMap(pluginSignInContext, (identity) =>
+            integrationRpcEffect((signal) =>
+              Integrations.getIntegrationRegistry().poll(id, flowId, {
+                ...identity,
+                signal,
+                cancel: cancel === true,
+              }),
+            ),
           ),
         [WS_METHODS.integrationsDisconnect]: ({ id, serviceEnvironment }) =>
           integrationRpcEffect((signal) =>
@@ -4032,6 +4052,13 @@ export const layer = Layer.unwrap(
             Effect.raceFirst(
               framedRpcWebSocketHttpEffect,
               sessions.awaitInvalidation(session.sessionId, session.proofKeyThumbprint).pipe(
+                Effect.tap(() =>
+                  Effect.sync(() =>
+                    Integrations.getIntegrationRegistryOptional()?.invalidateSignIns(
+                      session.sessionId,
+                    ),
+                  ),
+                ),
                 Effect.as(HttpServerResponse.empty()),
                 Effect.catchTags({
                   SessionCredentialVerificationError: (error) =>

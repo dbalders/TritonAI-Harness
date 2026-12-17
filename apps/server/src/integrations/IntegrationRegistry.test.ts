@@ -3,11 +3,13 @@ import { describe, expect, it, vi } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as SchemaTransformation from "effect/SchemaTransformation";
+import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { ThreadId } from "@t3tools/contracts";
 
+import { HostedPluginAuth } from "./HostedPluginAuth.ts";
 import { invokeAdmittedDynamicTool } from "../provider/CodexDynamicTools.ts";
 
 import { type IntegrationManifest, validateIntegrationManifest } from "./manifest.ts";
@@ -402,6 +404,280 @@ describe("integration tool result normalization", () => {
 });
 
 describe("IntegrationRegistry lifecycle", () => {
+  it("keeps reviewed native flows available while rejecting remote loopback fallback", async () => {
+    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "native-auth-"));
+    const caller = { sessionId: "session", subject: "owner", environmentId: "server" };
+    const context = { caller, signal: new AbortController().signal };
+    const { id } = fixtureManifest;
+    const state: ProviderState = {
+      status: {
+        state: "not_connected",
+        accountLabel: null,
+        grantedCapabilities: [],
+        message: null,
+      },
+      credential: null,
+      disconnectFails: false,
+    };
+    const local = provider(connectedManifest.provider!, state);
+    const localConnect = vi.spyOn(local, "connect");
+    const native = provider(fixtureManifest.provider!, state);
+    const request = vi.fn(async () => new Response(null, { status: 403 }));
+    const broker = new HostedPluginAuth("https://broker.example", request, Date.now, [id]);
+    const registry = new RegistryRuntime(
+      root,
+      [packaged(fixtureManifest, native), packaged(connectedManifest, local)],
+      undefined,
+      undefined,
+      { hostedPluginAuth: broker },
+    );
+    try {
+      await registry.install(connectedManifest.id);
+      await registry.install(id);
+      await expect(
+        registry.connect(connectedManifest.id, undefined, context),
+      ).rejects.toMatchObject({
+        code: "operation_failed",
+      });
+      expect(localConnect).not.toHaveBeenCalled();
+      expect((await registry.connect(id, undefined, context)).kind).toBe("device_code");
+      native.connect = async () => ({
+        kind: "api_key",
+        flowId: "api",
+        message: "Connect with an API key.",
+        label: "Key",
+        placeholder: null,
+      });
+      expect((await registry.connect(id, undefined, context)).kind).toBe("api_key");
+      native.connect = async () => ({
+        kind: "authorization_url",
+        authorizationUrl: "https://provider.example/authorize",
+        expiresAt: "2100-01-01T00:00:00Z",
+        intervalSeconds: 1,
+        flowId: "local",
+        message: "Sign in.",
+      });
+      await expect(registry.connect(id, undefined, context)).rejects.toMatchObject({
+        code: "operation_failed",
+      });
+      expect(
+        (await registry.connect(id, undefined, { signal: context.signal, localDesktop: true }))
+          .kind,
+      ).toBe("authorization_url");
+      expect(request).not.toHaveBeenCalled();
+    } finally {
+      await registry.close();
+      await NodeFSP.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("claims hosted grants once for the initiating session, plugin and environment", async () => {
+    const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "plugin-auth-"));
+    const caller = { sessionId: "session-a", subject: "owner-a", environmentId: "server-a" };
+    const context = { caller, signal: new AbortController().signal };
+    const { id } = fixtureManifest;
+    const state: ProviderState = {
+      status: {
+        state: "not_connected",
+        accountLabel: null,
+        grantedCapabilities: [],
+        message: null,
+      },
+      credential: null,
+      disconnectFails: false,
+    };
+    const implementation = provider(fixtureManifest.provider!, state);
+    const grant = "g".repeat(43);
+    const commits: string[] = [];
+    implementation.completeHostedSignIn = async (value, lifecycle) => {
+      expect(await lifecycle.hostedCredentials?.refresh(value)).toEqual({
+        accessToken: "fixture-access",
+        expiresInSeconds: 300,
+      });
+      await lifecycle.beginCommit();
+      commits.push(value);
+      state.status = {
+        state: "connected",
+        accountLabel: "Fixture",
+        grantedCapabilities: ["fixture.read"],
+        message: null,
+      };
+    };
+    const requests: Array<{ url: string; body: Record<string, string>; init?: RequestInit }> = [];
+    let now = 1_800_000_000_000;
+    let mode: "pending" | "approved" | "bad-state" | "redirect" | "slow" = "pending";
+    const slowPoll = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const broker = new HostedPluginAuth(
+      "https://broker.example",
+      async (url, init) => {
+        const body = JSON.parse(String(init?.body)) as Record<string, string>;
+        requests.push({ url: String(url), body, ...(init ? { init } : {}) });
+        const { requestId, state } = body;
+        if (String(url).endsWith("/start")) {
+          return Response.json({
+            requestId,
+            state,
+            expiresInSeconds: 60,
+            intervalSeconds: 2,
+            ...(mode === "redirect" ? { authorizationUrl: "https://other.example/" } : {}),
+          });
+        }
+        if (url.endsWith("/refresh")) {
+          expect(body).toEqual({ grant, pluginId: id, serviceEnvironment: "production" });
+          return Response.json({ grant, accessToken: "fixture-access", expiresInSeconds: 300 });
+        }
+        if (url.endsWith("/revoke")) return new Response(null, { status: 204 });
+        if (String(url).endsWith("/cancel")) return new Response(null, { status: 204 });
+        if (mode === "pending")
+          return Response.json({ requestId, state, pending: true }, { status: 202 });
+        if (mode === "slow") {
+          slowPoll.resolve();
+          await release.promise;
+        }
+        return Response.json({
+          requestId,
+          state: mode === "bad-state" ? "x".repeat(43) : state,
+          grant,
+        });
+      },
+      () => now,
+    );
+    const registry = new RegistryRuntime(
+      root,
+      [
+        packaged(
+          {
+            ...fixtureManifest,
+            serviceEnvironments: [
+              { id: "production", displayName: "Prod", description: "Production records." },
+              { id: "development", displayName: "Dev", description: "Development records." },
+            ],
+          },
+          implementation,
+        ),
+      ],
+      undefined,
+      undefined,
+      { hostedPluginAuth: broker },
+    );
+    const start = () => registry.connect(id, undefined, context);
+    try {
+      await registry.install(id);
+      await expect(registry.connect(id)).rejects.toMatchObject({ code: "invalid_input" });
+      expect(
+        (await registry.connect(id, undefined, { localDesktop: true, signal: context.signal }))
+          .kind,
+      ).toBe("device_code");
+      expect(requests).toHaveLength(0);
+      const flow = await start();
+      if (flow.kind !== "authorization_url") throw new Error("Expected a hosted URL.");
+      const url = new URL(flow.authorizationUrl);
+      const first = requests[0]!;
+      expect(first).toMatchObject({
+        url: "https://broker.example/v1/plugin-auth/start",
+        init: {
+          redirect: "error",
+          credentials: "omit",
+        },
+        body: {
+          pluginId: id,
+          serviceEnvironment: "production",
+          environmentId: caller.environmentId,
+          capabilities: ["fixture.read"],
+          codeChallengeMethod: "S256",
+          requestId: url.searchParams.get("requestId"),
+        },
+      });
+      expect(url.origin + url.pathname).toBe("https://broker.example/v1/plugin-auth/verify");
+      const digest = (proof: string) =>
+        NodeCrypto.createHash("sha256").update(proof).digest("base64url");
+      expect(digest(url.hash.slice(1))).toBe(first.body.browserChallenge);
+      expect(JSON.stringify(first.body)).not.toContain(caller.sessionId);
+      expect(JSON.stringify(flow)).not.toContain(first.body.state);
+      for (const other of [
+        { sessionId: "other" },
+        { subject: "other" },
+        { environmentId: "other" },
+      ]) {
+        await expect(
+          registry.connect(id, undefined, {
+            ...context,
+            caller: { ...caller, ...other },
+          }),
+        ).rejects.toMatchObject({ code: "operation_failed" });
+        await expect(
+          registry.poll(id, flow.flowId, {
+            ...context,
+            caller: { ...caller, ...other },
+            cancel: true,
+          }),
+        ).rejects.toMatchObject({ code: "invalid_input" });
+      }
+      await expect(registry.poll("other", flow.flowId, context)).rejects.toMatchObject({
+        code: "invalid_input",
+      });
+      expect((await registry.poll(id, flow.flowId, context)).state).toBe("pending");
+      expect(requests).toHaveLength(1);
+      now += 2_000;
+      expect((await registry.poll(id, flow.flowId, context)).state).toBe("pending");
+      const verifier = requests[1]!.body.codeVerifier!;
+      expect(digest(verifier)).toBe(first.body.codeChallenge);
+      expect(verifier).not.toBe(url.hash.slice(1));
+      mode = "approved";
+      now += 2_000;
+      const result = await registry.poll(id, flow.flowId, context);
+      expect(result.state).toBe("connected");
+      expect(result.integration.tools[0]?.available).toBe(true);
+      for (const secret of [verifier, grant])
+        expect(JSON.stringify({ flow, result })).not.toContain(secret);
+      await expect(registry.poll(id, flow.flowId, context)).rejects.toMatchObject({
+        code: "invalid_input",
+      });
+      await registry.disconnect(id);
+      mode = "redirect";
+      await expect(start()).rejects.toMatchObject({ code: "operation_failed" });
+      mode = "bad-state";
+      const mismatch = await start();
+      now += 2_000;
+      expect((await registry.poll(id, mismatch.flowId, context)).state).toBe("failed");
+      mode = "approved";
+      const stale = await start();
+      now += 61_000;
+      expect((await registry.poll(id, stale.flowId, context)).state).toBe("expired");
+      const switched = await start();
+      await registry.setServiceEnvironment(id, "development");
+      await registry.setServiceEnvironment(id, "production");
+      await expect(registry.poll(id, switched.flowId, context)).rejects.toMatchObject({
+        code: "invalid_input",
+      });
+      mode = "slow";
+      const cancelled = await start();
+      now += 2_000;
+      const poll = registry.poll(id, cancelled.flowId, context);
+      await slowPoll.promise;
+      const cancel = registry.poll(id, cancelled.flowId, { ...context, cancel: true });
+      release.resolve();
+      expect((await poll).state).toBe("expired");
+      await cancel;
+      expect(requests.slice(-2).map(({ url }) => new URL(url).pathname)).toEqual([
+        "/v1/plugin-auth/cancel",
+        "/v1/plugin-auth/revoke",
+      ]);
+      const invalidated = await start();
+      registry.invalidateSignIns(caller.sessionId);
+      await expect(registry.poll(id, invalidated.flowId, context)).rejects.toMatchObject({
+        code: "invalid_input",
+      });
+      expect(commits).toEqual([grant]);
+      expect(registry.isToolAvailableSync("test.fixture.read")).toBe(false);
+    } finally {
+      release.resolve();
+      await registry.close();
+      await NodeFSP.rm(root, { recursive: true, force: true });
+    }
+  });
+
   it.effect(
     "delivers one copy of remote MCP data through the registry and native Codex response",
     () =>
