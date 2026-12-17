@@ -4,6 +4,8 @@
 
 Describe a task in your own words, bring in files and context, and work with an AI agent to get it done. TritonAI Harness combines conversations, tools, and reusable skills in one application, with a managed Codex engine connected to TritonAI.
 
+Created and maintained by [David Balderston](https://github.com/dbalders) at UC San Diego.
+
 [**Get started**](#get-started) · [Vision and roadmap](#vision-and-roadmap) · [User guides](#using-harness) · [Developers](#development)
 
 ## What you can do
@@ -115,7 +117,7 @@ See the [development runbook](docs/operations/development.md) for prerequisites,
 
 ## About the project
 
-TritonAI Harness is created and maintained by David Balderston as a UC San Diego-focused distribution of [T3 Code](https://github.com/pingdotgg/t3code). It retains the upstream history and [MIT license](LICENSE), with TritonAI configuration, managed Codex behavior, and campus integrations maintained downstream. See the [downstream notes](docs/tritonai-downstream.md) for those differences.
+TritonAI Harness is a UC San Diego-focused distribution of [T3 Code](https://github.com/pingdotgg/t3code). It retains the upstream history and [MIT license](LICENSE), with TritonAI configuration, managed Codex behavior, and campus integrations maintained downstream. See the [downstream notes](docs/tritonai-downstream.md) for those differences.
 
 Related repositories:
 
