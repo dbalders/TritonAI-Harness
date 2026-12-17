@@ -219,6 +219,7 @@ internal class ReviewDiffCanvasDrawing(context: Context) {
   }
 
   private data class WidthEntry(val row: DiffRow, val tokens: List<DiffToken>?, val width: Float)
+
   private var widthEntries = emptyMap<String, WidthEntry>()
   private var widthRows: List<DiffRow>? = null
   private var widthTokens: Map<String, List<DiffToken>>? = null
@@ -234,6 +235,7 @@ internal class ReviewDiffCanvasDrawing(context: Context) {
     style: DiffStyle
   ): Boolean {
     if (widthStyle != style) return true
+
     fun changed(id: String): Boolean {
       val before = previous[id]
       val after = next[id]
