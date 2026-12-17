@@ -4,10 +4,12 @@ import {
   type IntegrationSummary,
 } from "@t3tools/contracts";
 
-export type PollingIntegrationFlow = Extract<
+type PollableConnectResult = Extract<
   IntegrationConnectResult,
   { readonly kind: "device_code" | "authorization_url" }
-> & {
+>;
+
+export type PollingIntegrationFlow = PollableConnectResult & {
   // A pre-existing account cannot prove a reauthorization or scope upgrade succeeded.
   readonly startedConnected?: boolean;
 };
@@ -78,7 +80,7 @@ export async function recoverHostedConnection(
 
 export function integrationConnectResultNeedsPolling(
   flow: IntegrationConnectResult,
-): flow is PollingIntegrationFlow {
+): flow is PollableConnectResult {
   return flow.kind === "device_code" || flow.kind === "authorization_url";
 }
 
