@@ -48,7 +48,7 @@ const outlook = (connectionState: "not_connected" | "connected") => ({
 });
 
 describe("useIntegrationConnection", () => {
-  it("keeps a single hosted poll alive when the tour renders again", async () => {
+  it("keeps a single hosted poll alive when focus refreshes the tour", async () => {
     await using fixture = await setupTest();
     mocks.connect.mockResolvedValueOnce({
       _tag: "Success",
@@ -67,10 +67,13 @@ describe("useIntegrationConnection", () => {
     await act(async () => {
       await fixture.latest?.connect();
     });
+    await fixture.render("local", "focus");
+    expect(fixture.latest?.status).toBe("waiting");
     await act(async () => vi.advanceTimersByTimeAsync(1_000));
-    await fixture.render("local");
+    await fixture.render("local", "focus-again");
     await act(async () => vi.advanceTimersByTimeAsync(1_000));
-    expect(mocks.list).toHaveBeenCalledTimes(1);
+    expect(fixture.latest?.status).toBe("waiting");
+    expect(mocks.list).toHaveBeenCalledTimes(3);
     expect(mocks.poll).toHaveBeenCalledTimes(1);
     await act(async () =>
       finish({
@@ -87,8 +90,16 @@ describe("useIntegrationConnection", () => {
     expect(fixture.latest?.error).toBeNull();
   });
 
-  it("rechecks the account when a hosted redemption response was lost", async () => {
+  it("refreshes inventory without confirming a different connection after a lost reply", async () => {
     await using fixture = await setupTest();
+    const account = (selected: "prod" | "dev") => ({
+      ...outlook(selected === "prod" ? "not_connected" : "connected"),
+      serviceEnvironments: ["prod", "dev"].map((id) => ({ id, selected: id === selected })),
+    });
+    mocks.list.mockResolvedValueOnce({
+      _tag: "Success",
+      value: { integrations: [account("prod")] },
+    });
     await fixture.render("local");
     mocks.connect.mockResolvedValueOnce({
       _tag: "Success",
@@ -107,7 +118,7 @@ describe("useIntegrationConnection", () => {
     });
     mocks.list.mockResolvedValueOnce({
       _tag: "Success",
-      value: { integrations: [outlook("connected")] },
+      value: { integrations: [account("dev")] },
     });
     await act(async () => {
       await fixture.latest?.connect();
@@ -115,9 +126,14 @@ describe("useIntegrationConnection", () => {
     await act(async () => vi.advanceTimersByTimeAsync(1_000));
     expect(fixture.latest?.status).toBe("waiting");
     await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    expect(mocks.connect).toHaveBeenCalledWith({
+      environmentId: "local",
+      input: { id: "microsoft-365", serviceEnvironment: "prod" },
+    });
     expect(mocks.poll).toHaveBeenCalledTimes(2);
-    expect(fixture.latest?.status).toBe("connected");
-    expect(fixture.latest?.error).toBeNull();
+    expect(fixture.latest?.integration?.connectionState).toBe("connected");
+    expect(fixture.latest?.status).toBe("failed");
+    expect(fixture.latest?.error).toBeTruthy();
   });
 
   it("keeps a finished sign-in when an older plugin list answers after it", async () => {
@@ -192,8 +208,14 @@ describe("useIntegrationConnection", () => {
 async function setupTest() {
   const stack = new AsyncDisposableStack();
   let latest: IntegrationConnection | null = null;
-  function Probe({ environmentId }: { readonly environmentId: EnvironmentId }) {
-    const connection = useIntegrationConnection("microsoft-365", environmentId);
+  function Probe({
+    environmentId,
+    refreshKey,
+  }: {
+    readonly environmentId: EnvironmentId;
+    readonly refreshKey: string;
+  }) {
+    const connection = useIntegrationConnection("microsoft-365", environmentId, refreshKey);
     useEffect(() => {
       latest = connection;
     });
@@ -214,9 +236,11 @@ async function setupTest() {
       container = screen.container;
     }
   }
-  const render = async (environmentId: string) => {
+  const render = async (environmentId: string, refreshKey = "") => {
     await act(async () =>
-      renderSubject(<Probe environmentId={EnvironmentId.make(environmentId)} />),
+      renderSubject(
+        <Probe environmentId={EnvironmentId.make(environmentId)} refreshKey={refreshKey} />,
+      ),
     );
     await act(async () => vi.advanceTimersByTimeAsync(0));
   };

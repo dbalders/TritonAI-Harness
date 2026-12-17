@@ -418,7 +418,7 @@ describe("IntegrationRegistry lifecycle", () => {
         async () => new Response(grant, { status }),
       );
       await expect(
-        broker.credentials("test", undefined, signal).refresh(grant),
+        broker.credentials("test", undefined, () => signal).refresh(grant),
       ).rejects.toMatchObject({
         code,
         message: "Hosted access could not be refreshed.",
@@ -431,9 +431,9 @@ describe("IntegrationRegistry lifecycle", () => {
       "https://bad@broker.example",
     ]) {
       const broker = new HostedPluginAuth(origin, request);
-      await expect(broker.credentials("test", undefined, signal).refresh(grant)).rejects.toThrow(
-        "Hosted access",
-      );
+      await expect(
+        broker.credentials("test", undefined, () => signal).refresh(grant),
+      ).rejects.toThrow("Hosted access");
     }
     expect(request).not.toHaveBeenCalled();
   });
@@ -717,8 +717,78 @@ describe("IntegrationRegistry lifecycle", () => {
       await expect(registry.poll(id, flow.flowId, context)).rejects.toMatchObject({
         code: "invalid_input",
       });
-      await registry.disconnect(id);
+      // A timed-out provider can still finish the write after the RPC has returned.
+      const late = await start();
+      now += 2_000;
+      const admitted = Promise.withResolvers<void>();
+      const settle = Promise.withResolvers<void>();
+      const sampled = Promise.withResolvers<boolean>();
       const save = implementation.completeHostedSignIn;
+      implementation.completeHostedSignIn = async (_value, lifecycle) => {
+        await lifecycle.beginCommit();
+        admitted.resolve();
+        await settle.promise;
+      };
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        const failed = expect(registry.poll(id, late.flowId, context)).rejects.toMatchObject({
+          code: "operation_failed",
+        });
+        await admitted.promise;
+        await vi.runAllTimersAsync();
+        await failed;
+        using _status = vi.spyOn(implementation, "status").mockImplementationOnce(async () => {
+          sampled.resolve(registry.isSkillAvailableSync("fixture-reader"));
+          return state.status;
+        });
+        settle.resolve();
+        expect(await sampled.promise).toBe(false);
+      } finally {
+        settle.resolve();
+        vi.useRealTimers();
+      }
+      await registry.list();
+      expect(registry.isSkillAvailableSync("fixture-reader")).toBe(true);
+
+      const replacement = await start();
+      await expect(
+        registry.disconnect(id, {
+          signal: context.signal,
+          expectedServiceEnvironment: "development",
+        }),
+      ).rejects.toMatchObject({ code: "invalid_input" });
+      expect(broker.owns(id, replacement.flowId, caller)).toBe(true);
+      implementation.completeHostedSignIn = async (_value, lifecycle) => {
+        await lifecycle.beginCommit();
+        state.status = { ...state.status, grantedCapabilities: [] };
+      };
+      const publishedSkills: string[] = [];
+      const unsubscribe = registry.subscribeAvailabilityChanges((change) => {
+        publishedSkills.push(...change.skills);
+      });
+      now += 2_000;
+      expect((await registry.poll(id, replacement.flowId, context)).state).toBe("connected");
+      unsubscribe();
+      expect(publishedSkills).not.toContain("fixture-reader");
+      expect(registry.isSkillAvailableSync("fixture-reader")).toBe(false);
+
+      const disconnectCaller = new AbortController();
+      const disconnect = implementation.disconnect!;
+      implementation.disconnect = async (lifecycle) => {
+        if (!lifecycle) throw new Error("Expected a lifecycle.");
+        await lifecycle.beginCommit();
+        disconnectCaller.abort();
+        await lifecycle.hostedCredentials?.refresh(grant);
+        await lifecycle.hostedCredentials?.revoke(grant);
+        await disconnect(lifecycle);
+      };
+      const abandoned = await start();
+      await registry.disconnect(id, {
+        signal: disconnectCaller.signal,
+        expectedServiceEnvironment: "production",
+      });
+      expect(broker.owns(id, abandoned.flowId, caller)).toBe(false);
+      expect(requests.slice(-2).map(({ init }) => init?.signal?.aborted)).toEqual([false, false]);
       implementation.completeHostedSignIn = async (_value, lifecycle) => {
         await lifecycle.beginCommit();
         throw new IntegrationProviderPublicError(grant);
@@ -6282,6 +6352,8 @@ describe("IntegrationRegistry lifecycle", () => {
     let closeCalls = 0;
     let commitSignalAborted = false;
     const baseProvider = provider("test-connected-provider", state);
+    const dispose = vi.fn();
+    const broker = new HostedPluginAuth("https://broker.example", vi.fn(), Date.now, [], dispose);
     const hangingProvider: IntegrationProvider = {
       ...baseProvider,
       connect: async (_capabilities, context) => {
@@ -6309,16 +6381,22 @@ describe("IntegrationRegistry lifecycle", () => {
         undefined,
         undefined,
         {
+          hostedPluginAuth: broker,
           providerStatusTimeoutMs: 50,
           providerOperationTimeoutMs: 500,
           onProviderFault: (fault) => faults.push(fault),
         },
       );
       await registry.install(connectedManifest.id);
-      const connecting = registry.connect(connectedManifest.id).then(
-        (value) => ({ resolved: true as const, value }),
-        (error: unknown) => ({ resolved: false as const, error }),
-      );
+      const connecting = registry
+        .connect(connectedManifest.id, undefined, {
+          localDesktop: true,
+          signal: new AbortController().signal,
+        })
+        .then(
+          (value) => ({ resolved: true as const, value }),
+          (error: unknown) => ({ resolved: false as const, error }),
+        );
       const commitAdmitted = await Promise.race([
         commitStarted.then(() => true),
         connecting.then(() => false),
@@ -6341,6 +6419,7 @@ describe("IntegrationRegistry lifecycle", () => {
       });
 
       await expect(registry.close()).rejects.toThrow(/drain/u);
+      expect(dispose).toHaveBeenCalledTimes(1);
 
       expect(closeCalls).toBe(0);
 

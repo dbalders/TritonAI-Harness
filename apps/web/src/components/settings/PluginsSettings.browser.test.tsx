@@ -116,6 +116,7 @@ function setup(integration: IntegrationSummary) {
     capability: command("setIntegrationCapabilityEnabled"),
     connect: command("connectIntegration"),
     poll: command("pollIntegration"),
+    disconnect: command("disconnectIntegration"),
   };
 }
 
@@ -154,6 +155,8 @@ describe("PluginsSettingsPanel", () => {
     expect(writeText).toHaveBeenCalledWith("ABCD-1234");
     expect(mocks.openExternal).toHaveBeenCalledWith("https://login.microsoft.com/device");
     await expect.element(screen.getByText("Finishing sign-in")).toBeVisible();
+    await screen.rerender(<div />);
+    expect(commands.poll).not.toHaveBeenCalled();
   });
 
   it("checks for a saved connection when a lost reply puts the next retry at expiry", async () => {
@@ -181,8 +184,45 @@ describe("PluginsSettingsPanel", () => {
     commands.list.mockResolvedValue(success({ integrations: [microsoft()] }));
     await act(async () => vi.advanceTimersByTimeAsync(500));
     expect(commands.poll).toHaveBeenCalledTimes(1);
-    expect(screen.container.textContent).toContain("Microsoft 365 is connected.");
-    expect(screen.container.textContent).not.toContain("The sign-in expired.");
+    expect(screen.container.textContent).toContain("person@ucsd.edu");
+    expect(screen.container.textContent).not.toContain("Microsoft 365 is connected.");
+    expect(screen.getByRole("alert").query()).not.toBeNull();
+  });
+
+  it("refreshes reauthorized access without inferring approval from an existing account", async () => {
+    const commands = setup(microsoft());
+    commands.connect.mockResolvedValue(
+      success({
+        kind: "authorization_url",
+        flowId: "hosted.reauthorize",
+        authorizationUrl: "https://broker.example/verify",
+        message: "Sign in.",
+        expiresAt: "2099-01-01T00:00:00Z",
+        intervalSeconds: 1,
+      }),
+    );
+    commands.poll.mockRejectedValue({ _tag: "IntegrationOperationError", code: "invalid_input" });
+    await using screen = await render(<PluginsSettingsPanel />);
+    await userEvent.click(screen.getByRole("button", { name: /^Access & sign-in/ }));
+    const button = screen.getByRole("button", { name: "Sign in again" }).element();
+    if (!(button instanceof HTMLButtonElement)) throw new Error("Expected a sign-in button.");
+    using _clock = fakeTimers();
+    await act(async () => button.click());
+    const disconnect = screen.getByRole("button", { name: "Disconnect Microsoft 365" }).element();
+    if (!(disconnect instanceof HTMLButtonElement))
+      throw new Error("Expected a Disconnect button.");
+    commands.disconnect.mockRejectedValueOnce(new Error("The selected environment changed."));
+    await act(async () => disconnect.click());
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    expect(commands.poll).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Cancel" }).query()).not.toBeNull();
+    commands.list.mockResolvedValue(
+      success({ integrations: [microsoft({ accountLabel: "updated@example.org" })] }),
+    );
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    expect(screen.container.textContent).toContain("updated@example.org");
+    expect(screen.container.textContent).not.toContain("Microsoft 365 is connected.");
+    expect(screen.getByRole("alert").query()).not.toBeNull();
   });
 
   it("keeps one hosted redemption in flight across renders", async () => {
@@ -245,19 +285,52 @@ describe("PluginsSettingsPanel", () => {
         intervalSeconds: 600,
       }),
     );
-    commands.poll.mockResolvedValue(success({ state: "expired" }));
+    commands.poll
+      .mockRejectedValueOnce(new Error("Socket closed."))
+      .mockResolvedValue(success({ state: "expired" }));
     await using screen = await render(<PluginsSettingsPanel />);
     await userEvent.click(screen.getByRole("button", { name: "Connect: Microsoft 365" }));
     await expect.element(screen.getByRole("button", { name: "Cancel" })).toBeVisible();
     expect(mocks.openExternal).toHaveBeenCalledWith(authorizationUrl);
-    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(commands.poll).toHaveBeenCalledWith({
+    const cancel = screen.getByRole("button", { name: "Cancel" }).element();
+    if (!(cancel instanceof HTMLButtonElement)) throw new Error("Expected a Cancel button.");
+    using _clock = fakeTimers();
+    await act(async () => cancel.click());
+    await act(async () => vi.advanceTimersByTimeAsync(0));
+    expect(screen.getByRole("alert").query()).not.toBeNull();
+    expect(screen.container.textContent).toContain("Cancelling sign-in");
+    await act(async () => vi.advanceTimersByTimeAsync(5_000));
+    const request = {
       environmentId: "local",
       input: { id: "microsoft-365", flowId: "hosted.fixture", cancel: true },
-    });
+    };
+    expect(commands.poll.mock.calls).toEqual([[request], [request]]);
     await expect
       .element(screen.getByRole("button", { name: "Connect: Microsoft 365" }))
       .toBeVisible();
+  });
+
+  it("retires an open hosted flow when Settings unmounts", async () => {
+    const commands = setup(microsoft({ connectionState: "not_connected", accountLabel: null }));
+    commands.connect.mockResolvedValue(
+      success({
+        kind: "authorization_url",
+        flowId: "hosted.unmount",
+        authorizationUrl: "https://broker.example/verify",
+        message: "Sign in.",
+        expiresAt: "2099-01-01T00:00:00Z",
+        intervalSeconds: 600,
+      }),
+    );
+    commands.poll.mockResolvedValue(success({ state: "expired" }));
+    await using screen = await render(<PluginsSettingsPanel />);
+    await userEvent.click(screen.getByRole("button", { name: "Connect: Microsoft 365" }));
+    await expect.element(screen.getByRole("button", { name: "Cancel" })).toBeVisible();
+    await screen.rerender(<div />);
+    expect(commands.poll).toHaveBeenCalledExactlyOnceWith({
+      environmentId: "local",
+      input: { id: "microsoft-365", flowId: "hosted.unmount", cancel: true },
+    });
   });
 
   it("does not offer another sign-in while one is in progress", async () => {

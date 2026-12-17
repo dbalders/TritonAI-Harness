@@ -1873,7 +1873,7 @@ export class RegistryRuntime {
               hostedCredentials: this.#hostedPluginAuth.credentials(
                 registered.manifest.id,
                 environment.serviceEnvironment,
-                controller.signal,
+                () => (commitStarted ? commitController.signal : controller.signal),
               ),
             }
           : {}),
@@ -2036,7 +2036,7 @@ export class RegistryRuntime {
     integration: IntegrationPackage,
     provider: IntegrationProvider,
     options: { readonly adoptGrants?: boolean } = {},
-  ): void {
+  ): Promise<void> {
     const active = [...(this.#activeProviderLifecycleWork.get(provider) ?? [])];
     const refresh = Promise.allSettled(active)
       .then(async () => {
@@ -2059,6 +2059,7 @@ export class RegistryRuntime {
       providerRefreshes.delete(refresh);
       if (providerRefreshes.size === 0) this.#providerSummaryRefreshWork.delete(provider);
     });
+    return refresh;
   }
 
   #createSummary(
@@ -2223,7 +2224,7 @@ export class RegistryRuntime {
     if (provider && this.#activeProviderLifecycleWork.has(provider)) {
       const registered = this.#catalog.get(manifest.id);
       if (registered?.provider === provider) {
-        this.#refreshSummaryAfterProviderSettlement(registered, provider);
+        void this.#refreshSummaryAfterProviderSettlement(registered, provider);
       }
     }
     try {
@@ -3096,15 +3097,17 @@ export class RegistryRuntime {
    * After a failed sign-in the provider's status decides: an unclear commit may have landed, so
    * once its work settles, adopt the grants it reports, as a successful sign-in would.
    */
-  async #refreshAfterFailedSignIn(id: string, provider: IntegrationProvider): Promise<void> {
+  async #refreshAfterFailedSignIn(id: string, provider: IntegrationProvider) {
     if (this.#activeProviderLifecycleWork.has(provider)) {
-      this.#refreshSummaryAfterProviderSettlement(this.#package(id), provider, {
-        adoptGrants: true,
-      });
-      return;
+      return {
+        deferred: this.#refreshSummaryAfterProviderSettlement(this.#package(id), provider, {
+          adoptGrants: true,
+        }),
+      };
     }
     await this.#adoptProviderAuthorizedCapabilities(this.#package(id)).catch(() => undefined);
     await this.#summarize(this.#package(id)).catch(() => undefined);
+    return undefined;
   }
 
   connect(
@@ -3252,7 +3255,7 @@ export class RegistryRuntime {
     if (!hosted && caller && broker && !broker.allowsNative(id)) {
       return Promise.reject(operationError("invalid_input", "Invalid remote sign-in method."));
     }
-    const revocation = hosted ? undefined : this.#beginRevocation(id);
+    let revocation = hosted ? undefined : this.#beginRevocation(id);
     const operation = this.#serializeIntegration(id, async () => {
       await this.#ready;
       await revocation?.ready;
@@ -3279,27 +3282,23 @@ export class RegistryRuntime {
             caller,
             selectedServiceEnvironmentId(manifest, installed),
             async (grant, signal, admit) => {
-              const change = this.#beginRevocation(id);
-              try {
-                await change.ready;
-                await this.#providerOperation(
-                  provider,
-                  (lifecycle) =>
-                    complete(grant, {
-                      ...lifecycle,
-                      beginCommit: async () => {
-                        const tail = await lifecycle.beginCommit();
-                        admit();
-                        return tail;
-                      },
-                    }).catch(() => {
-                      throw new Error("Hosted credential could not be saved.");
-                    }),
-                  { signal },
-                );
-              } finally {
-                change.finish();
-              }
+              revocation = this.#beginRevocation(id);
+              await revocation.ready;
+              await this.#providerOperation(
+                provider,
+                (lifecycle) =>
+                  complete(grant, {
+                    ...lifecycle,
+                    beginCommit: async () => {
+                      const tail = await lifecycle.beginCommit();
+                      admit();
+                      return tail;
+                    },
+                  }).catch(() => {
+                    throw new Error("Hosted credential could not be saved.");
+                  }),
+                { signal },
+              );
             },
           );
         } else {
@@ -3324,7 +3323,12 @@ export class RegistryRuntime {
         }
         return { ...result, integration };
       } catch (error) {
-        await this.#refreshAfterFailedSignIn(id, provider);
+        const refresh = await this.#refreshAfterFailedSignIn(id, provider);
+        // A timed-out commit may settle later. Keep the old grant hidden without blocking the RPC.
+        if (hosted && revocation && refresh) {
+          void refresh.deferred.finally(revocation.finish);
+          revocation = undefined;
+        }
         throw operationError(
           "operation_failed",
           hosted
@@ -3336,12 +3340,25 @@ export class RegistryRuntime {
         );
       }
     });
-    return revocation ? operation.finally(revocation.finish) : operation;
+    return operation.finally(() => revocation?.finish());
   }
 
-  disconnect(id: string, context?: IntegrationInvocationContext): Promise<IntegrationsListResult> {
+  async disconnect(
+    id: string,
+    context?: IntegrationInvocationContext,
+  ): Promise<IntegrationsListResult> {
+    const assertTarget = () =>
+      assertExpectedServiceEnvironment(
+        this.#package(id).manifest,
+        ownRecordValue(this.#state.installed, id),
+        context?.expectedServiceEnvironment,
+        "disconnect",
+      );
+    // A stale tab must not abort another environment's poll, including one queued ahead of us.
+    if (ownRecordValue(this.#state.installed, id)) assertTarget();
     const revocation = this.#beginRevocation(id);
-    const operation = this.#changeConnection(id, async () => {
+    this.#hostedPluginAuth?.invalidate(id);
+    const operation = this.#serializeIntegration(id, async () => {
       await this.#ready;
       await revocation.ready;
       const integration = this.#package(id);
@@ -3351,12 +3368,8 @@ export class RegistryRuntime {
       if (!hasConnectionLifecycle(provider)) {
         throw operationError("operation_failed", `${manifest.name} does not have a connection.`);
       }
-      assertExpectedServiceEnvironment(
-        manifest,
-        ownRecordValue(this.#state.installed, id),
-        context?.expectedServiceEnvironment,
-        "disconnect",
-      );
+      assertTarget();
+      this.#hostedPluginAuth?.invalidate(id);
       try {
         await this.#syncSkills({ integrationId: id, packageRoot: null, activeSkills: [] });
         await this.#providerOperation(
@@ -3472,7 +3485,7 @@ export class RegistryRuntime {
     if (!this.#closePromise) {
       this.#closing = true;
       this.#hostedPluginAuth?.cancelPending();
-      const closing = this.#closeRuntime();
+      const closing = this.#closeRuntime().finally(() => this.#hostedPluginAuth?.close());
       this.#closePromise = closing;
       void closing.then(
         () => undefined,
@@ -3619,7 +3632,6 @@ export class RegistryRuntime {
     }
 
     await this.#drainCloseWork(deadline);
-    this.#hostedPluginAuth?.close();
     if (closeFailure !== undefined) throw closeFailure;
   }
 
@@ -3976,7 +3988,10 @@ export const startupLayer = Layer.effectDiscard(
     );
     const runFork = Effect.runForkWith(yield* Effect.context<never>());
     const hostEnvironment = yield* HostProcess.Environment;
-    const hostedPluginAuth = yield* configuredPluginAuth(hostEnvironment);
+    const hostedPluginAuth = yield* Effect.acquireRelease(
+      configuredPluginAuth(hostEnvironment),
+      (broker) => Effect.sync(() => broker?.close()),
+    );
     const builtinIntegrations = yield* Effect.promise(() =>
       loadBuiltinIntegrations(secrets, {
         includeFixtures: hostEnvironment.TRITONAI_ENABLE_INTEGRATION_FIXTURES === "1",

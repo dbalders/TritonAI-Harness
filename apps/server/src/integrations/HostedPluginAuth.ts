@@ -172,6 +172,7 @@ export class HostedPluginAuth {
   readonly #origin: string;
   readonly #nativePlugins: ReadonlyArray<string>;
   readonly #dispose: () => void;
+  #disposed = false;
   readonly #request: BrokerRequest;
   readonly #now: () => number;
 
@@ -213,7 +214,7 @@ export class HostedPluginAuth {
     });
   }
 
-  credentials(pluginId: string, environment: string | undefined, signal: AbortSignal) {
+  credentials(pluginId: string, environment: string | undefined, currentSignal: () => AbortSignal) {
     const body = (grant: string) => ({
       pluginId,
       serviceEnvironment: environment ?? null,
@@ -221,6 +222,7 @@ export class HostedPluginAuth {
     });
     return {
       refresh: async (grant: string) => {
+        const signal = currentSignal();
         let code = "unavailable";
         try {
           const response = await this.#post("refresh", body(grant), signal);
@@ -246,7 +248,7 @@ export class HostedPluginAuth {
       },
       revoke: async (grant: string) => {
         try {
-          const response = await this.#post("revoke", body(grant), signal);
+          const response = await this.#post("revoke", body(grant), currentSignal());
           await response.body?.cancel();
           if (response.status !== 204) throw new Error("Revocation refused.");
         } catch {
@@ -296,8 +298,14 @@ export class HostedPluginAuth {
   }
 
   close() {
+    if (this.#disposed) return;
+    this.#disposed = true;
     this.cancelPending();
-    this.#dispose();
+    try {
+      this.#dispose();
+    } catch {
+      // Cleanup must not mask a provider drain timeout.
+    }
   }
 
   #proof(flow: Pending) {
@@ -445,7 +453,7 @@ export class HostedPluginAuth {
       if (grant) {
         // Once admitted, an interrupted write may already have saved the grant.
         if (!admitted) {
-          void this.credentials(id, serviceEnvironment, AbortSignal.timeout(3_000))
+          void this.credentials(id, serviceEnvironment, () => AbortSignal.timeout(3_000))
             .revoke(grant)
             .catch(() => undefined);
           if (cancelled) return expired();

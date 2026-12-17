@@ -4,15 +4,10 @@ import {
   type IntegrationSummary,
 } from "@t3tools/contracts";
 
-type PollableConnectResult = Extract<
+type PollingIntegrationFlow = Extract<
   IntegrationConnectResult,
   { readonly kind: "device_code" | "authorization_url" }
 >;
-
-export type PollingIntegrationFlow = PollableConnectResult & {
-  // A pre-existing account cannot prove a reauthorization or scope upgrade succeeded.
-  readonly startedConnected?: boolean;
-};
 
 export type ScheduledIntegrationFlow = PollingIntegrationFlow & {
   readonly nextPollAtMilliseconds: number;
@@ -68,19 +63,18 @@ export function integrationFlowCanRetryAfterPollError(
   );
 }
 
-// The backend can finish redemption while a mobile browser is reconnecting.
-export async function recoverHostedConnection(
+// Inventory can show the grant saved while offline, but cannot identify the flow that saved it.
+export async function refreshHostedIntegration(
   flow: PollingIntegrationFlow,
   read: () => Promise<IntegrationSummary | undefined>,
 ) {
-  if (flow.startedConnected || !flow.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX)) return undefined;
-  const current = await read().catch(() => undefined);
-  return current?.connectionState === "connected" ? current : undefined;
+  if (!flow.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX)) return undefined;
+  return read().catch(() => undefined);
 }
 
 export function integrationConnectResultNeedsPolling(
   flow: IntegrationConnectResult,
-): flow is PollableConnectResult {
+): flow is PollingIntegrationFlow {
   return flow.kind === "device_code" || flow.kind === "authorization_url";
 }
 

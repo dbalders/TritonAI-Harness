@@ -16,7 +16,7 @@ import {
   integrationConnectResultNeedsPolling,
   integrationFlowCanRetryAfterPollError,
   integrationFlowIsActive,
-  recoverHostedConnection,
+  refreshHostedIntegration,
   scheduleIntegrationFlow,
   withIntegrationPollDelay,
   type ScheduledIntegrationFlow,
@@ -93,13 +93,13 @@ export function connectionStatusFor(input: {
   readonly flow: IntegrationConnectResult | null;
   readonly error: string | null;
 }): IntegrationConnectionStatus {
-  if (integrationIsUsable(input.integration)) return "connected";
   if (input.starting) return "starting";
   if (input.flow && integrationConnectResultNeedsPolling(input.flow)) return "waiting";
+  if (input.error) return "failed";
+  if (integrationIsUsable(input.integration)) return "connected";
   if (input.loading) return "loading";
   if (input.loadFailed) return "failed";
   if (!input.integration) return "unavailable";
-  if (input.error) return "failed";
   return "ready";
 }
 
@@ -131,10 +131,7 @@ export function useIntegrationConnection(
 
   // Everything is stored with the environment and plugin it belongs to, so switching
   // either shows that connection's own state, and coming back resumes a sign-in.
-  const key =
-    environmentId === null
-      ? null
-      : `${environmentId}:${integrationId}${refreshKey ? `:${refreshKey}` : ""}`;
+  const key = environmentId === null ? null : `${environmentId}:${integrationId}`;
   const [loaded, setLoaded] = useState<{
     readonly key: string;
     readonly integration: IntegrationSummary | null;
@@ -168,10 +165,18 @@ export function useIntegrationConnection(
   const listCurrent = useEffectEvent(listCommand);
   const pollCurrent = useEffectEvent(pollCommand);
   const applyCurrent = useEffectEvent(applyLoaded);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Load the remote integration state for the mounted environment and invalidate stale requests.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Only leaving this server or plugin invalidates in-flight sign-in work.
   useEffect(() => {
-    const owner = ++generation.current;
+    if (key === null) return;
+    return () => {
+      generation.current++;
+    };
+  }, [key]);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Focus and inventory notifications refresh the row without restarting the sign-in timer.
+  useEffect(() => {
     if (!environmentId || key === null) return;
+    let cancelled = false;
     const request = ++requests.current;
     void (async () => {
       let found: IntegrationSummary | null = null;
@@ -182,12 +187,13 @@ export function useIntegrationConnection(
       } catch {
         failed = true;
       }
-      if (generation.current === owner) applyCurrent(key, request, found, failed);
+      if (!cancelled) applyCurrent(key, request, found, failed);
     })();
     return () => {
-      if (generation.current === owner) generation.current++;
+      cancelled = true;
     };
-  }, [environmentId, integrationId, key]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Focus or an explicit refresh requests a new inventory read for this same plugin.
+  }, [environmentId, integrationId, key, refreshKey]);
 
   // The latest sign-in attempt for each environment. "Start over" begins a new attempt,
   // so a late answer for an earlier one changes neither the sign-in nor the plugin.
@@ -207,14 +213,14 @@ export function useIntegrationConnection(
     };
     const reconcile = async (message: string) => {
       const recoveryRequest = ++requests.current;
-      const recovered = await recoverHostedConnection(scheduled, async () =>
+      const refreshed = await refreshHostedIntegration(scheduled, async () =>
         unwrap(await listCurrent({ environmentId, input: {} })).integrations.find(
           (row) => row.id === integrationId,
         ),
       );
       if (!live()) return;
-      if (recovered) applyCurrent(key, recoveryRequest, recovered);
-      finish(recovered ? null : message);
+      if (refreshed) applyCurrent(key, recoveryRequest, refreshed);
+      finish(message);
     };
     const timer = window.setTimeout(
       async () => {
@@ -232,7 +238,12 @@ export function useIntegrationConnection(
             }),
           );
           if (!live()) return;
-          applyCurrent(key, request, result.integration);
+          // A focus refresh may have read the old account while redemption was in flight.
+          applyCurrent(
+            key,
+            result.state === "connected" ? ++requests.current : request,
+            result.integration,
+          );
           if (result.state === "pending") {
             setSession({
               key,
@@ -322,7 +333,16 @@ export function useIntegrationConnection(
         settle({ scheduled: null, error: null });
         return;
       }
-      const started = unwrap(await connectCommand({ environmentId, input: { id: integrationId } }));
+      const serviceEnvironment = latest.serviceEnvironments?.find((item) => item.selected);
+      const started = unwrap(
+        await connectCommand({
+          environmentId,
+          input: {
+            id: integrationId,
+            ...(serviceEnvironment ? { serviceEnvironment: serviceEnvironment.id } : {}),
+          },
+        }),
+      );
       if (!live()) {
         settle({ scheduled: null, error: null });
         return;
@@ -345,10 +365,7 @@ export function useIntegrationConnection(
         return;
       }
       settle({
-        scheduled: scheduleIntegrationFlow({
-          ...started,
-          startedConnected: latest.connectionState === "connected",
-        }),
+        scheduled: scheduleIntegrationFlow(started),
         error: null,
       });
       // Take them straight to the provider's page instead of asking them to find it.

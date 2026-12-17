@@ -39,7 +39,7 @@ import {
   integrationConnectResultNeedsPolling,
   integrationFlowCanRetryAfterPollError,
   integrationFlowIsActive,
-  recoverHostedConnection,
+  refreshHostedIntegration,
   scheduleIntegrationFlow,
   type ScheduledIntegrationFlow,
   updateIntegrationFlowIfCurrent,
@@ -179,14 +179,16 @@ function ServiceEnvironmentPicker({
   );
 }
 
+type SettingsPoll = ScheduledIntegrationFlow & { readonly cancelRequested?: true };
+
 type PollIntegrationFlow = (
   id: string,
-  flow: ScheduledIntegrationFlow,
+  flow: SettingsPoll,
   cancelled: () => boolean,
 ) => Promise<void>;
 
 type ActiveIntegrationFlow =
-  | ScheduledIntegrationFlow
+  | SettingsPoll
   | Exclude<IntegrationConnectResult, { readonly kind: "device_code" | "authorization_url" }>;
 
 const PANEL_ERROR = "__panel";
@@ -200,7 +202,7 @@ function IntegrationFlowPoller({
   poll,
 }: {
   readonly id: string;
-  readonly flow: ScheduledIntegrationFlow;
+  readonly flow: SettingsPoll;
   readonly poll: PollIntegrationFlow;
 }) {
   // A render while the response is in flight must not start a second one-use redemption.
@@ -299,7 +301,7 @@ function SignInPanel({
   onCancel,
 }: {
   readonly integrationName: string;
-  readonly flow: IntegrationConnectResult;
+  readonly flow: ActiveIntegrationFlow;
   readonly busy: boolean;
   readonly copiedAutomatically: boolean;
   readonly onApiKeySubmit: (flowId: string, value: string) => Promise<void>;
@@ -334,6 +336,13 @@ function SignInPanel({
         />
       );
     case "authorization_url":
+      if (flow.cancelRequested) {
+        return (
+          <p className="mt-3 text-xs text-muted-foreground" role="status">
+            Cancelling sign-in…
+          </p>
+        );
+      }
       return (
         <div
           className="mt-3 rounded-xl border border-primary/30 bg-primary/5 p-4"
@@ -596,7 +605,7 @@ function PluginRow({
 }: {
   readonly integration: IntegrationSummary;
   readonly busy: boolean;
-  readonly flow: IntegrationConnectResult | null;
+  readonly flow: ActiveIntegrationFlow | null;
   readonly status: PluginStatus;
   readonly error: string | null;
   readonly copiedAutomatically: boolean;
@@ -864,7 +873,7 @@ function EnvironmentPluginsSettingsPanel({
   const [connectionAttention, setConnectionAttention] = useState<ConnectionAttention | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const connectionAttentionSequenceRef = useRef(0);
-  const activeFlowIdsRef = useRef(new Map<string, string>());
+  const activeFlowsRef = useRef(new Map<string, { flowId: string; cancelRequested?: true }>());
   // Every applied server result advances this, so a list request that started earlier can never
   // overwrite a newer result, such as the response to an environment switch.
   const dataGenerationRef = useRef(0);
@@ -880,24 +889,50 @@ function EnvironmentPluginsSettingsPanel({
       delete rest[id];
       return rest;
     });
-  const cancelHostedFlow = (target: EnvironmentId, id: string, flowId: string | undefined) => {
-    if (!flowId?.startsWith(HOSTED_PLUGIN_FLOW_PREFIX)) return;
-    // A completed sign-in can win the race with Cancel. Refresh the row in either case.
-    void pollCommand({ environmentId: target, input: { id, flowId, cancel: true } })
-      .catch(() => undefined)
-      .then(() => {
-        if (environmentIdRef.current === target) void load();
-      });
+  const cancelAbandonedFlow = (target: EnvironmentId, id: string, flowId: string) => {
+    if (!flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX)) return;
+    void pollCommand({ environmentId: target, input: { id, flowId, cancel: true } }).catch(
+      () => undefined,
+    );
   };
-  const dropFlow = (id: string) => {
-    if (environmentId) cancelHostedFlow(environmentId, id, activeFlowIdsRef.current.get(id));
-    activeFlowIdsRef.current.delete(id);
-    setFlows((current) => {
-      if (!current.has(id)) return current;
-      const next = new Map(current);
-      next.delete(id);
-      return next;
-    });
+  const cancelOnLeave = useEffectEvent(cancelAbandonedFlow);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The server owns outstanding hosted flows until this panel cancels them or they expire.
+  useEffect(() => {
+    const active = activeFlowsRef.current;
+    return () => {
+      if (!environmentId) return;
+      active.forEach((flow, id) => cancelOnLeave(environmentId, id, flow.flowId));
+      active.clear();
+    };
+  }, [environmentId]);
+
+  const clearFlow = (id: string) => {
+    const active = activeFlowsRef.current.get(id);
+    if (!active) return;
+    activeFlowsRef.current.delete(id);
+    setFlows((current) => updateIntegrationFlowIfCurrent(current, id, active.flowId, null));
+  };
+  // The server invalidates hosted flows as part of a successful change. A rejected change
+  // (especially a stale Disconnect) must not send a separate cancellation.
+  const clearNativeFlow = (id: string) => {
+    if (!activeFlowsRef.current.get(id)?.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX))
+      clearFlow(id);
+  };
+  const cancelFlow = (id: string) => {
+    const flow = flows.get(id);
+    if (flow?.kind === "authorization_url" && flow.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX)) {
+      // Stop a late redemption response immediately, before the timer cleanup runs.
+      activeFlowsRef.current.set(id, { flowId: flow.flowId, cancelRequested: true });
+      setFlows((current) =>
+        updateIntegrationFlowIfCurrent(current, id, flow.flowId, {
+          ...flow,
+          cancelRequested: true,
+          nextPollAtMilliseconds: 0,
+        }),
+      );
+      return;
+    }
+    clearFlow(id);
   };
   const notifyConnectionsChanged = () =>
     window.dispatchEvent(new Event("getting-started:connections-changed"));
@@ -933,28 +968,68 @@ function EnvironmentPluginsSettingsPanel({
   const pollFlow: PollIntegrationFlow = async (id, flow, cancelled) => {
     if (!environmentId) return;
     const targetEnvironmentId = environmentId;
-    const live = () =>
-      !cancelled() &&
-      environmentIdRef.current === targetEnvironmentId &&
-      activeFlowIdsRef.current.get(id) === flow.flowId;
+    const live = () => {
+      const active = activeFlowsRef.current.get(id);
+      return (
+        !cancelled() &&
+        environmentIdRef.current === targetEnvironmentId &&
+        active?.flowId === flow.flowId &&
+        active.cancelRequested === flow.cancelRequested
+      );
+    };
+    if (!live()) return;
     const reconcile = async (message: string) => {
-      const recovered = await recoverHostedConnection(flow, async () =>
+      const generation = dataGenerationRef.current;
+      const refreshed = await refreshHostedIntegration(flow, async () =>
         unwrap(
           await listCommand({ environmentId: targetEnvironmentId, input: {} }),
         ).integrations.find((row) => row.id === id),
       );
       if (!live()) return;
-      if (recovered) {
+      if (refreshed && generation === dataGenerationRef.current) {
         applyData((current) => ({
-          integrations: current.integrations.map((row) => (row.id === id ? recovered : row)),
+          integrations: current.integrations.map((row) => (row.id === id ? refreshed : row)),
         }));
         notifyConnectionsChanged();
-        setAnnouncement(`${recovered.name} is connected.`);
       }
-      setError(id, recovered ? null : message);
-      activeFlowIdsRef.current.delete(id);
-      setFlows((current) => updateIntegrationFlowIfCurrent(current, id, flow.flowId, null));
+      setError(id, message);
+      clearFlow(id);
     };
+    if (flow.cancelRequested) {
+      try {
+        unwrap(
+          await pollCommand({
+            environmentId: targetEnvironmentId,
+            input: { id, flowId: flow.flowId, cancel: true },
+          }),
+        );
+      } catch (cause) {
+        if (!live()) return;
+        // A lost acknowledgement or a completed sign-in can leave no active flow to cancel.
+        const inactive =
+          typeof cause === "object" &&
+          cause !== null &&
+          "_tag" in cause &&
+          cause._tag === "IntegrationOperationError" &&
+          "code" in cause &&
+          cause.code === "invalid_input";
+        if (!inactive && integrationFlowIsActive(flow, pollClock())) {
+          setError(id, "Could not confirm cancellation. Retrying…");
+          setFlows((current) =>
+            updateIntegrationFlowIfCurrent(current, id, flow.flowId, {
+              ...scheduleIntegrationFlow(withIntegrationPollDelay(flow, 5)),
+              cancelRequested: true,
+            }),
+          );
+          return;
+        }
+      }
+      if (!live()) return;
+      clearFlow(id);
+      setError(id, null);
+      await load();
+      return;
+    }
     const expired = "The sign-in expired. Start it again from this plugin.";
     if (!integrationFlowIsActive(flow, pollClock())) {
       await reconcile(expired);
@@ -976,7 +1051,7 @@ function EnvironmentPluginsSettingsPanel({
       notifyConnectionsChanged();
       setError(id, null);
       if (result.state !== "pending") {
-        activeFlowIdsRef.current.delete(id);
+        clearFlow(id);
         if (result.state === "failed" || result.state === "expired") {
           setError(
             id,
@@ -985,7 +1060,6 @@ function EnvironmentPluginsSettingsPanel({
         } else {
           setAnnouncement(`${result.integration.name} is connected.`);
         }
-        setFlows((current) => updateIntegrationFlowIfCurrent(current, id, flow.flowId, null));
       } else if (integrationFlowIsActive(flow, pollClock())) {
         setFlows((current) =>
           updateIntegrationFlowIfCurrent(
@@ -1047,25 +1121,20 @@ function EnvironmentPluginsSettingsPanel({
       }),
     );
     if (!stillMounted()) {
-      cancelHostedFlow(targetEnvironmentId, integration.id, flow.flowId);
+      cancelAbandonedFlow(targetEnvironmentId, integration.id, flow.flowId);
       return;
     }
     if (flow.kind === "connected") {
-      dropFlow(integration.id);
+      clearFlow(integration.id);
       setConnectionAttention((current) => (current?.id === integration.id ? null : current));
       await load();
       return;
     }
-    activeFlowIdsRef.current.set(integration.id, flow.flowId);
+    activeFlowsRef.current.set(integration.id, { flowId: flow.flowId });
     setFlows((current) =>
       new Map(current).set(
         integration.id,
-        integrationConnectResultNeedsPolling(flow)
-          ? scheduleIntegrationFlow({
-              ...flow,
-              startedConnected: integration.connectionState === "connected",
-            })
-          : flow,
+        integrationConnectResultNeedsPolling(flow) ? scheduleIntegrationFlow(flow) : flow,
       ),
     );
     // Copy the code before the browser takes focus, then go straight to the provider's page.
@@ -1074,7 +1143,8 @@ function EnvironmentPluginsSettingsPanel({
       setAutoCopiedFlowIds(new Set([flow.flowId]));
     }
     // Cancelled, or the page was left, while the code was being copied.
-    if (!stillMounted() || activeFlowIdsRef.current.get(integration.id) !== flow.flowId) return;
+    if (!stillMounted() || activeFlowsRef.current.get(integration.id)?.flowId !== flow.flowId)
+      return;
     openInBrowser(signInUrl(flow));
   };
 
@@ -1115,7 +1185,7 @@ function EnvironmentPluginsSettingsPanel({
 
   const setEnabled = (integration: IntegrationSummary, enabled: boolean) => {
     if (!enabled) {
-      dropFlow(integration.id);
+      clearNativeFlow(integration.id);
       setConnectionAttention((current) => (current?.id === integration.id ? null : current));
     }
     return run(integration, async (targetEnvironmentId, stillMounted) => {
@@ -1128,6 +1198,7 @@ function EnvironmentPluginsSettingsPanel({
             })),
       );
       if (!stillMounted()) return;
+      if (!enabled) clearFlow(integration.id);
       applyData(result);
       notifyConnectionsChanged();
       const updated = result.integrations.find(({ id }) => id === integration.id);
@@ -1143,7 +1214,7 @@ function EnvironmentPluginsSettingsPanel({
   };
 
   const disconnect = (integration: IntegrationSummary) => {
-    dropFlow(integration.id);
+    clearNativeFlow(integration.id);
     setConnectionAttention((current) => (current?.id === integration.id ? null : current));
     return run(integration, async (targetEnvironmentId, stillMounted) => {
       const result = unwrap(
@@ -1153,6 +1224,7 @@ function EnvironmentPluginsSettingsPanel({
         }),
       );
       if (!stillMounted()) return;
+      clearFlow(integration.id);
       applyData(result);
       notifyConnectionsChanged();
     });
@@ -1172,13 +1244,7 @@ function EnvironmentPluginsSettingsPanel({
       );
       if (!stillMounted()) return;
       requireConfirmedApiKey(result, flowId);
-      activeFlowIdsRef.current.delete(integration.id);
-      setFlows((current) => {
-        if (current.get(integration.id)?.flowId !== flowId) return current;
-        const next = new Map(current);
-        next.delete(integration.id);
-        return next;
-      });
+      if (activeFlowsRef.current.get(integration.id)?.flowId === flowId) clearFlow(integration.id);
       setConnectionAttention((current) => (current?.id === integration.id ? null : current));
       await load();
     });
@@ -1206,7 +1272,7 @@ function EnvironmentPluginsSettingsPanel({
     // Results from list requests already in flight describe the old selection.
     dataGenerationRef.current += 1;
     // A pending sign-in belongs to the environment it started in.
-    dropFlow(integration.id);
+    clearNativeFlow(integration.id);
     return run(integration, async (targetEnvironmentId, stillMounted) => {
       try {
         const result = unwrap(
@@ -1216,6 +1282,7 @@ function EnvironmentPluginsSettingsPanel({
           }),
         );
         if (!stillMounted()) return;
+        clearFlow(integration.id);
         applyData(result);
         notifyConnectionsChanged();
       } catch (cause) {
@@ -1302,7 +1369,7 @@ function EnvironmentPluginsSettingsPanel({
               onEnabled={(enabled) => void setEnabled(integration, enabled)}
               onConnect={() => void connect(integration)}
               onDisconnect={() => void disconnect(integration)}
-              onCancelFlow={() => dropFlow(integration.id)}
+              onCancelFlow={() => cancelFlow(integration.id)}
               onApiKeySubmit={(flowId, value) => submitApiKey(integration, flowId, value)}
               onCapabilityEnabled={(capability, enabled) =>
                 void setCapabilityEnabled(integration, capability, enabled)
