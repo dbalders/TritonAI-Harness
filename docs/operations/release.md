@@ -205,7 +205,7 @@ assets still return 404. Withdrawing an already published Nightly to draft can l
 same broken feed entry; do not treat that action alone as a completed rollback. Verify
 the public feed and manifest URLs after any release withdrawal.
 
-Manual proof run (builds and verifies both platforms without publishing):
+The manual proof run builds and verifies all three desktop platforms without publishing.
 
 ```sh
 gh workflow run nightly.yml --ref main -f publish=false
@@ -281,6 +281,14 @@ Nightly checks allow downgrades within the Nightly track so its feed can offer a
 Stable checks disable downgrades. Packaged apps stay on their installed track; unpackaged mock
 tooling retains an explicit channel-switch override. Account for older-version selection when
 withdrawing a Nightly release or repairing its feed.
+
+Once a channel ships Linux, keep both the x64 AppImage and Debian package in corrective
+releases, even when reverting application code. Preserve the Linux plugin proof and the
+channel manifest (`latest-linux.yml` for Stable or `nightly-linux.yml` for Nightly).
+Verify the public feed and test an update from each affected package. A release that
+omits Linux cannot deliver the fix to those installations. If the feed cannot be restored,
+provide manual recovery instructions with verified downloads for each package on the same
+channel. Use a higher version for a Stable fix.
 
 On macOS, a completed ZIP transfer is not installation readiness. The desktop waits for the
 native Squirrel `update-downloaded` acknowledgement before offering restart. Further checks

@@ -276,7 +276,8 @@ Runtime-discovered entrypoints and dependency exceptions belong in [knip.jsonc](
 
 ## Desktop artifacts
 
-Local artifact builds are unsigned by default and write to `release/`:
+Local artifact builds are unsigned by default. Standard builds write to `release/`.
+Both Linux examples below use `--mock-updates` and write to `release-mock/` by default.
 
 ```sh
 vp run dist:desktop:dmg
