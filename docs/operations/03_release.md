@@ -263,7 +263,7 @@ Required repository secrets (values are never committed):
 - `NIGHTLY_DEVELOPER_ID_APPLICATION`: expected Developer ID Application signer.
 - `NIGHTLY_APPLE_API_KEY` and `NIGHTLY_APPLE_API_KEY_ID` provide the notarization key and its ID.
   Set `NIGHTLY_APPLE_API_ISSUER` for team keys and leave it unset for individual keys.
-  For individual keys, both workflows select Xcode 26.3 so `notarytool` supports this mode.
+  Both workflows run on `macos-26`, whose default Xcode 26+ `notarytool` supports individual keys.
 
 Mac signing uses a temporary runner keychain, removes signing inputs afterward, and verifies
 signatures, notarization, Gatekeeper, plugin payloads, and isolated packaged-app boot before

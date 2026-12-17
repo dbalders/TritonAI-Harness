@@ -10815,8 +10815,6 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                       keepMcpToolsDirect: tritonAiHostedInstance,
                       computerUseMcp: serverConfig.computerUseMcp,
                       mcpSession: yield* readMcpSession(threadInput.providerThread.appThreadId),
-                      modelSelection: sessionModelSelection,
-                      runtimePolicy: input.runtimePolicy,
                     },
                     undefined,
                     threadId,
