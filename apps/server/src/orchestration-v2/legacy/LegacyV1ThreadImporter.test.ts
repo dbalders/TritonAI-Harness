@@ -1,39 +1,28 @@
-import { MessageId } from "@t3tools/contracts";
-import { ProviderThreadId } from "@t3tools/contracts";
-import { ProviderDriverKind } from "@t3tools/contracts";
-import { OrchestrationV2ProviderThread } from "@t3tools/contracts";
-
-import * as Schema from "effect/Schema";
-import * as Stream from "effect/Stream";
 import { assert, it } from "@effect/vitest";
-
 import {
   ComposerContextId,
   EventId,
+  MessageId,
+  OrchestrationV2ProviderThread,
   ProjectId,
+  ProviderDriverKind,
   ProviderInstanceId,
+  ProviderThreadId,
   type OrchestrationMessageContext,
   ThreadId,
 } from "@t3tools/contracts";
-
 import * as DateTime from "effect/DateTime";
-
 import * as Effect from "effect/Effect";
-
 import * as Exit from "effect/Exit";
-
 import * as Layer from "effect/Layer";
-
+import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
-
 import * as Statement from "effect/sql/Statement";
+import * as Stream from "effect/Stream";
 
 import { listLinkedPullRequestThreads } from "../../pullRequest/linkedThreads.ts";
-
 import * as EventSink from "../EventSink.ts";
-
 import * as EventStore from "../EventStore.ts";
-
 import * as LegacyV1ThreadImporter from "./LegacyV1ThreadImporter.ts";
 import * as ProjectionReplay from "../testkit/ProjectionReplay.ts";
 import * as ProjectionStore from "../ProjectionStore.ts";
@@ -42,24 +31,19 @@ import { layerReaderDatabase, traceSqlRouting } from "../../persistence/testkit/
 
 const layerDatabase = layerReaderDatabase;
 const layerEventStoreProvided = EventStore.layer.pipe(Layer.provideMerge(layerDatabase));
-
 const layerProjectionStoreProvided = ProjectionStore.layer.pipe(Layer.provideMerge(layerDatabase));
-
 const layerStoresProvided = Layer.mergeAll(
   layerDatabase,
   layerEventStoreProvided,
   layerProjectionStoreProvided,
 );
-
 const layerEventSinkProvided = EventSink.layer.pipe(Layer.provide(layerStoresProvided));
-
 const layerImporterProvided = LegacyV1ThreadImporter.layer.pipe(
   Layer.provide(Layer.mergeAll(layerStoresProvided, layerEventSinkProvided)),
 );
 const layerProjectionReplayProvided = ProjectionReplay.layer.pipe(
   Layer.provide(layerStoresProvided),
 );
-
 const layerTest = Layer.mergeAll(
   layerStoresProvided,
   layerEventSinkProvided,
@@ -177,12 +161,16 @@ it.effect(
       const importer = yield* LegacyV1ThreadImporter.LegacyV1ThreadImporter;
       const projections = yield* ProjectionStore.ProjectionStoreV2;
       yield* seedPendingTranscripts;
-      yield* sql`
-        UPDATE projection_thread_messages SET created_at = '0000-not-a-date'
-        WHERE message_id = 'thread:first:old'
-      `;
 
-      yield* importer.importPendingTranscripts;
+      yield* importer.importPendingTranscripts.pipe(
+        Effect.provideService(Statement.CurrentTransformer, (statement) => {
+          const [query, params] = statement.compile();
+          return query.includes("FROM projection_thread_messages") &&
+            params.includes("thread:first")
+            ? Effect.die("transcript read failed")
+            : Effect.succeed(statement);
+        }),
+      );
 
       const later = yield* projections.getThreadProjection(ThreadId.make("thread:later"));
       assert.deepStrictEqual(
@@ -379,6 +367,53 @@ it.effect("preserves newer thread activity while hydrating legacy transcripts", 
       ...shell,
       updatedAt: DateTime.makeUnsafe(liveAt),
     });
+  }).pipe(Effect.provide(layerTest)),
+);
+
+// regression: #30813 a malformed V1 timestamp stopped the server from starting
+it.effect("imports legacy rows with malformed timestamps and keeps the archive marker", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const importer = yield* LegacyV1ThreadImporter.LegacyV1ThreadImporter;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const malformed = "2026-07-13T14:13:00.3NZ";
+    yield* sql`
+      INSERT INTO projection_projects (
+        project_id, title, workspace_root, scripts_json, created_at, updated_at
+      ) VALUES (
+        'project:malformed', 'Legacy project', '/tmp/legacy-malformed', '[]',
+        '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z'
+      )
+    `;
+    yield* sql`
+      INSERT INTO projection_threads (
+        thread_id, project_id, title, model_selection_json, runtime_mode,
+        interaction_mode, created_at, updated_at, archived_at
+      ) VALUES (
+        'thread:malformed', 'project:malformed', 'Legacy thread',
+        '{"instanceId":"codex","model":"gpt-5.4"}', 'full-access', 'default',
+        '2026-07-13T14:00:00.000Z', ${malformed}, ${malformed}
+      )
+    `;
+    yield* sql`
+      INSERT INTO projection_thread_messages (
+        message_id, thread_id, role, text, is_streaming, created_at, updated_at
+      ) VALUES (
+        'message:malformed', 'thread:malformed', 'user', 'Question', 0,
+        ${malformed}, '2026-07-13T14:13:00.000Z'
+      )
+    `;
+
+    assert.deepStrictEqual(yield* importer.reconcileShells, {
+      importedThreadCount: 1,
+      importedMessageCount: 1,
+    });
+    const projection = yield* projections.getThreadProjection(ThreadId.make("thread:malformed"));
+    assert.isNotNull(projection.thread.archivedAt);
+    assert.deepStrictEqual(
+      projection.messages.map((message) => message.text),
+      ["Question"],
+    );
   }).pipe(Effect.provide(layerTest)),
 );
 

@@ -1,0 +1,219 @@
+"""Send GitHub release notes to Teams. Run only from the trusted default branch."""
+
+import base64
+import datetime as dt
+import json
+import os
+import re
+import socket
+import subprocess
+import sys
+from urllib.error import HTTPError, URLError
+from urllib.parse import parse_qs, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+from zoneinfo import ZoneInfo
+
+BRANCH = "teams-release-state"
+VERSION = r"v\d+\.\d+\.\d+"
+REPO = r"https://github\.com/[\w.-]+/TritonAI-Harness"
+PACIFIC = ZoneInfo("America/Los_Angeles")
+
+
+def kind(r):
+    if r.get("draft") is not False or not r.get("published_at"):
+        return None
+    tag = r["tag_name"]
+    if r["prerelease"] is True and re.fullmatch(VERSION + r"-nightly\.\d{8}\.\d+", tag):
+        return "Nightly"
+    if r["prerelease"] is False and re.fullmatch(VERSION, tag):
+        return "Stable"
+    return None
+
+
+def descriptions(body):
+    text = re.sub(r"<details\b.*?</details>", "", body or "", flags=re.IGNORECASE | re.DOTALL)
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or re.match(
+            r"^(?:This is an opt-in nightly testing prerelease\.|"
+            r"(?:Source|Plugins) commit:|(?:\*\*|\[)Full changelog|"
+            r"#+\s*Platform notes)",
+            line,
+            re.IGNORECASE,
+        ):
+            continue
+        if re.match(r"^#+\s*What.s Changed", line, re.IGNORECASE):
+            continue
+        if line.startswith(("macOS: available", "Windows: available")):
+            continue
+        line = re.sub(r"<[^>]*>", "", line).replace("`", "")
+        line = re.sub(r"!?\[([^\]]+)\]\([^)]+\)", r"\1", line)
+        line = re.sub(r"^[-*]\s+", "• ", line)
+        line = re.sub(r"^#+\s+(.+)", r"**\1**", line)
+        line = re.sub(r" in (" + REPO + r"/pull/(\d+))$", r" · [#\2](\1)", line)
+        if line.strip():
+            yield line
+
+
+def payload(r):
+    label = kind(r)
+    tag = r["tag_name"]
+    url = r["html_url"]
+    if not label or not re.fullmatch(REPO + "/releases/tag/" + re.escape(tag), url):
+        raise ValueError("Invalid release")
+    published = dt.datetime.fromisoformat(r["published_at"].replace("Z", "+00:00"))
+    date = published.astimezone(PACIFIC).strftime("%b %-d, %Y")
+    title = f"[{label}] TritonAI Harness {tag}"
+
+    def block(text, **style):
+        return dict(type="TextBlock", text=text, wrap=True, **style)
+
+    lines = [
+        block(title, weight="Bolder", size="Medium", color="Accent" if label == "Nightly" else "Good"),
+        block(
+            f"Released {date} · {'Opt-in testing build' if label == 'Nightly' else 'Stable release'}",
+            spacing="Small",
+            isSubtle=True,
+            size="Small",
+        ),
+        block("What’s changed", weight="Bolder", separator=True, spacing="Medium"),
+    ]
+    card = {
+        "type": "AdaptiveCard",
+        "version": "1.2",
+        "body": lines,
+        "actions": [{"type": "Action.OpenUrl", "title": "View release on GitHub", "url": url}],
+    }
+    msg = {
+        "type": "message",
+        "attachments": [
+            {
+                "contentType": "application/vnd.microsoft.card.adaptive",
+                "contentUrl": None,
+                "content": card,
+            }
+        ],
+    }
+    for line in descriptions(r.get("body")):
+        lines.append(
+            block(line, spacing="Small", **({"weight": "Bolder"} if line == "Highlights:" else {}))
+        )
+        if len(json.dumps(msg).encode()) > 22000 or len(lines) > 55:
+            lines.pop()
+            lines.append(block("See the full release on GitHub for more changes."))
+            break
+    if len(lines) == 3:
+        lines.append(block("See the release on GitHub for details."))
+    return msg
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def github(path, update=None):
+    cmd = ["gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/{path}"]
+    data = None
+    if update:
+        cmd.extend(["--method", "PUT", "--input", "-"])
+        data = json.dumps(update)
+    # Keep the Teams credential out of child processes.
+    env = {k: v for k, v in os.environ.items() if k != "TEAMS_WEBHOOK"}
+    return json.loads(subprocess.check_output(cmd, text=True, input=data, env=env))
+
+
+def load_ledger():
+    # Never initialize on a missing ledger. A reset could replay old releases.
+    file = github(f"contents/posts.json?ref={BRANCH}")
+    ledger = json.loads(base64.b64decode(file["content"]))
+    sha = file["sha"]
+
+    def save():
+        nonlocal sha
+        data = json.dumps(ledger, indent=2, sort_keys=True) + "\n"
+        response = github(
+            "contents/posts.json",
+            {
+                "branch": BRANCH,
+                "message": "Record Teams release delivery",
+                "sha": sha,
+                "content": base64.b64encode(data.encode()).decode(),
+            },
+        )
+        sha = response["content"]["sha"]
+
+    return ledger, save
+
+
+def post(msg):
+    req = Request(
+        os.environ["TEAMS_WEBHOOK"],
+        data=json.dumps(msg).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    with build_opener(NoRedirect).open(req, timeout=30) as reply:
+        return reply.status
+
+
+def announce(releases, ledger, save, send, preview):
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", ledger["since"]):
+        raise ValueError("Invalid delivery start date")
+    posts = ledger["posts"]
+    for r in sorted(filter(kind, releases), key=lambda row: row["published_at"]):
+        tag = r["tag_name"]
+        if r["published_at"] < ledger["since"]:
+            continue
+        if tag in posts or any(p["id"] == r["id"] for p in posts.values()):
+            continue
+        card = payload(r)
+        if preview:
+            print("Would announce", tag)
+            continue
+        # Compare-and-swap before POST. If the response is lost, never blindly resend.
+        entry = posts[tag] = {"id": r["id"], "status": "unconfirmed"}
+        save()
+        try:
+            status = send(card)
+        except URLError as exc:
+            if (isinstance(exc, HTTPError) and 400 <= exc.code < 500) or isinstance(
+                exc.reason, (socket.gaierror, ConnectionRefusedError)
+            ):
+                del posts[tag]  # Rejected or never connected. Retry next run.
+                save()
+            raise
+        entry.update(status="accepted", http=status)
+        save()
+        print("Teams accepted", tag, status)
+    if any(post["status"] != "accepted" for post in posts.values()):
+        raise RuntimeError("Check unconfirmed entries against Teams run history before retrying.")
+    print("Checked public releases against", len(posts), "recorded deliveries.")
+
+
+def main():
+    url = urlsplit(os.environ["TEAMS_WEBHOOK"])
+    if (
+        url.scheme != "https"
+        or not (url.hostname or "").endswith(".api.powerplatform.com")
+        or "/workflows/" not in url.path
+        or not parse_qs(url.query).get("sig")
+    ):
+        raise ValueError("Invalid Teams webhook")
+    ledger, save = load_ledger()
+    releases = github("releases?per_page=100")
+    announce(releases, ledger, save, post, os.environ.get("PREVIEW") != "false")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as err:  # noqa: BLE001 - sanitize all errors before writing public logs.
+        # Do not log the signed webhook URL or release content.
+        print(
+            "::error::Teams release check failed.",
+            type(err).__name__,
+            getattr(err, "code", ""),
+            "Check the delivery ledger and Teams run history.",
+            file=sys.stderr,
+        )
+        sys.exit(1)

@@ -66,15 +66,16 @@ const migrateV2References = Effect.fn("migrateV2ManagedProviderReferences")(func
             yield* sql`UPDATE ${sql(table)} SET payload_json = json_set(payload_json, ${path}, ${next})
             WHERE json_valid(payload_json) AND json_extract(payload_json, ${path}) = ${previous}`;
           }
+          // json() restores the JSON subtype a subquery drops, or json_set stores the array as text.
           yield* sql`UPDATE ${sql(table)} SET payload_json = json_set(payload_json, '$.fromProviderInstanceIds',
-          (SELECT json_group_array(CASE WHEN value = ${previous} THEN ${next} ELSE value END)
-           FROM json_each(payload_json, '$.fromProviderInstanceIds')))
+          json((SELECT json_group_array(CASE WHEN value = ${previous} THEN ${next} ELSE value END)
+           FROM json_each(payload_json, '$.fromProviderInstanceIds'))))
           WHERE json_valid(payload_json) AND json_type(payload_json, '$.fromProviderInstanceIds') = 'array'
             AND EXISTS (SELECT 1 FROM json_each(payload_json, '$.fromProviderInstanceIds') WHERE value = ${previous})`;
           yield* sql`UPDATE ${sql(table)} SET payload_json = json_set(payload_json, '$.fromModelSelections',
-          (SELECT json_group_array(json(CASE WHEN json_extract(value, '$.instanceId') = ${previous}
+          json((SELECT json_group_array(json(CASE WHEN json_extract(value, '$.instanceId') = ${previous}
             THEN json_set(value, '$.instanceId', ${next}) ELSE value END))
-           FROM json_each(payload_json, '$.fromModelSelections')))
+           FROM json_each(payload_json, '$.fromModelSelections'))))
           WHERE json_valid(payload_json) AND json_type(payload_json, '$.fromModelSelections') = 'array'
             AND EXISTS (SELECT 1 FROM json_each(payload_json, '$.fromModelSelections') WHERE json_extract(value, '$.instanceId') = ${previous})`;
         }

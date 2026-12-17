@@ -1,0 +1,48 @@
+name: Teams release updates
+
+on:
+  # Nightly publishes with GITHUB_TOKEN, which can suppress release events.
+  # Reconcile even if a later job failed after successful publication.
+  workflow_run:
+    workflows: [Nightly, Release]
+    types: [completed]
+  schedule:
+    # Also catch drafts published manually and retry rejected submissions.
+    - cron: "13,43 * * * *"
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: Check for unsent releases without posting
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: teams-release-updates
+  cancel-in-progress: false
+
+jobs:
+  announce:
+    if: github.repository_id == '1293855492' && github.ref == 'refs/heads/main' && vars.TEAMS_UPDATES_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment:
+      name: teams-updates
+      deployment: false
+    permissions:
+      contents: write # Conditional updates to the teams-release-state branch.
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/teams
+      - name: Verify release selection and delivery safeguards
+        run: python3 -B -m unittest discover -s .github/teams
+      - name: Announce new public releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TEAMS_WEBHOOK: ${{ secrets.TEAMS_RELEASE_WEBHOOK }}
+          PREVIEW: ${{ inputs.preview || false }}
+        run: python3 -I .github/teams/announce.py

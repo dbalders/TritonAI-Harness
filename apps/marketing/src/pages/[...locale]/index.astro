@@ -2,10 +2,8 @@
 import { getImage } from "astro:assets";
 import desktopScreenshot from "../../assets/app-desktop.webp";
 import Layout from "../../layouts/Layout.astro";
-import {
-  GITHUB_REPOSITORY_URL,
-  MARKETING_STATS,
-} from "../../lib/site";
+import { GITHUB_REPOSITORY_URL } from "../../lib/site";
+import { MARKETING_STATS } from "../../lib/stats";
 import { softwareJsonLd } from "../../lib/seo";
 import { messagesFor } from "../../i18n";
 import { fillTemplate, localeStaticPaths, localizedHref } from "../../i18n/locales";
@@ -27,7 +25,7 @@ const screenshot = await getImage({
 <Layout
   title={t.title}
   description={t.description}
-  jsonLd={[softwareJsonLd()]}
+  jsonLd={[softwareJsonLd(messagesFor(locale).layout.defaultDescription)]}
   locale={locale}
   localizedPath="/"
 >
@@ -309,16 +307,7 @@ const screenshot = await getImage({
 <script>
   import { fetchLatestRelease, RELEASES_URL, type ReleaseAsset } from "../../lib/releases";
   import { startHomeMotion } from "../../lib/homeMotion";
-
-  type Platform = { os: "mac" | "win" | "linux" };
-
-  function detectPlatform(): Platform | null {
-    const ua = navigator.userAgent;
-    if (/Win/i.test(ua)) return { os: "win" };
-    if (/Mac/i.test(ua)) return { os: "mac" };
-    if (/Linux/i.test(ua)) return { os: "linux" };
-    return null;
-  }
+  import { detectPlatform, type Platform } from "../../lib/platform";
 
   // Browser architecture hints are unreliable; serve arm64 and let Intel users choose on /download.
   function pickAsset(assets: ReleaseAsset[], platform: Platform): string | null {
@@ -341,14 +330,17 @@ const screenshot = await getImage({
     const ctaLabel = document.getElementById("cta-download-label");
     const kbd = document.getElementById("pr-button-kbd");
 
-    const platform = detectPlatform();
+    const platform = detectPlatform(navigator.userAgent, navigator.maxTouchPoints);
     if (!platform) return;
     document.documentElement.dataset.platform = platform.os;
     // Localized labels are rendered onto the hero button; the CTA reuses them.
     const platformLabel = btn?.getAttribute(`data-label-${platform.os}`);
     if (platformLabel && label) label.textContent = platformLabel;
     if (platformLabel && ctaLabel) ctaLabel.textContent = platformLabel;
-    if (kbd && platform.os !== "mac") kbd.textContent = "Ctrl ⏎";
+    if (kbd && platform.os !== "mac" && platform.os !== "ios") kbd.textContent = "Ctrl ⏎";
+
+    // Harness has no public mobile store apps; mobile visitors keep the Harness releases link.
+    if (platform.os === "ios" || platform.os === "android") return;
 
     try {
       const release = await fetchLatestRelease();
@@ -546,7 +538,8 @@ const screenshot = await getImage({
     flex-shrink: 0;
   }
 
-  :global([data-platform="mac"]) .dl-icon--apple { display: block; }
+  :global([data-platform="mac"]) .dl-icon--apple,
+  :global([data-platform="ios"]) .dl-icon--apple { display: block; }
   :global([data-platform="win"]) .dl-icon--windows { display: block; }
   :global([data-platform="linux"]) .dl-icon--linux { display: block; }
   :global(html:not([data-platform])) .dl-icon--apple { display: block; }
@@ -1129,6 +1122,8 @@ const screenshot = await getImage({
     section { padding: 56px 0; }
     .sec-cta { padding: 80px 0; }
     .container { padding-left: 20px; padding-right: 20px; }
+    /* A nowrap tag widens its column past the grid, which then clips the other column. */
+    .harness-tag { white-space: normal; }
     .endorsements-head {
       margin-bottom: 40px;
     }
@@ -1159,5 +1154,9 @@ const screenshot = await getImage({
       padding: 16px;
       font-size: 11px;
     }
+  }
+
+  @media (max-width: 360px) {
+    .harness { padding-left: 12px; padding-right: 12px; }
   }
 </style>
