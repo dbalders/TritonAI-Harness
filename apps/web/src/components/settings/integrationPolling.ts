@@ -1,4 +1,4 @@
-import type { IntegrationConnectResult } from "@t3tools/contracts";
+import { HOSTED_PLUGIN_FLOW_PREFIX, type IntegrationConnectResult } from "@t3tools/contracts";
 
 export type PollingIntegrationFlow = Extract<
   IntegrationConnectResult,
@@ -43,8 +43,20 @@ export function integrationFlowIsActive(
 export function integrationFlowCanRetryAfterPollError(
   flow: PollingIntegrationFlow,
   nowMilliseconds: number,
+  cause?: unknown,
 ): boolean {
-  return flow.kind === "device_code" && integrationFlowIsActive(flow, nowMilliseconds);
+  if (!integrationFlowIsActive(flow, nowMilliseconds)) return false;
+  if (flow.kind === "device_code") return true;
+  // A phone can lose its socket while the browser or MFA app is in front.
+  return (
+    flow.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX) &&
+    !(
+      typeof cause === "object" &&
+      cause !== null &&
+      "_tag" in cause &&
+      cause._tag === "IntegrationOperationError"
+    )
+  );
 }
 
 export function integrationConnectResultNeedsPolling(

@@ -986,7 +986,7 @@ function EnvironmentPluginsSettingsPanel({
       )
         return;
       setError(id, errorMessage(cause));
-      if (integrationFlowCanRetryAfterPollError(flow, pollClock())) {
+      if (integrationFlowCanRetryAfterPollError(flow, pollClock(), cause)) {
         setFlows((current) =>
           updateIntegrationFlowIfCurrent(current, id, flow.flowId, scheduleIntegrationFlow(flow)),
         );

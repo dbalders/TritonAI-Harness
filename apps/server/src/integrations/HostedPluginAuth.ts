@@ -70,6 +70,9 @@ const decodeGrant = Schema.decodeUnknownSync(
 const decodeAccess = Schema.decodeUnknownSync(
   Schema.Struct({
     grant: Nonce,
+    scopes: Schema.Array(Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(512))).check(
+      Schema.isMaxLength(256),
+    ),
     accessToken: Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(16_384)),
     expiresInSeconds: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 86_400 })),
   }),
@@ -210,17 +213,27 @@ export class HostedPluginAuth {
     });
     return {
       refresh: async (grant: string) => {
+        let code = "unavailable";
         try {
           const response = await this.#post("refresh", body(grant), signal);
           if (response.status !== 200) {
             await response.body?.cancel();
+            // A workload authentication failure must not invalidate an otherwise usable grant.
+            if (response.status === 410) code = "invalid_grant";
+            if (response.status === 409) code = "interaction_required";
             throw new Error("Refresh refused.");
           }
           const access = decodeAccess(await readJson(response), strict);
           if (access.grant !== grant) throw new Error("Wrong grant.");
-          return { accessToken: access.accessToken, expiresInSeconds: access.expiresInSeconds };
+          return {
+            accessToken: access.accessToken,
+            expiresInSeconds: access.expiresInSeconds,
+            scopes: access.scopes,
+          };
         } catch {
-          throw new Error("Hosted access could not be refreshed.");
+          throw Object.assign(new Error("Hosted access could not be refreshed."), {
+            code: signal.aborted ? "aborted" : code,
+          });
         }
       },
       revoke: async (grant: string) => {
@@ -252,6 +265,13 @@ export class HostedPluginAuth {
       .catch(() => undefined);
   }
 
+  occupied(id: string, caller: PluginSignInCaller) {
+    const flow = this.#pending.get(id);
+    return (
+      flow !== undefined && flow.expiresAt > this.#now() && !matches(flow, caller, flow.flowId)
+    );
+  }
+
   owns(id: string, flowId: string, caller: PluginSignInCaller) {
     const flow = this.#pending.get(id);
     return flow !== undefined && matches(flow, caller, flowId);
@@ -263,8 +283,12 @@ export class HostedPluginAuth {
     }
   }
 
-  close() {
+  cancelPending() {
     for (const id of this.#pending.keys()) this.invalidate(id);
+  }
+
+  close() {
+    this.cancelPending();
     this.#dispose();
   }
 
@@ -279,14 +303,7 @@ export class HostedPluginAuth {
     serviceEnvironment: string | undefined,
     callerSignal: AbortSignal,
   ): Promise<IntegrationAuthorizationUrlConnectResult> {
-    const existing = this.#pending.get(id);
-    if (
-      existing &&
-      existing.expiresAt > this.#now() &&
-      !matches(existing, caller, existing.flowId)
-    ) {
-      throw new Error("A sign-in is already in progress.");
-    }
+    if (this.occupied(id, caller)) throw new Error("A sign-in is already in progress.");
     this.invalidate(id);
     const browserProof = nonce();
     const flow: Pending = {
@@ -413,10 +430,13 @@ export class HostedPluginAuth {
       const cancelled = signal.aborted || this.#now() >= flow.expiresAt;
       this.#forget(id, flow);
       if (grant) {
-        void this.credentials(id, serviceEnvironment, AbortSignal.timeout(3_000))
-          .revoke(grant)
-          .catch(() => undefined);
-        if (!admitted && cancelled) return expired();
+        // Once admitted, an interrupted write may already have saved the grant.
+        if (!admitted) {
+          void this.credentials(id, serviceEnvironment, AbortSignal.timeout(3_000))
+            .revoke(grant)
+            .catch(() => undefined);
+          if (cancelled) return expired();
+        }
         throw new Error("Hosted credential could not be saved.");
       }
       return { state: "failed", retryAfterSeconds: null, message: "Sign-in failed. Start again." };

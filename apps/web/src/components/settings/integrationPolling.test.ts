@@ -32,6 +32,17 @@ describe("withIntegrationPollDelay", () => {
     expect(integrationFlowCanRetryAfterPollError(flow, beforeExpiry)).toBe(true);
     expect(integrationFlowCanRetryAfterPollError(flow, Date.parse(flow.expiresAt))).toBe(false);
     expect(integrationFlowCanRetryAfterPollError(browserFlow, beforeExpiry)).toBe(false);
+    const hosted = { ...browserFlow, flowId: "hosted.once" };
+    expect(integrationFlowCanRetryAfterPollError(hosted, beforeExpiry, new Error("offline"))).toBe(
+      true,
+    );
+    expect(
+      integrationFlowCanRetryAfterPollError(hosted, beforeExpiry, {
+        _tag: "IntegrationOperationError",
+        code: "invalid_input",
+      }),
+    ).toBe(false);
+    expect(integrationFlowCanRetryAfterPollError(hosted, beforeExpiry + 1)).toBe(false);
   });
 
   it("cannot restore a cleared or replaced flow from a stale poll completion", () => {

@@ -168,8 +168,8 @@ describe("PluginsSettingsPanel", () => {
         intervalSeconds: 1,
       }),
     );
-    const first = Promise.withResolvers<unknown>();
-    commands.poll.mockReturnValue(first.promise);
+    let complete: (value: unknown) => void = () => {};
+    commands.poll.mockReturnValue(new Promise((resolve) => (complete = resolve)));
     await using screen = await render(<PluginsSettingsPanel />);
     await expect
       .element(screen.getByRole("button", { name: "Connect: Microsoft 365" }))
@@ -197,7 +197,7 @@ describe("PluginsSettingsPanel", () => {
     await act(async () => vi.advanceTimersByTimeAsync(1_000));
     expect(commands.poll).toHaveBeenCalledTimes(1);
     expect(duplicate).not.toHaveBeenCalled();
-    await act(async () => first.resolve(success({ state: "connected", integration: microsoft() })));
+    await act(async () => complete(success({ state: "connected", integration: microsoft() })));
     expect(screen.container.textContent).toContain("Microsoft 365 is connected.");
     expect(screen.container.textContent).not.toContain("Not signed in");
     expect(screen.container.textContent).not.toContain("Already redeemed.");

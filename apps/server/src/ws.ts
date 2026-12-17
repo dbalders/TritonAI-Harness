@@ -3922,6 +3922,17 @@ export const layer = Layer.unwrap(
     const sql = yield* SqlClient.SqlClient;
     const account = yield* Account.AccountService;
     const providerMaintenanceRunner = yield* ProviderMaintenanceRunner.ProviderMaintenanceRunner;
+    const sessionStore = yield* SessionStore.SessionStore;
+    // A session may be revoked while the browser is away completing sign-in.
+    yield* sessionStore.streamChanges.pipe(
+      Stream.runForEach((change) =>
+        Effect.sync(() => {
+          if (change.type === "clientRemoved")
+            Integrations.getIntegrationRegistryOptional()?.invalidateSignIns(change.sessionId);
+        }),
+      ),
+      Effect.forkScoped,
+    );
     return HttpRouter.add(
       "GET",
       "/ws",

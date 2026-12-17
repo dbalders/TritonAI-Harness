@@ -22,14 +22,14 @@ vi.mock("../../state/server", () => ({
   },
 }));
 vi.mock("../../state/use-atom-command", () => ({
-  useAtomCommand: (command: string) =>
-    command === "list"
+  useAtomCommand: (command: string) => (input: unknown) =>
+    (command === "list"
       ? mocks.list
       : command === "connect"
         ? mocks.connect
         : command === "poll"
           ? mocks.poll
-          : mocks.other,
+          : mocks.other)(input),
 }));
 vi.mock("../../localApi", () => ({
   ensureLocalApi: () => ({ shell: { openExternal: async () => {} } }),
@@ -48,6 +48,45 @@ const outlook = (connectionState: "not_connected" | "connected") => ({
 });
 
 describe("useIntegrationConnection", () => {
+  it("keeps a single hosted poll alive when the tour renders again", async () => {
+    await using fixture = await setupTest();
+    mocks.connect.mockResolvedValueOnce({
+      _tag: "Success",
+      value: {
+        kind: "authorization_url",
+        flowId: "hosted.fixture",
+        authorizationUrl: "https://broker.example/verify",
+        message: "Sign in.",
+        expiresAt: new Date(Date.now() + 60_000).toISOString(),
+        intervalSeconds: 1,
+      },
+    });
+    let finish: (value: unknown) => void = () => {};
+    mocks.poll.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    await fixture.render("local");
+    await act(async () => {
+      await fixture.latest?.connect();
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    await fixture.render("local");
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    expect(mocks.list).toHaveBeenCalledTimes(1);
+    expect(mocks.poll).toHaveBeenCalledTimes(1);
+    await act(async () =>
+      finish({
+        _tag: "Success",
+        value: {
+          state: "connected",
+          retryAfterSeconds: null,
+          message: null,
+          integration: outlook("connected"),
+        },
+      }),
+    );
+    expect(fixture.latest?.status).toBe("connected");
+    expect(fixture.latest?.error).toBeNull();
+  });
+
   it("keeps a finished sign-in when an older plugin list answers after it", async () => {
     await using _fixture = await setupTest();
 

@@ -3145,6 +3145,13 @@ export class RegistryRuntime {
       // reports the corresponding grant.
       const capabilities = connectionCapabilityIds(manifest, installed);
       if (hosted && context?.caller && provider.completeHostedSignIn) {
+        if (this.#closing) throw operationError("disabled", "Integration registry is closing.");
+        if (hosted.occupied(id, context.caller)) {
+          throw operationError(
+            "operation_failed",
+            "Another session is signing in to this plugin. Finish or cancel there, or wait for it to expire.",
+          );
+        }
         if (submission)
           throw operationError("invalid_input", "Unexpected hosted sign-in submission.");
         try {
@@ -3256,6 +3263,9 @@ export class RegistryRuntime {
       if (!installed.enabled) {
         throw operationError("disabled", `${manifest.name} is disabled.`);
       }
+      if (hosted && !context?.cancel && (!caller || !broker?.owns(id, flowId, caller))) {
+        throw operationError("invalid_input", "This sign-in is no longer active. Start again.");
+      }
       if (!hasConnectionLifecycle(provider)) {
         throw operationError("operation_failed", `${manifest.name} does not support polling.`);
       }
@@ -3317,10 +3327,12 @@ export class RegistryRuntime {
         await this.#refreshAfterFailedSignIn(id, provider);
         throw operationError(
           "operation_failed",
-          providerPublicMessage(
-            error,
-            `${manifest.name} authorization status could not be checked. Try again.`,
-          ),
+          hosted
+            ? `Check ${manifest.name} in Plugins. Harness could not confirm whether sign-in finished.`
+            : providerPublicMessage(
+                error,
+                `${manifest.name} authorization status could not be checked. Try again.`,
+              ),
         );
       }
     });
@@ -3459,7 +3471,7 @@ export class RegistryRuntime {
   close(): Promise<void> {
     if (!this.#closePromise) {
       this.#closing = true;
-      this.#hostedPluginAuth?.close();
+      this.#hostedPluginAuth?.cancelPending();
       const closing = this.#closeRuntime();
       this.#closePromise = closing;
       void closing.then(
@@ -3607,6 +3619,7 @@ export class RegistryRuntime {
     }
 
     await this.#drainCloseWork(deadline);
+    this.#hostedPluginAuth?.close();
     if (closeFailure !== undefined) throw closeFailure;
   }
 

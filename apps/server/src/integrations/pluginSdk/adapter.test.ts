@@ -623,6 +623,7 @@ export function createIntegrationProvider() {
       "async status({ signal })",
       `async connect() { throw new Error("local only"); },
        async disconnect() {},
+       async prepare() {},
        async completeHostedSignIn(grant, context) {
          if (context.sessionId || context.subject) throw new Error("host identity leaked");
          await context.beginCommit();

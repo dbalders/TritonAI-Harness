@@ -289,10 +289,13 @@ unpadded base64url. The browser, provider and backend use separate proofs.
 4. The trusted plugin implements `completeHostedSignIn(grant, context)` alongside its desktop
    lifecycle. Validate access and account identity, await `context.beginCommit()`, then store
    the opaque grant through the plugin secret store under the selected service environment.
-   Report the actual permissions from `status`. Use `context.hostedCredentials.refresh(grant)`
-   during setup or `prepare` and `revoke(grant)` on disconnect or replacement. Both send
+   After admission the plugin owns cleanup, including uncertain writes. Report actual permissions
+   from `status`. Use `context.hostedCredentials.refresh(grant)` during setup and in the required
+   `prepare` hook. Use `revoke(grant)` on disconnect or replacement. Both send
    `pluginId`, `serviceEnvironment` and `grant`. Refresh returns the matching grant,
-   `accessToken` and `expiresInSeconds` (200). Revoke is idempotent (204). Bind grants to the
+   `accessToken`, granted `scopes` and `expiresInSeconds` (200). A revoked grant (410) maps
+   to `invalid_grant`, a fresh consent requirement (409) to `interaction_required`, and outages
+   or workload authentication errors to `unavailable`. Revoke is idempotent (204). Bind grants to the
    original owner, deployment, plugin and service environment. Serialize refresh and revocation.
    Keep upstream refresh tokens and confidential client secrets at the broker.
 

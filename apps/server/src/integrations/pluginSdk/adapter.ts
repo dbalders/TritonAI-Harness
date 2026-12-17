@@ -412,7 +412,10 @@ function admitProvider(
   }
   const hasConnect = typeof connect === "function";
   const hasDisconnect = typeof disconnect === "function";
-  if (completeHostedSignIn !== undefined && (contractLevel < 4 || !hasConnect)) {
+  if (
+    completeHostedSignIn !== undefined &&
+    (contractLevel < 4 || !hasConnect || typeof prepare !== "function")
+  ) {
     throw new Error("Hosted sign-in requires a level 4 connection lifecycle.");
   }
   if (

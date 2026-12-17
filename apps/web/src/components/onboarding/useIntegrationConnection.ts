@@ -7,7 +7,7 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { ensureLocalApi } from "../../localApi";
 import { serverEnvironment } from "../../state/server";
@@ -164,6 +164,9 @@ export function useIntegrationConnection(
   const current = session !== null && session.key === key ? session : null;
   const scheduled = current?.scheduled ?? null;
 
+  const listCurrent = useEffectEvent(listCommand);
+  const pollCurrent = useEffectEvent(pollCommand);
+  const applyCurrent = useEffectEvent(applyLoaded);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Load the remote integration state for the mounted environment and invalidate stale requests.
   useEffect(() => {
     const owner = ++generation.current;
@@ -173,17 +176,17 @@ export function useIntegrationConnection(
       let found: IntegrationSummary | null = null;
       let failed = false;
       try {
-        const result = unwrap(await listCommand({ environmentId, input: {} }));
+        const result = unwrap(await listCurrent({ environmentId, input: {} }));
         found = result.integrations.find((item) => item.id === integrationId) ?? null;
       } catch {
         failed = true;
       }
-      if (generation.current === owner) applyLoaded(key, request, found, failed);
+      if (generation.current === owner) applyCurrent(key, request, found, failed);
     })();
     return () => {
       if (generation.current === owner) generation.current++;
     };
-  }, [applyLoaded, environmentId, integrationId, key, listCommand]);
+  }, [environmentId, integrationId, key]);
 
   // The latest sign-in attempt for each environment. "Start over" begins a new attempt,
   // so a late answer for an earlier one changes neither the sign-in nor the plugin.
@@ -197,8 +200,10 @@ export function useIntegrationConnection(
     if (!environmentId || key === null || !scheduled || attempt === null) return;
     const owner = generation.current;
     const live = () => generation.current === owner && attempts.current.get(key) === attempt;
-    const finish = (error: string | null) =>
+    const finish = (error: string | null) => {
+      attempts.current.delete(key);
       setSession({ key, attempt, starting: false, scheduled: null, error });
+    };
     const timer = window.setTimeout(
       async () => {
         if (!live()) return;
@@ -209,13 +214,13 @@ export function useIntegrationConnection(
         const request = ++requests.current;
         try {
           const result = unwrap(
-            await pollCommand({
+            await pollCurrent({
               environmentId,
               input: { id: integrationId, flowId: scheduled.flowId },
             }),
           );
           if (!live()) return;
-          applyLoaded(key, request, result.integration);
+          applyCurrent(key, request, result.integration);
           if (result.state === "pending") {
             setSession({
               key,
@@ -235,7 +240,7 @@ export function useIntegrationConnection(
           );
         } catch (cause) {
           if (!live()) return;
-          if (integrationFlowCanRetryAfterPollError(scheduled, Date.now())) {
+          if (integrationFlowCanRetryAfterPollError(scheduled, Date.now(), cause)) {
             setSession({
               key,
               attempt,
@@ -251,7 +256,7 @@ export function useIntegrationConnection(
       Math.max(0, scheduled.nextPollAtMilliseconds - Date.now()),
     );
     return () => window.clearTimeout(timer);
-  }, [applyLoaded, attempt, environmentId, integrationId, key, pollCommand, scheduled]);
+  }, [attempt, environmentId, integrationId, key, scheduled]);
 
   const connect = async () => {
     if (!environmentId || key === null) return;

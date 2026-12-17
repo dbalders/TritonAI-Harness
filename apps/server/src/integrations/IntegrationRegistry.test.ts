@@ -404,6 +404,40 @@ describe("integration tool result normalization", () => {
 });
 
 describe("IntegrationRegistry lifecycle", () => {
+  it("distinguishes revoked and transient hosted access without leaking broker messages", async () => {
+    const grant = "g".repeat(43);
+    const signal = new AbortController().signal;
+    for (const [status, code] of [
+      [409, "interaction_required"],
+      [410, "invalid_grant"],
+      [403, "unavailable"],
+      [503, "unavailable"],
+    ] as const) {
+      const broker = new HostedPluginAuth(
+        "https://broker.example",
+        async () => new Response(grant, { status }),
+      );
+      await expect(
+        broker.credentials("test", undefined, signal).refresh(grant),
+      ).rejects.toMatchObject({
+        code,
+        message: "Hosted access could not be refreshed.",
+      });
+    }
+    const request = vi.fn(async () => new Response());
+    for (const origin of [
+      "http://broker.example",
+      "https://broker.example/path",
+      "https://bad@broker.example",
+    ]) {
+      const broker = new HostedPluginAuth(origin, request);
+      await expect(broker.credentials("test", undefined, signal).refresh(grant)).rejects.toThrow(
+        "Hosted access",
+      );
+    }
+    expect(request).not.toHaveBeenCalled();
+  });
+
   it("keeps reviewed native flows available while rejecting remote loopback fallback", async () => {
     const root = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "native-auth-"));
     const caller = { sessionId: "session", subject: "owner", environmentId: "server" };
@@ -489,9 +523,14 @@ describe("IntegrationRegistry lifecycle", () => {
     const implementation = provider(fixtureManifest.provider!, state);
     const grant = "g".repeat(43);
     const commits: string[] = [];
+    implementation.prepare = async (lifecycle) => {
+      const access = await lifecycle.hostedCredentials?.refresh(grant);
+      expect(access?.scopes).toContain("read");
+    };
     implementation.completeHostedSignIn = async (value, lifecycle) => {
       expect(await lifecycle.hostedCredentials?.refresh(value)).toEqual({
         accessToken: "fixture-access",
+        scopes: ["read"],
         expiresInSeconds: 300,
       });
       await lifecycle.beginCommit();
@@ -525,7 +564,12 @@ describe("IntegrationRegistry lifecycle", () => {
         }
         if (url.endsWith("/refresh")) {
           expect(body).toEqual({ grant, pluginId: id, serviceEnvironment: "production" });
-          return Response.json({ grant, accessToken: "fixture-access", expiresInSeconds: 300 });
+          return Response.json({
+            grant,
+            accessToken: "fixture-access",
+            scopes: ["read"],
+            expiresInSeconds: 300,
+          });
         }
         if (url.endsWith("/revoke")) return new Response(null, { status: 204 });
         if (String(url).endsWith("/cancel")) return new Response(null, { status: 204 });
@@ -626,15 +670,35 @@ describe("IntegrationRegistry lifecycle", () => {
       expect(verifier).not.toBe(url.hash.slice(1));
       mode = "approved";
       now += 2_000;
-      const result = await registry.poll(id, flow.flowId, context);
+      const redemption = registry.poll(id, flow.flowId, context);
+      const duplicate = expect(registry.poll(id, flow.flowId, context)).rejects.toMatchObject({
+        code: "invalid_input",
+      });
+      const result = await redemption;
+      await duplicate;
       expect(result.state).toBe("connected");
       expect(result.integration.tools[0]?.available).toBe(true);
+      await registry.invokeTool("test.fixture.read", {});
+      expect(requests.filter(({ url }) => url.endsWith("/refresh"))).toHaveLength(2);
       for (const secret of [verifier, grant])
         expect(JSON.stringify({ flow, result })).not.toContain(secret);
       await expect(registry.poll(id, flow.flowId, context)).rejects.toMatchObject({
         code: "invalid_input",
       });
       await registry.disconnect(id);
+      const save = implementation.completeHostedSignIn;
+      implementation.completeHostedSignIn = async (_value, lifecycle) => {
+        await lifecycle.beginCommit();
+        throw new IntegrationProviderPublicError(grant);
+      };
+      const uncertain = await start();
+      now += 2_000;
+      await expect(registry.poll(id, uncertain.flowId, context)).rejects.toMatchObject({
+        code: "operation_failed",
+        message: expect.stringContaining("could not confirm"),
+      });
+      expect(requests.at(-1)?.url).toBe("https://broker.example/v1/plugin-auth/poll");
+      implementation.completeHostedSignIn = save;
       mode = "redirect";
       await expect(start()).rejects.toMatchObject({ code: "operation_failed" });
       mode = "bad-state";
