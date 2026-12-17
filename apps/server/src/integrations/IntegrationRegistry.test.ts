@@ -544,7 +544,7 @@ describe("IntegrationRegistry lifecycle", () => {
     };
     const requests: Array<{ url: string; body: Record<string, string>; init?: RequestInit }> = [];
     let now = 1_800_000_000_000;
-    let mode: "pending" | "approved" | "bad-state" | "redirect" | "slow" = "pending";
+    let mode: "pending" | "approved" | "bad-state" | "redirect" | "slow" | "expires" = "pending";
     const slowPoll = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     const broker = new HostedPluginAuth(
@@ -573,7 +573,8 @@ describe("IntegrationRegistry lifecycle", () => {
         }
         if (url.endsWith("/revoke")) return new Response(null, { status: 204 });
         if (String(url).endsWith("/cancel")) return new Response(null, { status: 204 });
-        if (mode === "pending")
+        if (mode === "expires") now += 61_000;
+        if (mode === "pending" || mode === "expires")
           return Response.json({ requestId, state, pending: true }, { status: 202 });
         if (mode === "slow") {
           slowPoll.resolve();
@@ -709,6 +710,10 @@ describe("IntegrationRegistry lifecycle", () => {
       const stale = await start();
       now += 61_000;
       expect((await registry.poll(id, stale.flowId, context)).state).toBe("expired");
+      mode = "expires";
+      const expiring = await start();
+      now += 2_000;
+      expect((await registry.poll(id, expiring.flowId, context)).state).toBe("expired");
       const switched = await start();
       await registry.setServiceEnvironment(id, "development");
       await registry.setServiceEnvironment(id, "production");

@@ -3,6 +3,7 @@ import type { IntegrationConnectResult } from "@t3tools/contracts";
 import {
   integrationFlowCanRetryAfterPollError,
   scheduleIntegrationFlow,
+  recoverHostedConnection,
   updateIntegrationFlowIfCurrent,
 } from "./integrationPolling";
 
@@ -43,6 +44,24 @@ describe("withIntegrationPollDelay", () => {
       }),
     ).toBe(false);
     expect(integrationFlowCanRetryAfterPollError(hosted, beforeExpiry + 1)).toBe(false);
+  });
+
+  it("does not treat an existing account as evidence of new consent", async () => {
+    const scheduled = scheduleIntegrationFlow({
+      ...browserFlow,
+      flowId: "hosted.once",
+      startedConnected: true,
+    });
+    let checked = false;
+    const recovered = await recoverHostedConnection(
+      scheduleIntegrationFlow(scheduled),
+      async () => {
+        checked = true;
+        return undefined;
+      },
+    );
+    expect(checked).toBe(false);
+    expect(recovered).toBeUndefined();
   });
 
   it("cannot restore a cleared or replaced flow from a stale poll completion", () => {

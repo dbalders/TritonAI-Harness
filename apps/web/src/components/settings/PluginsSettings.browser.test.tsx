@@ -156,6 +156,35 @@ describe("PluginsSettingsPanel", () => {
     await expect.element(screen.getByText("Finishing sign-in")).toBeVisible();
   });
 
+  it("checks for a saved connection when a lost reply puts the next retry at expiry", async () => {
+    const commands = setup(microsoft({ connectionState: "not_connected", accountLabel: null }));
+    await using screen = await render(<PluginsSettingsPanel />);
+    const connect = screen.getByRole("button", { name: "Connect: Microsoft 365" });
+    await expect.element(connect).toBeVisible();
+    using _clock = fakeTimers();
+    commands.connect.mockResolvedValue(
+      success({
+        kind: "authorization_url",
+        flowId: "hosted.expiring",
+        authorizationUrl: "https://broker.example/verify",
+        message: "Sign in through your browser.",
+        expiresAt: new Date(Date.now() + 1_500).toISOString(),
+        intervalSeconds: 1,
+      }),
+    );
+    commands.poll.mockRejectedValueOnce(new Error("Socket closed."));
+    const button = connect.element();
+    if (!(button instanceof HTMLButtonElement)) throw new Error("Expected a Connect button.");
+    await act(async () => button.click());
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    expect(commands.poll).toHaveBeenCalledTimes(1);
+    commands.list.mockResolvedValue(success({ integrations: [microsoft()] }));
+    await act(async () => vi.advanceTimersByTimeAsync(500));
+    expect(commands.poll).toHaveBeenCalledTimes(1);
+    expect(screen.container.textContent).toContain("Microsoft 365 is connected.");
+    expect(screen.container.textContent).not.toContain("The sign-in expired.");
+  });
+
   it("keeps one hosted redemption in flight across renders", async () => {
     const commands = setup(microsoft({ connectionState: "not_connected", accountLabel: null }));
     commands.connect.mockResolvedValue(

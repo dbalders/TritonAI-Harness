@@ -7,7 +7,10 @@ import {
 export type PollingIntegrationFlow = Extract<
   IntegrationConnectResult,
   { readonly kind: "device_code" | "authorization_url" }
->;
+> & {
+  // A pre-existing account cannot prove a reauthorization or scope upgrade succeeded.
+  readonly startedConnected?: boolean;
+};
 
 export type ScheduledIntegrationFlow = PollingIntegrationFlow & {
   readonly nextPollAtMilliseconds: number;
@@ -68,7 +71,7 @@ export async function recoverHostedConnection(
   flow: PollingIntegrationFlow,
   read: () => Promise<IntegrationSummary | undefined>,
 ) {
-  if (!flow.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX)) return undefined;
+  if (flow.startedConnected || !flow.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX)) return undefined;
   const current = await read().catch(() => undefined);
   return current?.connectionState === "connected" ? current : undefined;
 }

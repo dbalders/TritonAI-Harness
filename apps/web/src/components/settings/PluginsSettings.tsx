@@ -926,12 +926,31 @@ function EnvironmentPluginsSettingsPanel({
   const pollFlow: PollIntegrationFlow = async (id, flow, cancelled) => {
     if (!environmentId) return;
     const targetEnvironmentId = environmentId;
-    if (!integrationFlowIsActive(flow, pollClock())) {
-      if (activeFlowIdsRef.current.get(id) === flow.flowId) {
-        activeFlowIdsRef.current.delete(id);
-        setError(id, "The sign-in expired. Start it again from this plugin.");
-        setFlows((current) => updateIntegrationFlowIfCurrent(current, id, flow.flowId, null));
+    const live = () =>
+      !cancelled() &&
+      environmentIdRef.current === targetEnvironmentId &&
+      activeFlowIdsRef.current.get(id) === flow.flowId;
+    const reconcile = async (message: string) => {
+      const recovered = await recoverHostedConnection(flow, async () =>
+        unwrap(
+          await listCommand({ environmentId: targetEnvironmentId, input: {} }),
+        ).integrations.find((row) => row.id === id),
+      );
+      if (!live()) return;
+      if (recovered) {
+        applyData((current) => ({
+          integrations: current.integrations.map((row) => (row.id === id ? recovered : row)),
+        }));
+        notifyConnectionsChanged();
+        setAnnouncement(`${recovered.name} is connected.`);
       }
+      setError(id, recovered ? null : message);
+      activeFlowIdsRef.current.delete(id);
+      setFlows((current) => updateIntegrationFlowIfCurrent(current, id, flow.flowId, null));
+    };
+    const expired = "The sign-in expired. Start it again from this plugin.";
+    if (!integrationFlowIsActive(flow, pollClock())) {
+      await reconcile(expired);
       return;
     }
     try {
@@ -941,12 +960,7 @@ function EnvironmentPluginsSettingsPanel({
           input: { id, flowId: flow.flowId },
         }),
       );
-      if (
-        cancelled() ||
-        environmentIdRef.current !== targetEnvironmentId ||
-        activeFlowIdsRef.current.get(id) !== flow.flowId
-      )
-        return;
+      if (!live()) return;
       applyData((current) => ({
         integrations: current.integrations.map((item) =>
           item.id === id ? result.integration : item,
@@ -975,44 +989,17 @@ function EnvironmentPluginsSettingsPanel({
           ),
         );
       } else {
-        activeFlowIdsRef.current.delete(id);
-        setError(id, "The sign-in expired. Start it again from this plugin.");
-        setFlows((current) => updateIntegrationFlowIfCurrent(current, id, flow.flowId, null));
+        await reconcile(expired);
       }
     } catch (cause) {
-      if (
-        cancelled() ||
-        environmentIdRef.current !== targetEnvironmentId ||
-        activeFlowIdsRef.current.get(id) !== flow.flowId
-      )
-        return;
+      if (!live()) return;
       if (integrationFlowCanRetryAfterPollError(flow, pollClock(), cause)) {
         if (flow.kind === "device_code") setError(id, errorMessage(cause));
         setFlows((current) =>
           updateIntegrationFlowIfCurrent(current, id, flow.flowId, scheduleIntegrationFlow(flow)),
         );
       } else {
-        const generation = dataGenerationRef.current;
-        const recovered = await recoverHostedConnection(flow, async () =>
-          unwrap(
-            await listCommand({ environmentId: targetEnvironmentId, input: {} }),
-          ).integrations.find((row) => row.id === id),
-        );
-        if (
-          cancelled() ||
-          environmentIdRef.current !== targetEnvironmentId ||
-          activeFlowIdsRef.current.get(id) !== flow.flowId
-        )
-          return;
-        if (recovered && generation === dataGenerationRef.current) {
-          applyData((current) => ({
-            integrations: current.integrations.map((row) => (row.id === id ? recovered : row)),
-          }));
-          notifyConnectionsChanged();
-        }
-        setError(id, recovered ? null : errorMessage(cause));
-        activeFlowIdsRef.current.delete(id);
-        setFlows((current) => updateIntegrationFlowIfCurrent(current, id, flow.flowId, null));
+        await reconcile(errorMessage(cause));
       }
     }
   };
@@ -1066,7 +1053,12 @@ function EnvironmentPluginsSettingsPanel({
     setFlows((current) =>
       new Map(current).set(
         integration.id,
-        integrationConnectResultNeedsPolling(flow) ? scheduleIntegrationFlow(flow) : flow,
+        integrationConnectResultNeedsPolling(flow)
+          ? scheduleIntegrationFlow({
+              ...flow,
+              startedConnected: integration.connectionState === "connected",
+            })
+          : flow,
       ),
     );
     // Copy the code before the browser takes focus, then go straight to the provider's page.

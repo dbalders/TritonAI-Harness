@@ -205,11 +205,22 @@ export function useIntegrationConnection(
       attempts.current.delete(key);
       setSession({ key, attempt, starting: false, scheduled: null, error });
     };
+    const reconcile = async (message: string) => {
+      const recoveryRequest = ++requests.current;
+      const recovered = await recoverHostedConnection(scheduled, async () =>
+        unwrap(await listCurrent({ environmentId, input: {} })).integrations.find(
+          (row) => row.id === integrationId,
+        ),
+      );
+      if (!live()) return;
+      if (recovered) applyCurrent(key, recoveryRequest, recovered);
+      finish(recovered ? null : message);
+    };
     const timer = window.setTimeout(
       async () => {
         if (!live()) return;
         if (!integrationFlowIsActive(scheduled, Date.now())) {
-          finish("The sign-in expired. Try again.");
+          await reconcile("The sign-in expired. Try again.");
           return;
         }
         const request = ++requests.current;
@@ -250,15 +261,7 @@ export function useIntegrationConnection(
               scheduled: scheduleIntegrationFlow(scheduled),
             });
           } else {
-            const recoveryRequest = ++requests.current;
-            const recovered = await recoverHostedConnection(scheduled, async () =>
-              unwrap(await listCurrent({ environmentId, input: {} })).integrations.find(
-                (row) => row.id === integrationId,
-              ),
-            );
-            if (!live()) return;
-            if (recovered) applyCurrent(key, recoveryRequest, recovered);
-            finish(recovered ? null : errorMessage(cause));
+            await reconcile(errorMessage(cause));
           }
         }
       },
@@ -341,7 +344,13 @@ export function useIntegrationConnection(
         settle({ scheduled: null, error: "Finish connecting this account in Settings → Plugins." });
         return;
       }
-      settle({ scheduled: scheduleIntegrationFlow(started), error: null });
+      settle({
+        scheduled: scheduleIntegrationFlow({
+          ...started,
+          startedConnected: latest.connectionState === "connected",
+        }),
+        error: null,
+      });
       // Take them straight to the provider's page instead of asking them to find it.
       if (live()) openSignIn(integrationSignInUrl(started));
     } catch (cause) {
