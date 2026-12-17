@@ -93,14 +93,22 @@ function matches(flow: Pending, caller: PluginSignInCaller, flowId: string) {
   );
 }
 
-async function readJson(response: Pick<Response, "body">): Promise<unknown> {
+const interruptedPending = Symbol("interruptedPending");
+
+async function readJson(response: Pick<Response, "status" | "body">): Promise<unknown> {
   const reader = response.body?.getReader();
   if (!reader) throw new Error("Missing broker response.");
   const chunks: Uint8Array[] = [];
   let size = 0;
   try {
     for (;;) {
-      const { done, value } = await reader.read();
+      const chunk = await reader.read().catch((error: unknown) => {
+        // Only a pending response can be retried without replaying a one-use grant.
+        if (response.status === 202) return null;
+        throw error;
+      });
+      if (!chunk) return interruptedPending;
+      const { done, value } = chunk;
       if (done) break;
       size += value.length;
       if (size > 32_768) throw new Error("Oversize broker response.");
@@ -391,15 +399,18 @@ export class HostedPluginAuth {
     if (now < flow.nextPoll) return pending(Math.ceil((flow.nextPoll - now) / 1000));
     flow.nextPoll = now + flow.intervalSeconds * 1000;
     const signal = flow.abort.signal;
+    const retryPoll = () => {
+      const retry = Math.max(5, flow.intervalSeconds);
+      flow.nextPoll = this.#now() + retry * 1000;
+      return pending(retry);
+    };
     let grant: string | undefined;
     let admitted = false;
     try {
       const response = await this.#post("poll", this.#proof(flow), signal).catch(() => null);
       if (!signal.aborted && (!response || response.status >= 500 || response.status === 429)) {
         await response?.body?.cancel();
-        const retry = Math.max(5, flow.intervalSeconds);
-        flow.nextPoll = this.#now() + retry * 1000;
-        return pending(retry);
+        return retryPoll();
       }
       if (!response) throw new Error("Sign-in cancelled.");
       if (response.status !== 200 && response.status !== 202) {
@@ -407,6 +418,8 @@ export class HostedPluginAuth {
         throw new Error("Broker refused sign-in.");
       }
       const body = await readJson(response);
+      if (body === interruptedPending && !signal.aborted && this.#now() < flow.expiresAt)
+        return retryPoll();
       const result =
         response.status === 202 ? decodePending(body, strict) : decodeGrant(body, strict);
       if (result.state !== flow.state || result.requestId !== flow.requestId) {

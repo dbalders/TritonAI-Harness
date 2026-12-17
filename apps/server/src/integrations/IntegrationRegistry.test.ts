@@ -544,7 +544,15 @@ describe("IntegrationRegistry lifecycle", () => {
     };
     const requests: Array<{ url: string; body: Record<string, string>; init?: RequestInit }> = [];
     let now = 1_800_000_000_000;
-    let mode: "pending" | "approved" | "bad-state" | "redirect" | "slow" | "expires" = "pending";
+    let mode:
+      | "pending"
+      | "interrupted"
+      | "malformed"
+      | "approved"
+      | "bad-state"
+      | "redirect"
+      | "slow"
+      | "expires" = "pending";
     const slowPoll = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
     const broker = new HostedPluginAuth(
@@ -573,6 +581,20 @@ describe("IntegrationRegistry lifecycle", () => {
         }
         if (url.endsWith("/revoke")) return new Response(null, { status: 204 });
         if (String(url).endsWith("/cancel")) return new Response(null, { status: 204 });
+        if (mode === "interrupted") {
+          return new Response(
+            new ReadableStream<Uint8Array>({
+              start(controller) {
+                controller.enqueue(new TextEncoder().encode('{"pending":'));
+              },
+              pull(controller) {
+                controller.error(new TypeError("Socket closed"));
+              },
+            }),
+            { status: 202 },
+          );
+        }
+        if (mode === "malformed") return new Response("{", { status: 202 });
         if (mode === "expires") now += 61_000;
         if (mode === "pending" || mode === "expires")
           return Response.json({ requestId, state, pending: true }, { status: 202 });
@@ -669,8 +691,17 @@ describe("IntegrationRegistry lifecycle", () => {
       const verifier = requests[1]!.body.codeVerifier!;
       expect(digest(verifier)).toBe(first.body.codeChallenge);
       expect(verifier).not.toBe(url.hash.slice(1));
+      mode = "interrupted";
+      now += 2_000;
+      expect(await registry.poll(id, flow.flowId, context)).toMatchObject({
+        state: "pending",
+        retryAfterSeconds: 5,
+      });
       mode = "approved";
       now += 2_000;
+      expect((await registry.poll(id, flow.flowId, context)).state).toBe("pending");
+      expect(requests).toHaveLength(3);
+      now += 3_000;
       const redemption = registry.poll(id, flow.flowId, context);
       const duplicate = expect(registry.poll(id, flow.flowId, context)).rejects.toMatchObject({
         code: "invalid_input",
@@ -702,6 +733,10 @@ describe("IntegrationRegistry lifecycle", () => {
       implementation.completeHostedSignIn = save;
       mode = "redirect";
       await expect(start()).rejects.toMatchObject({ code: "operation_failed" });
+      mode = "malformed";
+      const malformed = await start();
+      now += 2_000;
+      expect((await registry.poll(id, malformed.flowId, context)).state).toBe("failed");
       mode = "bad-state";
       const mismatch = await start();
       now += 2_000;
