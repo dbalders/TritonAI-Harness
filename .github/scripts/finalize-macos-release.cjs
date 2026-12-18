@@ -633,6 +633,30 @@ function bootRendererPid(owned, parentPid, home, runCommand) {
   return pid;
 }
 
+// Harness disables background throttling, so a hidden BrowserWindow can
+// report a visible document. Ask WindowServer about this process only.
+// This uses window metadata, without screen capture or UI automation.
+function visibleWindowId(pid, runCommand) {
+  const script = `function run([pid]) {
+    ObjC.import("CoreGraphics");
+    const windows = $.CGWindowListCopyWindowInfo(
+      $.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, $.kCGNullWindowID);
+    return JSON.stringify(ObjC.deepUnwrap(ObjC.castRefToObject(windows))
+      .filter(w => w.kCGWindowOwnerPID === Number(pid) && w.kCGWindowLayer === 0 &&
+        w.kCGWindowIsOnscreen && w.kCGWindowAlpha > 0 &&
+        w.kCGWindowBounds.Width > 0 && w.kCGWindowBounds.Height > 0)
+      .map(w => w.kCGWindowNumber));
+  }`;
+  const windows = JSON.parse(
+    runCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script, String(pid)], {
+      capture: true,
+      timeout: 5000,
+      label: "Verify on-screen candidate window",
+    }).stdout,
+  );
+  return windows.length === 1 && windows[0];
+}
+
 async function readWindow(page) {
   return page.evaluate(async () => ({
     ready:
@@ -769,6 +793,7 @@ async function verifyPackagedBoot({
     const deadline = Date.now() + 60_000;
     let result;
     let page;
+    let windowId;
     while (Date.now() < deadline) {
       if (interruption) throw interruption;
       const owned = processes.capture();
@@ -785,7 +810,8 @@ async function verifyPackagedBoot({
         if (state.version !== version)
           throw new Error("Packaged Harness did not use the isolated candidate version.");
         const rendererPid = state.ready && bootRendererPid(owned, child.pid, home, runCommand);
-        if (rendererPid) {
+        windowId = rendererPid && visibleWindowId(child.pid, runCommand);
+        if (windowId) {
           // Harness serves the client through its channel-specific protocol and exposes
           // this unauthenticated readiness descriptor on its separate backend.
           const response = await fetchResponse(
@@ -832,6 +858,7 @@ async function verifyPackagedBoot({
     );
     if (
       !stable.ready ||
+      visibleWindowId(child.pid, runCommand) !== windowId ||
       stable.version !== version ||
       !page.url().startsWith(rendererUrl) ||
       bootRendererPid(processes.capture(), child.pid, home, runCommand) !== result.rendererPid

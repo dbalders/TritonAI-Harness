@@ -261,6 +261,9 @@ function bootMocks(
     foreignListener = false,
     noEndpoint = false,
     changedRenderer = false,
+    hidden = false,
+    exitEarly = false,
+    multipleRenderers = false,
     hungEvaluation = false,
     hungClose = false,
     stuckBackend = false,
@@ -311,8 +314,20 @@ function bootMocks(
     spawnApp: (executablePath, args, options) => {
       launchOptions = { executablePath, args, ...options };
       child.stderr = new EventEmitter();
-      child.kill = () => {};
+      child.kill = (signal) => {
+        assert.equal(signal, "SIGTERM");
+        child.signalCode = signal;
+        processes = processes.filter((p) => p.pid === 900);
+        child.emit("exit", null, signal);
+        return true;
+      };
       queueMicrotask(() => {
+        if (exitEarly) {
+          processes = processes.filter((p) => p.pid === 900);
+          child.exitCode = 1;
+          child.emit("exit", 1);
+          return;
+        }
         if (noEndpoint) return;
         child.stderr.emit("data", "DevTools listening on ws://127.0.0.1:52345/devtools/browser/ab");
         child.stderr.emit("data", "cd-1234\n");
@@ -327,12 +342,18 @@ function bootMocks(
     },
     runCommand: (command, args) => {
       if (command.endsWith("ditto")) fs.cpSync(args.at(-2), args.at(-1), { recursive: true });
+      if (command.endsWith("osascript")) {
+        assert.equal(args.at(-1), "100");
+        return { stdout: hidden === true || (stable && hidden === "later") ? "[]" : "[88]" };
+      }
       if (command.endsWith("lsof")) {
         if (args.includes("-iTCP:52345"))
           return { stdout: foreignListener ? "p900\n" : "p100\nf12\n" };
         return { stdout: "p200\n" };
       }
       if (args.includes("pid=,command=")) {
+        if (multipleRenderers)
+          return { stdout: "300 Helper --type=renderer --x\n200 Helper --type=renderer --x\n" };
         const profile = path.join(
           launchOptions.env.HOME,
           "Library",
@@ -436,6 +457,8 @@ test("boot the isolated package through Chromium without the Electron Node inspe
 for (const [name, options, failure] of [
   ["missing Chromium endpoint", { noEndpoint: true }, /Chromium endpoint timed out/],
   ["another process's endpoint", { foreignListener: true }, /candidate process/],
+  ["an early exit", { exitEarly: true }, /exited before Chromium opened/],
+  ["a window hidden after startup", { hidden: "later" }, /window disappeared/],
   ["a replaced renderer", { changedRenderer: true }, /window disappeared/],
   ["the wrong app version", { version: "0.3.5" }, /isolated candidate/],
 ]) {
@@ -457,6 +480,31 @@ for (const [name, options, failure] of [
     assert.deepEqual(
       mock.getState().processes.map((p) => p.pid),
       [900],
+    );
+  });
+}
+
+for (const [name, options] of [
+  ["a hidden native window even when the DOM reports visible", { hidden: true }],
+  ["multiple candidate renderers", { multipleRenderers: true }],
+]) {
+  test(`boot gate waits for a single on-screen window with ${name}`, async (t) => {
+    const f = fixture(t);
+    const mock = bootMocks(f, options);
+    await assert.rejects(
+      verifyPackagedBoot({
+        appPath: f.app,
+        stageRoot: f.stageRoot,
+        version: f.version,
+        env: f.env,
+        ...mock,
+        wait: async (ms) => {
+          assert.equal(ms, 500);
+          throw new Error("still waiting for a visible renderer");
+        },
+        fetchResponse: async () => assert.fail("must not verify the backend yet"),
+      }),
+      /still waiting for a visible renderer/,
     );
   });
 }
