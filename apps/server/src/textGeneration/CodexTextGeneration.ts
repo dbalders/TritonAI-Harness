@@ -63,7 +63,7 @@ const CODEX_HELP_INSTRUCTIONS =
   "You answer questions about TritonAI Harness using only the supplied Help prompt. You have no tools.";
 // Tool registration can change independently of config flags. Revalidate the
 // emitted model request before admitting another CLI version to this boundary.
-const CODEX_HELP_VERSIONS = new Set(["0.156.1", "0.161.0", "0.162.0-alpha.17.2"]);
+const CODEX_HELP_VERSIONS = new Set(["0.156.1", "0.161.0", "0.162.0-alpha.17.2", "0.179.0"]);
 // Plugins/apps add MCP servers; use trailing config overrides because --disable loses to user -c flags.
 // Codex also reads the legacy connectors key for apps.
 const CODEX_NO_PLUGIN_ARGS = [
@@ -463,10 +463,11 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
           )
         )
           return yield* fail();
-        const featureArgs = featureNames.flatMap((name) => [
-          "--config",
-          `features.${name}=${name === "skip_host_skill_discovery" ? "true" : "false"}`,
-        ]);
+        // Help runs with --ignore-user-config and no user launch overrides; use dedicated
+        // --disable/--enable flags because newer Codex rejects -c features.<name> for some flags.
+        const featureArgs = featureNames.flatMap((name) =>
+          name === "skip_host_skill_discovery" ? ["--enable", name] : ["--disable", name],
+        );
         const defaultGateway =
           selectedProvider === undefined && effectiveEnvironment[TRITONAI_API_KEY_ENV]?.trim();
         const sourceHome =

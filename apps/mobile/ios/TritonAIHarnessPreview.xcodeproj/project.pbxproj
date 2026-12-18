@@ -7,55 +7,55 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		01F6725D718C26D4047199E3 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 62C02FC9F2AE999C681CE368 /* PrivacyInfo.xcprivacy */; };
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
-		1E754126AD7547BD9FD11465 /* expo-sharing-extension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 15B9062EECA54CB9B214DA28 /* expo-sharing-extension.appex */; };
-		2B0DE2D4C67742D0A6B3AA92 /* SubscriptionUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = A731A468A10447CE83756944 /* SubscriptionUsage.swift */; };
-		35CF6CD443550DF557C38F33 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 41AF8C39DFC3E22491D29CAD /* PrivacyInfo.xcprivacy */; };
 		3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */; };
-		3EBBCA764D144EA593B39435 /* ExpoWidgetsTarget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8CF9B02B1A2040C9BEC533AA /* ExpoWidgetsTarget.appex */; };
-		41BF78DBFC5C484AB2141D68 /* ShareProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 962FFB872C2744B5A2FFBD6A /* ShareProtocol.swift */; };
-		4731059F8AAB47BEA5515A5E /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D2632F9341A4AEBA0BCDF13 /* Constants.swift */; };
-		50CF678E766243908A484F64 /* DMSans_400Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = BA7B477E29464D0F81534CAD /* DMSans_400Regular.ttf */; };
-		5A245E82AD7E52BCA413CB85 /* libPods-TritonAIHarnessPreview.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 27B5BD885DD4B020499C9BD3 /* libPods-TritonAIHarnessPreview.a */; };
-		6A3796C555DD4A02B360B4EB /* DMSans_500Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A2417205A950486180F36ADF /* DMSans_500Medium.ttf */; };
-		6F12B47A79164FAB988F74BF /* tritonai-app-icon.icon in Resources */ = {isa = PBXBuildFile; fileRef = B1E9354DB47C42CFB0D459ED /* tritonai-app-icon.icon */; };
-		7EAFB7A71CCF408DAFF9B796 /* DMSans_700Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 6E9F5430818B422FAC9A0C0D /* DMSans_700Bold.ttf */; };
-		84CC2DD5059F197F9E3AB66B /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9F7387CDA603880865F7214 /* ExpoModulesProvider.swift */; };
-		A19F00031BA8244483D78738 /* libPods-ExpoWidgetsTarget.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 7A54C696AAF4D558F5C40041 /* libPods-ExpoWidgetsTarget.a */; };
+		4263F03870574EF8BD3C72F3 /* expo-sharing-extension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 83D45425F0F0445992546AE2 /* expo-sharing-extension.appex */; };
+		49F52E14C3E94450886DCA82 /* ExpoWidgetsTarget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 74EC2A2B81F14DFB9402E3F3 /* ExpoWidgetsTarget.appex */; };
+		4B53AB8C116B41EEA9AB9584 /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = E91125B4C3BE45BD6FA8DDD2 /* ExpoModulesProvider.swift */; };
+		5FC1D2FABAE7495E88152B1A /* ShareIntoViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FD818200E424C52A8E6EDC4 /* ShareIntoViewController.swift */; };
+		65E1A59D9F9E4C98B2D3C546 /* DMSans_400Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 4E440A73807644B8AD66C400 /* DMSans_400Regular.ttf */; };
+		67E40551983F4900BDABB861 /* DMSans_700Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 00B13BDA0C46450FB03972A0 /* DMSans_700Bold.ttf */; };
+		69EDC74BA3BA41528CB1369B /* AgentActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D7C4E2BEE3D4926867341C1 /* AgentActivity.swift */; };
+		925CCB1B78CC4843B9650EFD /* index.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA603306C32645F28F2EAE1F /* index.swift */; };
+		A38E0DC65CBB47888FD0A21E /* ShareIntoFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DE6E466E18E449D88CA8945 /* ShareIntoFileStore.swift */; };
+		B33CE97FABC7607BB2CE0EF6 /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 196B40BAF4E1A9C395C49D50 /* ExpoModulesProvider.swift */; };
+		BA244EBADAC847CB9C1D8850 /* SubscriptionUsage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 132194752FFD411A8F3F6B39 /* SubscriptionUsage.swift */; };
 		BB2F792D24A3F905000567C9 /* Expo.plist in Resources */ = {isa = PBXBuildFile; fileRef = BB2F792C24A3F905000567C9 /* Expo.plist */; };
-		DDF36099323A42599C6F40C9 /* ShareIntoViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E877B2AC29B402DA780E335 /* ShareIntoViewController.swift */; };
-		DF57A0C6622F45FF90C1FD71 /* index.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21644DA4FD464EAC83FAF619 /* index.swift */; };
-		EA83A419A62380750AE8F3C4 /* ExpoModulesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00581045E8CD59C3316B2A4F /* ExpoModulesProvider.swift */; };
-		EB34213639CD4B2AB2BFD1D0 /* ShareIntoFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2FED4A2686E49A0A37C8D31 /* ShareIntoFileStore.swift */; };
+		CA719F2BF9D740C491B905C4 /* tritonai-app-icon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 581183F77FBF49C0B233A5AE /* tritonai-app-icon.icon */; };
+		DBB2D2C9882A8D3729553F46 /* libPods-TritonAIHarnessPreview.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5487E51C577CD1EDE2038150 /* libPods-TritonAIHarnessPreview.a */; };
+		E4526B65C21C8D1E5E856C49 /* libPods-ExpoWidgetsTarget.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 8815467933D958E7037A4AD2 /* libPods-ExpoWidgetsTarget.a */; };
+		E5DC946C875E42AE9D90E107 /* Constants.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F788B993DB742FD9B9583D9 /* Constants.swift */; };
+		E840526CC19C49A991F1984F /* DMSans_500Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = D33EEEC6985A430699505AB3 /* DMSans_500Medium.ttf */; };
 		F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748412D0307B40044C1D9 /* AppDelegate.swift */; };
 		F11748442D0307B40044C1D9 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F11748432D0307B40044C1D9 /* SceneDelegate.swift */; };
-		F25AFED8A5064154A2460B32 /* AgentActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B816D25A917459DBDDD405B /* AgentActivity.swift */; };
+		FDFEA927079148878C8E7D81 /* ShareProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 387C7FEB9BCE43D19AFD6F5D /* ShareProtocol.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
-		7CF2E3131E484F93BB1D16C6 /* PBXContainerItemProxy */ = {
+		66B0D118F5004C25A95262DB /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 83CBB9F71A601CBA00E9B192 /* Project object */;
 			proxyType = 1;
-			remoteGlobalIDString = 77F3C429CE354E2AA0847A2D;
+			remoteGlobalIDString = AC9099A7C42B4185BA52FBC0;
 			remoteInfo = ExpoWidgetsTarget;
 		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		948AE00A69B841EBB93A6EB7 /* Embed Foundation Extensions */ = {
+		1D103DF839084F16A33D01AD /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
-				3EBBCA764D144EA593B39435 /* ExpoWidgetsTarget.appex in Embed Foundation Extensions */,
-				1E754126AD7547BD9FD11465 /* expo-sharing-extension.appex in Embed Foundation Extensions */,
+				49F52E14C3E94450886DCA82 /* ExpoWidgetsTarget.appex in Embed Foundation Extensions */,
+				4263F03870574EF8BD3C72F3 /* expo-sharing-extension.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		FA146972972B4D229BC1D6C7 /* Embed Foundation Extensions */ = {
+		30CA657562604821AAC4596B /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = "";
@@ -68,42 +68,42 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		00581045E8CD59C3316B2A4F /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-TritonAIHarnessPreview/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
-		0B816D25A917459DBDDD405B /* AgentActivity.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = AgentActivity.swift; path = AgentActivity.swift; sourceTree = "<group>"; };
+		00B13BDA0C46450FB03972A0 /* DMSans_700Bold.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = DMSans_700Bold.ttf; path = "../../../node_modules/.pnpm/@expo-google-fonts+dm-sans@0.4.2/node_modules/@expo-google-fonts/dm-sans/700Bold/DMSans_700Bold.ttf"; sourceTree = "<group>"; };
+		0A9179E724B4464CB94F0DF1 /* Info.plist */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.xml; name = Info.plist; path = Info.plist; sourceTree = "<group>"; };
+		132194752FFD411A8F3F6B39 /* SubscriptionUsage.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = SubscriptionUsage.swift; path = SubscriptionUsage.swift; sourceTree = "<group>"; };
 		13B07F961A680F5B00A75B9A /* TritonAIHarnessPreview.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TritonAIHarnessPreview.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = TritonAIHarnessPreview/Images.xcassets; sourceTree = "<group>"; };
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = TritonAIHarnessPreview/Info.plist; sourceTree = "<group>"; };
-		144CD5E4F7A44F90A6EAEB7D /* Info.plist */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = text.plist.xml; name = Info.plist; path = Info.plist; sourceTree = "<group>"; };
-		15B9062EECA54CB9B214DA28 /* expo-sharing-extension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = undefined; name = "expo-sharing-extension.appex"; path = "expo-sharing-extension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
-		21644DA4FD464EAC83FAF619 /* index.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = index.swift; path = index.swift; sourceTree = "<group>"; };
-		27B5BD885DD4B020499C9BD3 /* libPods-TritonAIHarnessPreview.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-TritonAIHarnessPreview.a"; sourceTree = BUILT_PRODUCTS_DIR; };
-		2ADAA69C1E14453FA056832B /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		2E877B2AC29B402DA780E335 /* ShareIntoViewController.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = ShareIntoViewController.swift; path = ShareIntoViewController.swift; sourceTree = "<group>"; };
-		3D2632F9341A4AEBA0BCDF13 /* Constants.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = Constants.swift; path = "../../../../../node_modules/.pnpm/expo-sharing@58.0.23_patch_hash=bde74fcd671c701e96c5e94796f2dc8847da1578e3e8bd963c65559_dacec135abb1423036fafd97573a71d7/node_modules/expo-sharing/ios/shared/Constants.swift"; sourceTree = "<group>"; };
-		41AF8C39DFC3E22491D29CAD /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = TritonAIHarnessPreview/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		6E9F5430818B422FAC9A0C0D /* DMSans_700Bold.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = DMSans_700Bold.ttf; path = "../../../node_modules/.pnpm/@expo-google-fonts+dm-sans@0.4.2/node_modules/@expo-google-fonts/dm-sans/700Bold/DMSans_700Bold.ttf"; sourceTree = "<group>"; };
-		6F009FFC932003F13971F277 /* Pods-ExpoWidgetsTarget.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ExpoWidgetsTarget.release.xcconfig"; path = "Target Support Files/Pods-ExpoWidgetsTarget/Pods-ExpoWidgetsTarget.release.xcconfig"; sourceTree = "<group>"; };
-		7A54C696AAF4D558F5C40041 /* libPods-ExpoWidgetsTarget.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-ExpoWidgetsTarget.a"; sourceTree = BUILT_PRODUCTS_DIR; };
-		821659D0C68744B2A246EF69 /* ExpoWidgetsLayoutRegistry.config.json */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = ExpoWidgetsLayoutRegistry.config.json; path = ExpoWidgetsLayoutRegistry.config.json; sourceTree = "<group>"; };
-		82715A94F33F4DAC99A256FB /* ExpoWidgetsTarget.entitlements */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = ExpoWidgetsTarget.entitlements; path = ExpoWidgetsTarget.entitlements; sourceTree = "<group>"; };
-		8CF9B02B1A2040C9BEC533AA /* ExpoWidgetsTarget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = undefined; name = ExpoWidgetsTarget.appex; path = ExpoWidgetsTarget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		94F63A4D32C65D7BFF0CC46F /* Pods-ExpoWidgetsTarget.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ExpoWidgetsTarget.debug.xcconfig"; path = "Target Support Files/Pods-ExpoWidgetsTarget/Pods-ExpoWidgetsTarget.debug.xcconfig"; sourceTree = "<group>"; };
-		962FFB872C2744B5A2FFBD6A /* ShareProtocol.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = ShareProtocol.swift; path = "../../../../../node_modules/.pnpm/expo-sharing@58.0.23_patch_hash=bde74fcd671c701e96c5e94796f2dc8847da1578e3e8bd963c65559_dacec135abb1423036fafd97573a71d7/node_modules/expo-sharing/ios/shared/ShareProtocol.swift"; sourceTree = "<group>"; };
-		A2417205A950486180F36ADF /* DMSans_500Medium.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = DMSans_500Medium.ttf; path = "../../../node_modules/.pnpm/@expo-google-fonts+dm-sans@0.4.2/node_modules/@expo-google-fonts/dm-sans/500Medium/DMSans_500Medium.ttf"; sourceTree = "<group>"; };
-		A731A468A10447CE83756944 /* SubscriptionUsage.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = SubscriptionUsage.swift; path = SubscriptionUsage.swift; sourceTree = "<group>"; };
-		A8F175A3F0044DDE92E579A4 /* expo-sharing-extension.entitlements */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = "expo-sharing-extension.entitlements"; path = "expo-sharing-extension.entitlements"; sourceTree = "<group>"; };
+		196B40BAF4E1A9C395C49D50 /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-ExpoWidgetsTarget/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
+		1D7C4E2BEE3D4926867341C1 /* AgentActivity.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = AgentActivity.swift; path = AgentActivity.swift; sourceTree = "<group>"; };
+		1FD818200E424C52A8E6EDC4 /* ShareIntoViewController.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = ShareIntoViewController.swift; path = ShareIntoViewController.swift; sourceTree = "<group>"; };
+		2F788B993DB742FD9B9583D9 /* Constants.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = Constants.swift; path = "../../../../../node_modules/.pnpm/expo-sharing@58.0.23_patch_hash=bde74fcd671c701e96c5e94796f2dc8847da1578e3e8bd963c65559_dacec135abb1423036fafd97573a71d7/node_modules/expo-sharing/ios/shared/Constants.swift"; sourceTree = "<group>"; };
+		387C7FEB9BCE43D19AFD6F5D /* ShareProtocol.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = ShareProtocol.swift; path = "../../../../../node_modules/.pnpm/expo-sharing@58.0.23_patch_hash=bde74fcd671c701e96c5e94796f2dc8847da1578e3e8bd963c65559_dacec135abb1423036fafd97573a71d7/node_modules/expo-sharing/ios/shared/ShareProtocol.swift"; sourceTree = "<group>"; };
+		4DE6E466E18E449D88CA8945 /* ShareIntoFileStore.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = ShareIntoFileStore.swift; path = "../../../../../node_modules/.pnpm/expo-sharing@58.0.23_patch_hash=bde74fcd671c701e96c5e94796f2dc8847da1578e3e8bd963c65559_dacec135abb1423036fafd97573a71d7/node_modules/expo-sharing/ios/shared/ShareIntoFileStore.swift"; sourceTree = "<group>"; };
+		4E440A73807644B8AD66C400 /* DMSans_400Regular.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = DMSans_400Regular.ttf; path = "../../../node_modules/.pnpm/@expo-google-fonts+dm-sans@0.4.2/node_modules/@expo-google-fonts/dm-sans/400Regular/DMSans_400Regular.ttf"; sourceTree = "<group>"; };
+		5487E51C577CD1EDE2038150 /* libPods-TritonAIHarnessPreview.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-TritonAIHarnessPreview.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		581183F77FBF49C0B233A5AE /* tritonai-app-icon.icon */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = "tritonai-app-icon.icon"; path = "TritonAIHarnessPreview/tritonai-app-icon.icon"; sourceTree = "<group>"; };
+		5FBC93D60CF04A388ABD43C4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		62C02FC9F2AE999C681CE368 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = TritonAIHarnessPreview/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		6629FB22B5E148B08C059138 /* ExpoWidgetsLayoutRegistry.config.json */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = ExpoWidgetsLayoutRegistry.config.json; path = ExpoWidgetsLayoutRegistry.config.json; sourceTree = "<group>"; };
+		74EC2A2B81F14DFB9402E3F3 /* ExpoWidgetsTarget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = undefined; name = ExpoWidgetsTarget.appex; path = ExpoWidgetsTarget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		7BB1DED994572811F823B422 /* Pods-TritonAIHarnessPreview.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-TritonAIHarnessPreview.debug.xcconfig"; path = "Target Support Files/Pods-TritonAIHarnessPreview/Pods-TritonAIHarnessPreview.debug.xcconfig"; sourceTree = "<group>"; };
+		83D45425F0F0445992546AE2 /* expo-sharing-extension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = undefined; name = "expo-sharing-extension.appex"; path = "expo-sharing-extension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
+		8815467933D958E7037A4AD2 /* libPods-ExpoWidgetsTarget.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-ExpoWidgetsTarget.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		887A7C3BC4AE4F2F91E67039 /* expo-sharing-extension.entitlements */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = "expo-sharing-extension.entitlements"; path = "expo-sharing-extension.entitlements"; sourceTree = "<group>"; };
 		AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = SplashScreen.storyboard; path = TritonAIHarnessPreview/SplashScreen.storyboard; sourceTree = "<group>"; };
-		B1E9354DB47C42CFB0D459ED /* tritonai-app-icon.icon */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = "tritonai-app-icon.icon"; path = "TritonAIHarnessPreview/tritonai-app-icon.icon"; sourceTree = "<group>"; };
-		BA7B477E29464D0F81534CAD /* DMSans_400Regular.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = DMSans_400Regular.ttf; path = "../../../node_modules/.pnpm/@expo-google-fonts+dm-sans@0.4.2/node_modules/@expo-google-fonts/dm-sans/400Regular/DMSans_400Regular.ttf"; sourceTree = "<group>"; };
 		BB2F792C24A3F905000567C9 /* Expo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = Expo.plist; sourceTree = "<group>"; };
-		C2FED4A2686E49A0A37C8D31 /* ShareIntoFileStore.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = ShareIntoFileStore.swift; path = "../../../../../node_modules/.pnpm/expo-sharing@58.0.23_patch_hash=bde74fcd671c701e96c5e94796f2dc8847da1578e3e8bd963c65559_dacec135abb1423036fafd97573a71d7/node_modules/expo-sharing/ios/shared/ShareIntoFileStore.swift"; sourceTree = "<group>"; };
-		C9F7387CDA603880865F7214 /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-ExpoWidgetsTarget/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
-		E83AF85460663DB43F4E517C /* Pods-TritonAIHarnessPreview.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-TritonAIHarnessPreview.release.xcconfig"; path = "Target Support Files/Pods-TritonAIHarnessPreview/Pods-TritonAIHarnessPreview.release.xcconfig"; sourceTree = "<group>"; };
+		C203497DE807518A5C8962DD /* Pods-ExpoWidgetsTarget.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ExpoWidgetsTarget.debug.xcconfig"; path = "Target Support Files/Pods-ExpoWidgetsTarget/Pods-ExpoWidgetsTarget.debug.xcconfig"; sourceTree = "<group>"; };
+		CA8898C31B104EE99F846CC9 /* ExpoWidgetsTarget.entitlements */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = ExpoWidgetsTarget.entitlements; path = ExpoWidgetsTarget.entitlements; sourceTree = "<group>"; };
+		D33EEEC6985A430699505AB3 /* DMSans_500Medium.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = undefined; includeInIndex = 0; lastKnownFileType = unknown; name = DMSans_500Medium.ttf; path = "../../../node_modules/.pnpm/@expo-google-fonts+dm-sans@0.4.2/node_modules/@expo-google-fonts/dm-sans/500Medium/DMSans_500Medium.ttf"; sourceTree = "<group>"; };
+		DA603306C32645F28F2EAE1F /* index.swift */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 4; includeInIndex = 0; lastKnownFileType = sourcecode.swift; name = index.swift; path = index.swift; sourceTree = "<group>"; };
+		E91125B4C3BE45BD6FA8DDD2 /* ExpoModulesProvider.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ExpoModulesProvider.swift; path = "Pods/Target Support Files/Pods-TritonAIHarnessPreview/ExpoModulesProvider.swift"; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
-		EFB89B3832B694B0F962B489 /* Pods-TritonAIHarnessPreview.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-TritonAIHarnessPreview.debug.xcconfig"; path = "Target Support Files/Pods-TritonAIHarnessPreview/Pods-TritonAIHarnessPreview.debug.xcconfig"; sourceTree = "<group>"; };
 		F11748412D0307B40044C1D9 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = TritonAIHarnessPreview/AppDelegate.swift; sourceTree = "<group>"; };
 		F11748432D0307B40044C1D9 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SceneDelegate.swift; path = TritonAIHarnessPreview/SceneDelegate.swift; sourceTree = "<group>"; };
 		F11748442D0722820044C1D9 /* TritonAIHarnessPreview-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "TritonAIHarnessPreview-Bridging-Header.h"; path = "TritonAIHarnessPreview/TritonAIHarnessPreview-Bridging-Header.h"; sourceTree = "<group>"; };
+		F78E80973CFF005C1D6DE133 /* Pods-ExpoWidgetsTarget.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ExpoWidgetsTarget.release.xcconfig"; path = "Target Support Files/Pods-ExpoWidgetsTarget/Pods-ExpoWidgetsTarget.release.xcconfig"; sourceTree = "<group>"; };
+		FD53424DA6BEA0962B60DE4C /* Pods-TritonAIHarnessPreview.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-TritonAIHarnessPreview.release.xcconfig"; path = "Target Support Files/Pods-TritonAIHarnessPreview/Pods-TritonAIHarnessPreview.release.xcconfig"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -111,35 +111,38 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				5A245E82AD7E52BCA413CB85 /* libPods-TritonAIHarnessPreview.a in Frameworks */,
+				DBB2D2C9882A8D3729553F46 /* libPods-TritonAIHarnessPreview.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		5B68502BF1EF49568321898D /* Frameworks */ = {
+		6102F59E354C4D2C9BC13776 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A19F00031BA8244483D78738 /* libPods-ExpoWidgetsTarget.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		643C62D5C33945308B44D23E /* Frameworks */ = {
+		6D2379467A194E3BA8FE0CD1 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E4526B65C21C8D1E5E856C49 /* libPods-ExpoWidgetsTarget.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		057740972FD51DD3887296F3 /* ExpoModulesProviders */ = {
+		0D88361D845F479983C8CE09 /* Pods */ = {
 			isa = PBXGroup;
 			children = (
-				8EA7AD7CDE7DB945065375A3 /* ExpoWidgetsTarget */,
-				EF2A5717401ECC514C6336A0 /* TritonAIHarnessPreview */,
+				C203497DE807518A5C8962DD /* Pods-ExpoWidgetsTarget.debug.xcconfig */,
+				F78E80973CFF005C1D6DE133 /* Pods-ExpoWidgetsTarget.release.xcconfig */,
+				7BB1DED994572811F823B422 /* Pods-TritonAIHarnessPreview.debug.xcconfig */,
+				FD53424DA6BEA0962B60DE4C /* Pods-TritonAIHarnessPreview.release.xcconfig */,
 			);
-			name = ExpoModulesProviders;
+			name = Pods;
+			path = Pods;
 			sourceTree = "<group>";
 		};
 		13B07FAE1A68108700A75B9A /* TritonAIHarnessPreview */ = {
@@ -152,8 +155,8 @@
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				AA286B85B6C04FC6940260E9 /* SplashScreen.storyboard */,
-				B1E9354DB47C42CFB0D459ED /* tritonai-app-icon.icon */,
-				41AF8C39DFC3E22491D29CAD /* PrivacyInfo.xcprivacy */,
+				581183F77FBF49C0B233A5AE /* tritonai-app-icon.icon */,
+				62C02FC9F2AE999C681CE368 /* PrivacyInfo.xcprivacy */,
 			);
 			name = TritonAIHarnessPreview;
 			sourceTree = "<group>";
@@ -162,56 +165,80 @@
 			isa = PBXGroup;
 			children = (
 				ED297162215061F000B7C4FE /* JavaScriptCore.framework */,
-				7A54C696AAF4D558F5C40041 /* libPods-ExpoWidgetsTarget.a */,
-				27B5BD885DD4B020499C9BD3 /* libPods-TritonAIHarnessPreview.a */,
+				8815467933D958E7037A4AD2 /* libPods-ExpoWidgetsTarget.a */,
+				5487E51C577CD1EDE2038150 /* libPods-TritonAIHarnessPreview.a */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
 		};
-		483549D99D80495689D9BD52 /* ExpoWidgetsTarget */ = {
+		4894BE68458A4FFF847A04F2 /* ExpoWidgetsTarget */ = {
 			isa = PBXGroup;
 			children = (
-				82715A94F33F4DAC99A256FB /* ExpoWidgetsTarget.entitlements */,
-				144CD5E4F7A44F90A6EAEB7D /* Info.plist */,
-				821659D0C68744B2A246EF69 /* ExpoWidgetsLayoutRegistry.config.json */,
-				21644DA4FD464EAC83FAF619 /* index.swift */,
-				A731A468A10447CE83756944 /* SubscriptionUsage.swift */,
-				0B816D25A917459DBDDD405B /* AgentActivity.swift */,
+				CA8898C31B104EE99F846CC9 /* ExpoWidgetsTarget.entitlements */,
+				0A9179E724B4464CB94F0DF1 /* Info.plist */,
+				6629FB22B5E148B08C059138 /* ExpoWidgetsLayoutRegistry.config.json */,
+				DA603306C32645F28F2EAE1F /* index.swift */,
+				132194752FFD411A8F3F6B39 /* SubscriptionUsage.swift */,
+				1D7C4E2BEE3D4926867341C1 /* AgentActivity.swift */,
 			);
 			name = ExpoWidgetsTarget;
 			path = ExpoWidgetsTarget;
 			sourceTree = "<group>";
 		};
-		48EF9C2AF183675D3F482BCB /* Pods */ = {
+		4B4A36F934A2C857E47F4253 /* ExpoWidgetsTarget */ = {
 			isa = PBXGroup;
 			children = (
-				94F63A4D32C65D7BFF0CC46F /* Pods-ExpoWidgetsTarget.debug.xcconfig */,
-				6F009FFC932003F13971F277 /* Pods-ExpoWidgetsTarget.release.xcconfig */,
-				EFB89B3832B694B0F962B489 /* Pods-TritonAIHarnessPreview.debug.xcconfig */,
-				E83AF85460663DB43F4E517C /* Pods-TritonAIHarnessPreview.release.xcconfig */,
+				196B40BAF4E1A9C395C49D50 /* ExpoModulesProvider.swift */,
 			);
-			name = Pods;
-			path = Pods;
+			name = ExpoWidgetsTarget;
 			sourceTree = "<group>";
 		};
-		553DEA408F1C424EB2C10128 /* expo-sharing-extension */ = {
+		50BFF7D1533006769544C219 /* ExpoModulesProviders */ = {
 			isa = PBXGroup;
 			children = (
-				2E877B2AC29B402DA780E335 /* ShareIntoViewController.swift */,
-				A8F175A3F0044DDE92E579A4 /* expo-sharing-extension.entitlements */,
-				2ADAA69C1E14453FA056832B /* Info.plist */,
-				72CBA8987CD040B4B2BF760F /* shared */,
+				4B4A36F934A2C857E47F4253 /* ExpoWidgetsTarget */,
+				512F71C7415F5445AE60B614 /* TritonAIHarnessPreview */,
+			);
+			name = ExpoModulesProviders;
+			sourceTree = "<group>";
+		};
+		512F71C7415F5445AE60B614 /* TritonAIHarnessPreview */ = {
+			isa = PBXGroup;
+			children = (
+				E91125B4C3BE45BD6FA8DDD2 /* ExpoModulesProvider.swift */,
+			);
+			name = TritonAIHarnessPreview;
+			sourceTree = "<group>";
+		};
+		582E0B612A2B45C48D87B97C /* expo-sharing-extension */ = {
+			isa = PBXGroup;
+			children = (
+				1FD818200E424C52A8E6EDC4 /* ShareIntoViewController.swift */,
+				887A7C3BC4AE4F2F91E67039 /* expo-sharing-extension.entitlements */,
+				5FBC93D60CF04A388ABD43C4 /* Info.plist */,
+				7C06FA0C62984C779B97CBD1 /* shared */,
 			);
 			name = "expo-sharing-extension";
 			path = "expo-sharing-extension";
 			sourceTree = "<group>";
 		};
-		72CBA8987CD040B4B2BF760F /* shared */ = {
+		7499F44A54E44426B015731F /* Resources */ = {
 			isa = PBXGroup;
 			children = (
-				3D2632F9341A4AEBA0BCDF13 /* Constants.swift */,
-				C2FED4A2686E49A0A37C8D31 /* ShareIntoFileStore.swift */,
-				962FFB872C2744B5A2FFBD6A /* ShareProtocol.swift */,
+				4E440A73807644B8AD66C400 /* DMSans_400Regular.ttf */,
+				D33EEEC6985A430699505AB3 /* DMSans_500Medium.ttf */,
+				00B13BDA0C46450FB03972A0 /* DMSans_700Bold.ttf */,
+			);
+			name = Resources;
+			path = "";
+			sourceTree = "<group>";
+		};
+		7C06FA0C62984C779B97CBD1 /* shared */ = {
+			isa = PBXGroup;
+			children = (
+				2F788B993DB742FD9B9583D9 /* Constants.swift */,
+				4DE6E466E18E449D88CA8945 /* ShareIntoFileStore.swift */,
+				387C7FEB9BCE43D19AFD6F5D /* ShareProtocol.swift */,
 			);
 			name = shared;
 			path = shared;
@@ -231,11 +258,11 @@
 				832341AE1AAA6A7D00B99B32 /* Libraries */,
 				83CBBA001A601CBA00E9B192 /* Products */,
 				2D16E6871FA4F8E400B85C8A /* Frameworks */,
-				483549D99D80495689D9BD52 /* ExpoWidgetsTarget */,
-				553DEA408F1C424EB2C10128 /* expo-sharing-extension */,
-				DC242B4B3D1D40DB9768CC34 /* Resources */,
-				48EF9C2AF183675D3F482BCB /* Pods */,
-				057740972FD51DD3887296F3 /* ExpoModulesProviders */,
+				4894BE68458A4FFF847A04F2 /* ExpoWidgetsTarget */,
+				582E0B612A2B45C48D87B97C /* expo-sharing-extension */,
+				7499F44A54E44426B015731F /* Resources */,
+				0D88361D845F479983C8CE09 /* Pods */,
+				50BFF7D1533006769544C219 /* ExpoModulesProviders */,
 			);
 			indentWidth = 2;
 			sourceTree = "<group>";
@@ -246,18 +273,10 @@
 			isa = PBXGroup;
 			children = (
 				13B07F961A680F5B00A75B9A /* TritonAIHarnessPreview.app */,
-				8CF9B02B1A2040C9BEC533AA /* ExpoWidgetsTarget.appex */,
-				15B9062EECA54CB9B214DA28 /* expo-sharing-extension.appex */,
+				74EC2A2B81F14DFB9402E3F3 /* ExpoWidgetsTarget.appex */,
+				83D45425F0F0445992546AE2 /* expo-sharing-extension.appex */,
 			);
 			name = Products;
-			sourceTree = "<group>";
-		};
-		8EA7AD7CDE7DB945065375A3 /* ExpoWidgetsTarget */ = {
-			isa = PBXGroup;
-			children = (
-				C9F7387CDA603880865F7214 /* ExpoModulesProvider.swift */,
-			);
-			name = ExpoWidgetsTarget;
 			sourceTree = "<group>";
 		};
 		BB2F792B24A3F905000567C9 /* Supporting */ = {
@@ -269,25 +288,6 @@
 			path = TritonAIHarnessPreview/Supporting;
 			sourceTree = "<group>";
 		};
-		DC242B4B3D1D40DB9768CC34 /* Resources */ = {
-			isa = PBXGroup;
-			children = (
-				BA7B477E29464D0F81534CAD /* DMSans_400Regular.ttf */,
-				A2417205A950486180F36ADF /* DMSans_500Medium.ttf */,
-				6E9F5430818B422FAC9A0C0D /* DMSans_700Bold.ttf */,
-			);
-			name = Resources;
-			path = "";
-			sourceTree = "<group>";
-		};
-		EF2A5717401ECC514C6336A0 /* TritonAIHarnessPreview */ = {
-			isa = PBXGroup;
-			children = (
-				00581045E8CD59C3316B2A4F /* ExpoModulesProvider.swift */,
-			);
-			name = TritonAIHarnessPreview;
-			sourceTree = "<group>";
-		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -296,34 +296,34 @@
 			buildConfigurationList = 13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "TritonAIHarnessPreview" */;
 			buildPhases = (
 				08A4A3CD28434E44B6B9DE2E /* [CP] Check Pods Manifest.lock */,
-				4EC0324A44FA084DF1A754C4 /* [Expo] Configure project */,
+				909E15830F1010BFC01A2D4A /* [Expo] Configure project */,
 				13B07F871A680F5B00A75B9A /* Sources */,
 				13B07F8C1A680F5B00A75B9A /* Frameworks */,
 				13B07F8E1A680F5B00A75B9A /* Resources */,
 				00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,
 				800E24972A6A228C8D4807E9 /* [CP] Copy Pods Resources */,
-				98161329B0C14A47B2CF56E9 /* [Expo Dev Launcher] Strip Local Network Keys for Release */,
-				948AE00A69B841EBB93A6EB7 /* Embed Foundation Extensions */,
-				FA146972972B4D229BC1D6C7 /* Embed Foundation Extensions */,
-				94EBD87EE2C21DFF64CD9A55 /* [CP] Embed Pods Frameworks */,
+				A44911B627404A209AD7CE8F /* [Expo Dev Launcher] Strip Local Network Keys for Release */,
+				1D103DF839084F16A33D01AD /* Embed Foundation Extensions */,
+				30CA657562604821AAC4596B /* Embed Foundation Extensions */,
+				E43739AEAAB9D8F5EA935632 /* [CP] Embed Pods Frameworks */,
 			);
 			buildRules = (
 			);
 			dependencies = (
-				723BF019AFC345F3AC6B7FC4 /* PBXTargetDependency */,
+				44AE20DBB48942AA82874FF3 /* PBXTargetDependency */,
 			);
 			name = TritonAIHarnessPreview;
 			productName = TritonAIHarnessPreview;
 			productReference = 13B07F961A680F5B00A75B9A /* TritonAIHarnessPreview.app */;
 			productType = "com.apple.product-type.application";
 		};
-		2BCA2CBBB5424FA488AE10E5 /* expo-sharing-extension */ = {
+		4C42175BE87A49A0BEB83489 /* expo-sharing-extension */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 0E7975E1FC2747E6A90CA5AE /* Build configuration list for PBXNativeTarget "expo-sharing-extension" */;
+			buildConfigurationList = 214B91584EAB49F090CB950A /* Build configuration list for PBXNativeTarget "expo-sharing-extension" */;
 			buildPhases = (
-				FC2098708DCE41779C75944D /* Sources */,
-				643C62D5C33945308B44D23E /* Frameworks */,
-				B663776DEFB347E2944F8876 /* Resources */,
+				975369D0D4C748E5AA85F413 /* Sources */,
+				6102F59E354C4D2C9BC13776 /* Frameworks */,
+				405B95AA91CD4D3195041285 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -331,19 +331,19 @@
 			);
 			name = "expo-sharing-extension";
 			productName = "expo-sharing-extension";
-			productReference = 15B9062EECA54CB9B214DA28 /* expo-sharing-extension.appex */;
+			productReference = 83D45425F0F0445992546AE2 /* expo-sharing-extension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
-		77F3C429CE354E2AA0847A2D /* ExpoWidgetsTarget */ = {
+		AC9099A7C42B4185BA52FBC0 /* ExpoWidgetsTarget */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 7D8E71047634430C8E593789 /* Build configuration list for PBXNativeTarget "ExpoWidgetsTarget" */;
+			buildConfigurationList = FCCE149BBA9143C8ABBB4D61 /* Build configuration list for PBXNativeTarget "ExpoWidgetsTarget" */;
 			buildPhases = (
-				220F20C430D92A97B17BB7BD /* [CP] Check Pods Manifest.lock */,
-				99E66BA9B638692C330EDA28 /* [Expo] Configure project */,
-				3BD95B008ACC455EAADE96AB /* Sources */,
-				5B68502BF1EF49568321898D /* Frameworks */,
-				08E92F93CDE6495CAB889430 /* Compile Widget Assets */,
-				E0E60AD3686924053D187C93 /* [CP] Copy Pods Resources */,
+				6C5F498FFF172F071C19DEC0 /* [CP] Check Pods Manifest.lock */,
+				830DD9555CF9F97E160075B6 /* [Expo] Configure project */,
+				0E4FE43FC8B64FBA88166A53 /* Sources */,
+				6D2379467A194E3BA8FE0CD1 /* Frameworks */,
+				0765950DB6C84B599B082FEA /* Compile Widget Assets */,
+				1E406881F609B68B019E3124 /* [CP] Copy Pods Resources */,
 			);
 			buildRules = (
 			);
@@ -351,7 +351,7 @@
 			);
 			name = ExpoWidgetsTarget;
 			productName = ExpoWidgetsTarget;
-			productReference = 8CF9B02B1A2040C9BEC533AA /* ExpoWidgetsTarget.appex */;
+			productReference = 74EC2A2B81F14DFB9402E3F3 /* ExpoWidgetsTarget.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
@@ -365,12 +365,12 @@
 					13B07F861A680F5B00A75B9A = {
 						LastSwiftMigration = 1250;
 					};
-					2BCA2CBBB5424FA488AE10E5 = {
+					4C42175BE87A49A0BEB83489 = {
 						CreatedOnToolsVersion = 15.1;
 						LastSwiftMigration = 1250;
 						ProvisioningStyle = Automatic;
 					};
-					77F3C429CE354E2AA0847A2D = {
+					AC9099A7C42B4185BA52FBC0 = {
 						LastSwiftMigration = 1250;
 					};
 				};
@@ -389,8 +389,8 @@
 			projectRoot = "";
 			targets = (
 				13B07F861A680F5B00A75B9A /* TritonAIHarnessPreview */,
-				77F3C429CE354E2AA0847A2D /* ExpoWidgetsTarget */,
-				2BCA2CBBB5424FA488AE10E5 /* expo-sharing-extension */,
+				AC9099A7C42B4185BA52FBC0 /* ExpoWidgetsTarget */,
+				4C42175BE87A49A0BEB83489 /* expo-sharing-extension */,
 			);
 		};
 /* End PBXProject section */
@@ -403,15 +403,15 @@
 				BB2F792D24A3F905000567C9 /* Expo.plist in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				3E461D99554A48A4959DE609 /* SplashScreen.storyboard in Resources */,
-				6F12B47A79164FAB988F74BF /* tritonai-app-icon.icon in Resources */,
-				50CF678E766243908A484F64 /* DMSans_400Regular.ttf in Resources */,
-				6A3796C555DD4A02B360B4EB /* DMSans_500Medium.ttf in Resources */,
-				7EAFB7A71CCF408DAFF9B796 /* DMSans_700Bold.ttf in Resources */,
-				35CF6CD443550DF557C38F33 /* PrivacyInfo.xcprivacy in Resources */,
+				CA719F2BF9D740C491B905C4 /* tritonai-app-icon.icon in Resources */,
+				65E1A59D9F9E4C98B2D3C546 /* DMSans_400Regular.ttf in Resources */,
+				E840526CC19C49A991F1984F /* DMSans_500Medium.ttf in Resources */,
+				67E40551983F4900BDABB861 /* DMSans_700Bold.ttf in Resources */,
+				01F6725D718C26D4047199E3 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		B663776DEFB347E2944F8876 /* Resources */ = {
+		405B95AA91CD4D3195041285 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -438,6 +438,21 @@
 			shellPath = /bin/sh;
 			shellScript = "if [[ -f \"$SRCROOT/.xcode.env\" ]]; then\n  source \"$SRCROOT/.xcode.env\"\nfi\nif [[ -f \"$SRCROOT/.xcode.env.local\" ]]; then\n  source \"$SRCROOT/.xcode.env.local\"\nfi\n\n# The project root by default is one level up from the ios directory\nexport PROJECT_ROOT=\"$PROJECT_DIR\"/..\n\nif [[ \"$CONFIGURATION\" = *Debug* ]]; then\n  export SKIP_BUNDLING=1\nfi\nif [[ -z \"$ENTRY_FILE\" ]]; then\n  # Set the entry JS file using the bundler's entry resolution.\n  export ENTRY_FILE=\"$(\"$NODE_BINARY\" -e \"require('expo/scripts/resolveAppEntry')\" \"$PROJECT_ROOT\" ios absolute | tail -n 1)\"\nfi\n\nif [[ -z \"$CLI_PATH\" ]]; then\n  # Use Expo CLI\n  export CLI_PATH=\"$(\"$NODE_BINARY\" --print \"require.resolve('@expo/cli', { paths: [require.resolve('expo/package.json')] })\")\"\nfi\nif [[ -z \"$BUNDLE_COMMAND\" ]]; then\n  # Default Expo CLI command for bundling\n  export BUNDLE_COMMAND=\"export:embed\"\nfi\n\n# Source .xcode.env.updates if it exists to allow\n# SKIP_BUNDLING to be unset if needed\nif [[ -f \"$SRCROOT/.xcode.env.updates\" ]]; then\n  source \"$SRCROOT/.xcode.env.updates\"\nfi\n# Source local changes to allow overrides\n# if needed\nif [[ -f \"$SRCROOT/.xcode.env.local\" ]]; then\n  source \"$SRCROOT/.xcode.env.local\"\nfi\n\n\"`\"$NODE_BINARY\" --print \"require('path').dirname(require.resolve('react-native/package.json')) + '/scripts/react-native-xcode.sh'\"`\"\n\n";
 		};
+		0765950DB6C84B599B082FEA /* Compile Widget Assets */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Compile Widget Assets";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\nCATALOG=\"${SRCROOT}/ExpoWidgetsTarget/Assets.xcassets\"\nif [ ! -d \"$CATALOG\" ]; then\n  echo \"error: widget asset catalog not found at $CATALOG (expo-widgets wiped it? check plugin ordering in app.config.ts)\"\n  exit 1\nfi\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\nmkdir -p \"$DEST\"\nxcrun actool \"$CATALOG\" --compile \"$DEST\" --platform \"${PLATFORM_NAME}\" --minimum-deployment-target \"${IPHONEOS_DEPLOYMENT_TARGET:-16.0}\" --output-format human-readable-text";
+		};
 		08A4A3CD28434E44B6B9DE2E /* [CP] Check Pods Manifest.lock */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
@@ -460,22 +475,31 @@
 			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
 			showEnvVarsInLog = 0;
 		};
-		08E92F93CDE6495CAB889430 /* Compile Widget Assets */ = {
+		1E406881F609B68B019E3124 /* [CP] Copy Pods Resources */ = {
 			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			inputPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-ExpoWidgetsTarget/Pods-ExpoWidgetsTarget-resources.sh",
+				"${PODS_CONFIGURATION_BUILD_DIR}/ExpoWidgets/ExpoWidgets.bundle",
+				"${PODS_CONFIGURATION_BUILD_DIR}/GoogleUtilities/GoogleUtilities_Privacy.bundle",
+				"${PODS_CONFIGURATION_BUILD_DIR}/React-cxxreact/React-cxxreact_privacy.bundle",
+				"${PODS_CONFIGURATION_BUILD_DIR}/React-timing/React-timing_privacy.bundle",
 			);
-			name = "Compile Widget Assets";
+			name = "[CP] Copy Pods Resources";
 			outputPaths = (
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/ExpoWidgets.bundle",
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleUtilities_Privacy.bundle",
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/React-cxxreact_privacy.bundle",
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/React-timing_privacy.bundle",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -e\nCATALOG=\"${SRCROOT}/ExpoWidgetsTarget/Assets.xcassets\"\nif [ ! -d \"$CATALOG\" ]; then\n  echo \"error: widget asset catalog not found at $CATALOG (expo-widgets wiped it? check plugin ordering in app.config.ts)\"\n  exit 1\nfi\nDEST=\"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}\"\nmkdir -p \"$DEST\"\nxcrun actool \"$CATALOG\" --compile \"$DEST\" --platform \"${PLATFORM_NAME}\" --minimum-deployment-target \"${IPHONEOS_DEPLOYMENT_TARGET:-16.0}\" --output-format human-readable-text";
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-ExpoWidgetsTarget/Pods-ExpoWidgetsTarget-resources.sh\"\n";
+			showEnvVarsInLog = 0;
 		};
-		220F20C430D92A97B17BB7BD /* [CP] Check Pods Manifest.lock */ = {
+		6C5F498FFF172F071C19DEC0 /* [CP] Check Pods Manifest.lock */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -496,30 +520,6 @@
 			shellPath = /bin/sh;
 			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
 			showEnvVarsInLog = 0;
-		};
-		4EC0324A44FA084DF1A754C4 /* [Expo] Configure project */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-				"$(SRCROOT)/.xcode.env",
-				"$(SRCROOT)/.xcode.env.local",
-				"$(SRCROOT)/TritonAIHarnessPreview/TritonAIHarnessPreview.entitlements",
-				"$(SRCROOT)/Pods/Target Support Files/Pods-TritonAIHarnessPreview/expo-configure-project.sh",
-			);
-			name = "[Expo] Configure project";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-				"$(SRCROOT)/Pods/Target Support Files/Pods-TritonAIHarnessPreview/ExpoModulesProvider.swift",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "# This script configures Expo modules and generates the modules provider file.\nbash -l -c \"./Pods/Target\\ Support\\ Files/Pods-TritonAIHarnessPreview/expo-configure-project.sh\"\n";
 		};
 		800E24972A6A228C8D4807E9 /* [CP] Copy Pods Resources */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -579,7 +579,69 @@
 			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-TritonAIHarnessPreview/Pods-TritonAIHarnessPreview-resources.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
-		94EBD87EE2C21DFF64CD9A55 /* [CP] Embed Pods Frameworks */ = {
+		830DD9555CF9F97E160075B6 /* [Expo] Configure project */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/.xcode.env",
+				"$(SRCROOT)/.xcode.env.local",
+				"$(SRCROOT)/ExpoWidgetsTarget/ExpoWidgetsTarget.entitlements",
+				"$(SRCROOT)/Pods/Target Support Files/Pods-ExpoWidgetsTarget/expo-configure-project.sh",
+			);
+			name = "[Expo] Configure project";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(SRCROOT)/Pods/Target Support Files/Pods-ExpoWidgetsTarget/ExpoModulesProvider.swift",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# This script configures Expo modules and generates the modules provider file.\nbash -l -c \"./Pods/Target\\ Support\\ Files/Pods-ExpoWidgetsTarget/expo-configure-project.sh\"\n";
+		};
+		909E15830F1010BFC01A2D4A /* [Expo] Configure project */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/.xcode.env",
+				"$(SRCROOT)/.xcode.env.local",
+				"$(SRCROOT)/TritonAIHarnessPreview/TritonAIHarnessPreview.entitlements",
+				"$(SRCROOT)/Pods/Target Support Files/Pods-TritonAIHarnessPreview/expo-configure-project.sh",
+			);
+			name = "[Expo] Configure project";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(SRCROOT)/Pods/Target Support Files/Pods-TritonAIHarnessPreview/ExpoModulesProvider.swift",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# This script configures Expo modules and generates the modules provider file.\nbash -l -c \"./Pods/Target\\ Support\\ Files/Pods-TritonAIHarnessPreview/expo-configure-project.sh\"\n";
+		};
+		A44911B627404A209AD7CE8F /* [Expo Dev Launcher] Strip Local Network Keys for Release */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "[Expo Dev Launcher] Strip Local Network Keys for Release";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# Strip dev-launcher-specific local network permission keys from release builds.\n# This only removes _expo._tcp Bonjour services and the dev-launcher usage description.\n# Other Bonjour services and custom descriptions are preserved for production use.\n#\n# Detect debug builds via the DEBUG compile condition rather than the configuration name,\n# so custom debug configurations (e.g. \"Dev\", \"Staging\") that define DEBUG keep the keys.\ncase \" $SWIFT_ACTIVE_COMPILATION_CONDITIONS \" in\n  *\" DEBUG \"*) IS_DEBUG_BUILD=1 ;;\n  *) IS_DEBUG_BUILD=0 ;;\nesac\n\nif [ \"$IS_DEBUG_BUILD\" != \"1\" ]; then\n  PLIST_PATH=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\n  if [ -f \"$PLIST_PATH\" ]; then\n    # Check if NSBonjourServices exists\n    if /usr/libexec/PlistBuddy -c \"Print :NSBonjourServices\" \"$PLIST_PATH\" >/dev/null 2>&1; then\n      # Get the count of services\n      COUNT=$(/usr/libexec/PlistBuddy -c \"Print :NSBonjourServices\" \"$PLIST_PATH\" 2>/dev/null | grep \"^    \" | wc -l | tr -d ' ')\n\n      # Remove _expo._tcp\n      for ((i=COUNT-1; i>=0; i--)); do\n        SERVICE=$(/usr/libexec/PlistBuddy -c \"Print :NSBonjourServices:$i\" \"$PLIST_PATH\" 2>/dev/null || echo \"\")\n        if echo \"$SERVICE\" | grep -q \"_expo._tcp\"; then\n          /usr/libexec/PlistBuddy -c \"Delete :NSBonjourServices:$i\" \"$PLIST_PATH\" 2>/dev/null || true\n        fi\n      done\n\n      # If the array is now empty, remove it entirely\n      REMAINING=$(/usr/libexec/PlistBuddy -c \"Print :NSBonjourServices\" \"$PLIST_PATH\" 2>/dev/null | grep \"^    \" | wc -l | tr -d ' ')\n      if [ \"$REMAINING\" -eq \"0\" ]; then\n        /usr/libexec/PlistBuddy -c \"Delete :NSBonjourServices\" \"$PLIST_PATH\" 2>/dev/null || true\n      fi\n    fi\n\n    # Only delete the description if it matches the dev-launcher default text\n    DESC=$(/usr/libexec/PlistBuddy -c \"Print :NSLocalNetworkUsageDescription\" \"$PLIST_PATH\" 2>/dev/null || echo \"\")\n    if echo \"$DESC\" | grep -q \"Expo Dev Launcher\"; then\n      /usr/libexec/PlistBuddy -c \"Delete :NSLocalNetworkUsageDescription\" \"$PLIST_PATH\" 2>/dev/null || true\n    fi\n  fi\nfi\n";
+		};
+		E43739AEAAB9D8F5EA935632 /* [CP] Embed Pods Frameworks */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -631,140 +693,55 @@
 			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-TritonAIHarnessPreview/Pods-TritonAIHarnessPreview-frameworks.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
-		98161329B0C14A47B2CF56E9 /* [Expo Dev Launcher] Strip Local Network Keys for Release */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputPaths = (
-			);
-			name = "[Expo Dev Launcher] Strip Local Network Keys for Release";
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "# Strip dev-launcher-specific local network permission keys from release builds.\n# This only removes _expo._tcp Bonjour services and the dev-launcher usage description.\n# Other Bonjour services and custom descriptions are preserved for production use.\n#\n# Detect debug builds via the DEBUG compile condition rather than the configuration name,\n# so custom debug configurations (e.g. \"Dev\", \"Staging\") that define DEBUG keep the keys.\ncase \" $SWIFT_ACTIVE_COMPILATION_CONDITIONS \" in\n  *\" DEBUG \"*) IS_DEBUG_BUILD=1 ;;\n  *) IS_DEBUG_BUILD=0 ;;\nesac\n\nif [ \"$IS_DEBUG_BUILD\" != \"1\" ]; then\n  PLIST_PATH=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\n  if [ -f \"$PLIST_PATH\" ]; then\n    # Check if NSBonjourServices exists\n    if /usr/libexec/PlistBuddy -c \"Print :NSBonjourServices\" \"$PLIST_PATH\" >/dev/null 2>&1; then\n      # Get the count of services\n      COUNT=$(/usr/libexec/PlistBuddy -c \"Print :NSBonjourServices\" \"$PLIST_PATH\" 2>/dev/null | grep \"^    \" | wc -l | tr -d ' ')\n\n      # Remove _expo._tcp\n      for ((i=COUNT-1; i>=0; i--)); do\n        SERVICE=$(/usr/libexec/PlistBuddy -c \"Print :NSBonjourServices:$i\" \"$PLIST_PATH\" 2>/dev/null || echo \"\")\n        if echo \"$SERVICE\" | grep -q \"_expo._tcp\"; then\n          /usr/libexec/PlistBuddy -c \"Delete :NSBonjourServices:$i\" \"$PLIST_PATH\" 2>/dev/null || true\n        fi\n      done\n\n      # If the array is now empty, remove it entirely\n      REMAINING=$(/usr/libexec/PlistBuddy -c \"Print :NSBonjourServices\" \"$PLIST_PATH\" 2>/dev/null | grep \"^    \" | wc -l | tr -d ' ')\n      if [ \"$REMAINING\" -eq \"0\" ]; then\n        /usr/libexec/PlistBuddy -c \"Delete :NSBonjourServices\" \"$PLIST_PATH\" 2>/dev/null || true\n      fi\n    fi\n\n    # Only delete the description if it matches the dev-launcher default text\n    DESC=$(/usr/libexec/PlistBuddy -c \"Print :NSLocalNetworkUsageDescription\" \"$PLIST_PATH\" 2>/dev/null || echo \"\")\n    if echo \"$DESC\" | grep -q \"Expo Dev Launcher\"; then\n      /usr/libexec/PlistBuddy -c \"Delete :NSLocalNetworkUsageDescription\" \"$PLIST_PATH\" 2>/dev/null || true\n    fi\n  fi\nfi\n";
-		};
-		99E66BA9B638692C330EDA28 /* [Expo] Configure project */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-				"$(SRCROOT)/.xcode.env",
-				"$(SRCROOT)/.xcode.env.local",
-				"$(SRCROOT)/ExpoWidgetsTarget/ExpoWidgetsTarget.entitlements",
-				"$(SRCROOT)/Pods/Target Support Files/Pods-ExpoWidgetsTarget/expo-configure-project.sh",
-			);
-			name = "[Expo] Configure project";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-				"$(SRCROOT)/Pods/Target Support Files/Pods-ExpoWidgetsTarget/ExpoModulesProvider.swift",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "# This script configures Expo modules and generates the modules provider file.\nbash -l -c \"./Pods/Target\\ Support\\ Files/Pods-ExpoWidgetsTarget/expo-configure-project.sh\"\n";
-		};
-		E0E60AD3686924053D187C93 /* [CP] Copy Pods Resources */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-ExpoWidgetsTarget/Pods-ExpoWidgetsTarget-resources.sh",
-				"${PODS_CONFIGURATION_BUILD_DIR}/ExpoWidgets/ExpoWidgets.bundle",
-				"${PODS_CONFIGURATION_BUILD_DIR}/GoogleUtilities/GoogleUtilities_Privacy.bundle",
-				"${PODS_CONFIGURATION_BUILD_DIR}/React-cxxreact/React-cxxreact_privacy.bundle",
-				"${PODS_CONFIGURATION_BUILD_DIR}/React-timing/React-timing_privacy.bundle",
-			);
-			name = "[CP] Copy Pods Resources";
-			outputPaths = (
-				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/ExpoWidgets.bundle",
-				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/GoogleUtilities_Privacy.bundle",
-				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/React-cxxreact_privacy.bundle",
-				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/React-timing_privacy.bundle",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-ExpoWidgetsTarget/Pods-ExpoWidgetsTarget-resources.sh\"\n";
-			showEnvVarsInLog = 0;
-		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		0E4FE43FC8B64FBA88166A53 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				925CCB1B78CC4843B9650EFD /* index.swift in Sources */,
+				BA244EBADAC847CB9C1D8850 /* SubscriptionUsage.swift in Sources */,
+				69EDC74BA3BA41528CB1369B /* AgentActivity.swift in Sources */,
+				B33CE97FABC7607BB2CE0EF6 /* ExpoModulesProvider.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		13B07F871A680F5B00A75B9A /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				F11748422D0307B40044C1D9 /* AppDelegate.swift in Sources */,
 				F11748442D0307B40044C1D9 /* SceneDelegate.swift in Sources */,
-				EA83A419A62380750AE8F3C4 /* ExpoModulesProvider.swift in Sources */,
+				4B53AB8C116B41EEA9AB9584 /* ExpoModulesProvider.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		3BD95B008ACC455EAADE96AB /* Sources */ = {
+		975369D0D4C748E5AA85F413 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				DF57A0C6622F45FF90C1FD71 /* index.swift in Sources */,
-				2B0DE2D4C67742D0A6B3AA92 /* SubscriptionUsage.swift in Sources */,
-				F25AFED8A5064154A2460B32 /* AgentActivity.swift in Sources */,
-				84CC2DD5059F197F9E3AB66B /* ExpoModulesProvider.swift in Sources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-		FC2098708DCE41779C75944D /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				DDF36099323A42599C6F40C9 /* ShareIntoViewController.swift in Sources */,
-				4731059F8AAB47BEA5515A5E /* Constants.swift in Sources */,
-				EB34213639CD4B2AB2BFD1D0 /* ShareIntoFileStore.swift in Sources */,
-				41BF78DBFC5C484AB2141D68 /* ShareProtocol.swift in Sources */,
+				5FC1D2FABAE7495E88152B1A /* ShareIntoViewController.swift in Sources */,
+				E5DC946C875E42AE9D90E107 /* Constants.swift in Sources */,
+				A38E0DC65CBB47888FD0A21E /* ShareIntoFileStore.swift in Sources */,
+				FDFEA927079148878C8E7D81 /* ShareProtocol.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
-		723BF019AFC345F3AC6B7FC4 /* PBXTargetDependency */ = {
+		44AE20DBB48942AA82874FF3 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 77F3C429CE354E2AA0847A2D /* ExpoWidgetsTarget */;
-			targetProxy = 7CF2E3131E484F93BB1D16C6 /* PBXContainerItemProxy */;
+			target = AC9099A7C42B4185BA52FBC0 /* ExpoWidgetsTarget */;
+			targetProxy = 66B0D118F5004C25A95262DB /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		0858143BED6B40DCB81A7B5B /* Release */ = {
-			isa = XCBuildConfiguration;
-			baseConfigurationReference = 6F009FFC932003F13971F277 /* Pods-ExpoWidgetsTarget.release.xcconfig */;
-			buildSettings = {
-				APPLICATION_EXTENSION_API_ONLY = YES;
-				CODE_SIGN_ENTITLEMENTS = ExpoWidgetsTarget/ExpoWidgetsTarget.entitlements;
-				CURRENT_PROJECT_VERSION = 2;
-				DEVELOPMENT_TEAM = G789749RTK;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = ExpoWidgetsTarget/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = ExpoWidgetsTarget;
-				INFOPLIST_KEY_NSHumanReadableCopyright = "";
-				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
-				MARKETING_VERSION = 2.4.0;
-				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
-				PRODUCT_BUNDLE_IDENTIFIER = edu.ucsd.tritonai.harness.preview.widgets;
-				PRODUCT_NAME = "$(TARGET_NAME)";
-				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = "1,2";
-			};
-			name = Release;
-		};
 		13B07F941A680F5B00A75B9A /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = EFB89B3832B694B0F962B489 /* Pods-TritonAIHarnessPreview.debug.xcconfig */;
+			baseConfigurationReference = 7BB1DED994572811F823B422 /* Pods-TritonAIHarnessPreview.debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "tritonai-app-icon";
 				CLANG_ENABLE_MODULES = YES;
@@ -802,7 +779,7 @@
 		};
 		13B07F951A680F5B00A75B9A /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = E83AF85460663DB43F4E517C /* Pods-TritonAIHarnessPreview.release.xcconfig */;
+			baseConfigurationReference = FD53424DA6BEA0962B60DE4C /* Pods-TritonAIHarnessPreview.release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "tritonai-app-icon";
 				CLANG_ENABLE_MODULES = YES;
@@ -832,7 +809,7 @@
 			};
 			name = Release;
 		};
-		34AB1011B7EE407398E881FD /* Debug */ = {
+		5C7BF2AC2F324199AF50C4BF /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -872,9 +849,9 @@
 			};
 			name = Debug;
 		};
-		554B73B2E2E24A3B9FFB2F3B /* Debug */ = {
+		63E65251114A422C9CE9BC8D /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 94F63A4D32C65D7BFF0CC46F /* Pods-ExpoWidgetsTarget.debug.xcconfig */;
+			baseConfigurationReference = C203497DE807518A5C8962DD /* Pods-ExpoWidgetsTarget.debug.xcconfig */;
 			buildSettings = {
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = ExpoWidgetsTarget/ExpoWidgetsTarget.entitlements;
@@ -1029,7 +1006,30 @@
 			};
 			name = Release;
 		};
-		E09685B7ABD24A25BCC6B0C2 /* Release */ = {
+		D6F06CD831E64BEE946C6BAB /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F78E80973CFF005C1D6DE133 /* Pods-ExpoWidgetsTarget.release.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = ExpoWidgetsTarget/ExpoWidgetsTarget.entitlements;
+				CURRENT_PROJECT_VERSION = 2;
+				DEVELOPMENT_TEAM = G789749RTK;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ExpoWidgetsTarget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = ExpoWidgetsTarget;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
+				MARKETING_VERSION = 2.4.0;
+				OTHER_SWIFT_FLAGS = "$(inherited) -D EXPO_CONFIGURATION_RELEASE";
+				PRODUCT_BUNDLE_IDENTIFIER = edu.ucsd.tritonai.harness.preview.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		D798647BB3364A7897864908 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -1071,15 +1071,6 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		0E7975E1FC2747E6A90CA5AE /* Build configuration list for PBXNativeTarget "expo-sharing-extension" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				34AB1011B7EE407398E881FD /* Debug */,
-				E09685B7ABD24A25BCC6B0C2 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Release;
-		};
 		13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "TritonAIHarnessPreview" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -1089,11 +1080,11 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		7D8E71047634430C8E593789 /* Build configuration list for PBXNativeTarget "ExpoWidgetsTarget" */ = {
+		214B91584EAB49F090CB950A /* Build configuration list for PBXNativeTarget "expo-sharing-extension" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				554B73B2E2E24A3B9FFB2F3B /* Debug */,
-				0858143BED6B40DCB81A7B5B /* Release */,
+				5C7BF2AC2F324199AF50C4BF /* Debug */,
+				D798647BB3364A7897864908 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -1103,6 +1094,15 @@
 			buildConfigurations = (
 				83CBBA201A601CBA00E9B192 /* Debug */,
 				83CBBA211A601CBA00E9B192 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		FCCE149BBA9143C8ABBB4D61 /* Build configuration list for PBXNativeTarget "ExpoWidgetsTarget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				63E65251114A422C9CE9BC8D /* Debug */,
+				D6F06CD831E64BEE946C6BAB /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

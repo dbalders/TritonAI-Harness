@@ -286,6 +286,7 @@ function makeFakeCodexBinary(dir: string, input: FakeCodexInput) {
         "  const model = catalog.models[0];",
         '  if (model.shell_type !== "disabled" || model.apply_patch_tool_type !== null || model.experimental_supported_tools.length !== 0 || model.supports_search_tool !== false) fail("unsafe model tools", 14);',
         '  if (model.base_instructions.includes("PRIVATE CATALOG INSTRUCTIONS")) fail("catalog instructions reached Help", 15);',
+        '  if (!originalArgs.includes(" --disable shell_tool ") || !originalArgs.includes(" --enable skip_host_skill_discovery ") || originalArgs.includes("features.shell_tool=")) fail("unsafe Help feature flags", 15);',
         '  if (!originalArgs.includes(\' default_permissions="help" \') || originalArgs.includes(\'"write"\')) fail("unsafe Help profile", 16);',
         '  if (originalArgs.includes("model_provider=tritonai") && originalArgs.includes("model_provider=openai_token_sharing")) fail("managed provider was replaced", 17);',
         "}",
