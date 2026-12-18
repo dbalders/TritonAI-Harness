@@ -17,12 +17,12 @@ export async function finalizeManagedPluginProof(options: {
   readonly artifactPath: string;
   readonly outputDir: string;
 }): Promise<string> {
-  const extension = { mac: ".dmg", win: ".exe", linux: ".AppImage" }[options.platform];
+  const extension = { mac: ".dmg", win: ".exe", linux: ".deb" }[options.platform];
   const artifactPath = NodePath.resolve(options.artifactPath);
   const artifactName = NodePath.basename(artifactPath);
   const suffix =
     options.platform === "linux" && options.arch === "x64"
-      ? "-x86_64.AppImage"
+      ? "-amd64.deb"
       : `-${options.arch}${extension}`;
   if (!artifactName.endsWith(suffix)) {
     throw new Error(
@@ -52,8 +52,14 @@ export async function finalizeManagedPluginProof(options: {
   }
   const artifacts = [artifactPath];
   if (options.platform === "linux") {
-    const debArch = options.arch === "x64" ? "amd64" : options.arch;
-    artifacts.push(artifactPath.slice(0, -suffix.length) + `-${debArch}.deb`);
+    const imageArch = options.arch === "x64" ? "x86_64" : options.arch;
+    const channel = artifactName.includes("-nightly.") ? "Nightly-" : "";
+    artifacts.push(
+      NodePath.join(
+        NodePath.dirname(artifactPath),
+        `TritonAI-Harness-${channel}${imageArch}.AppImage`,
+      ),
+    );
   }
   const proof = await bindManagedPluginCompositionToArtifacts(composition, artifacts);
   const temporary = `${outputPath}.${process.pid}.tmp`;

@@ -26,8 +26,11 @@ export interface ProcessRunInput {
   readonly stdin?: string | undefined;
   /** Receives every stdout chunk, including bytes beyond the buffered output limit. */
   readonly onStdoutChunk?: ((chunk: Uint8Array) => void) | undefined;
-  /** Record ownership before starting process I/O. */
-  readonly onSpawn?: ((pid: number) => Effect.Effect<void>) | undefined;
+  /**
+   * Runs after a successful spawn, before cancellation can interrupt acquisition. An Effect
+   * result (such as recording process ownership) completes before process I/O starts.
+   */
+  readonly onSpawn?: ((pid: number) => void | Effect.Effect<void>) | undefined;
   readonly maxOutputBytes?: number | undefined;
   readonly outputMode?: "error" | "truncate" | undefined;
   readonly truncatedMarker?: string | undefined;
@@ -292,7 +295,7 @@ const runProcessCore = Effect.fn("processRunner.runProcessCore")(function* (
       cause,
     });
 
-  const child = yield* spawner
+  const spawn = spawner
     .spawn(
       ChildProcess.make(spawnCommand.command, spawnCommand.args, {
         ...((input.spawnCwd ?? input.cwd) ? { cwd: input.spawnCwd ?? input.cwd } : {}),
@@ -311,8 +314,19 @@ const runProcessCore = Effect.fn("processRunner.runProcessCore")(function* (
       // Synchronous spawn throws arrive as defects; recover them too so callers see typed spawn failures.
       Effect.catchDefect((cause) => Effect.fail(toSpawnError(cause))),
     );
+  const onSpawn = input.onSpawn;
+  const child = yield* onSpawn === undefined
+    ? spawn
+    : spawn.pipe(
+        Effect.tap((spawned) =>
+          Effect.suspend(() => {
+            const recorded = onSpawn(Number(spawned.pid));
+            return Effect.isEffect(recorded) ? recorded : Effect.void;
+          }),
+        ),
+        Effect.uninterruptible,
+      );
 
-  if (input.onSpawn) yield* input.onSpawn(Number(child.pid));
   const stdin = input.stdin;
   const onStdoutChunk = input.onStdoutChunk;
   const writeStdin =

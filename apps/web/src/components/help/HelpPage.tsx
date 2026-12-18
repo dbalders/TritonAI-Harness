@@ -319,7 +319,8 @@ function HelpSession({
       </WorkspacePageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <WorkspacePageContainer width="expanded">
-          <div className="flex flex-wrap items-start justify-between gap-4">
+          {/* Actions sit under the description: persistent toasts cover the top-right corner. */}
+          <div className="flex flex-col items-start gap-4">
             <div className="space-y-1.5">
               <h1 className="text-xl font-semibold tracking-tight">Help</h1>
               <p className="text-sm leading-6 text-muted-foreground">

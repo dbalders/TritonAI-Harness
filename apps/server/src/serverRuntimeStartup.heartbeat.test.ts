@@ -57,8 +57,10 @@ it.layer(NodeSqliteClient.layer({ filename: ":memory:" }))("startup heartbeat", 
                 record: (event, properties) =>
                   Effect.sync(() => {
                     recorded.push({ event, properties });
+                    return true;
                   }),
                 flush: Effect.void,
+                recordOwners: () => Effect.void,
               }),
             ),
           ),

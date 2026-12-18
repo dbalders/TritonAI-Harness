@@ -36,6 +36,9 @@ The Codex engine installation remains shared. Updating it affects the apps that 
 TritonAI Harness keeps Codex's planning tool enabled when starting the engine, including after
 engine updates. You do not need to change your Codex configuration to keep planning available.
 
+If provider status checks time out on a slower machine, set `T3CODE_CODEX_PROBE_TIMEOUT_MS=60000`
+in the server environment and restart. See [Provider check timeouts](./install.md#provider-check-timeouts).
+
 ## Subagents
 
 TritonAI models can delegate work to up to five subagents per parent thread. Open the
@@ -163,6 +166,25 @@ When Codex stops on a usage limit, the thread names the window that ran out and
 when it resets, when Codex reports them. Send the message again after the reset. On a workspace plan the
 message also says whether your workspace owner needs to add credits or raise the
 spend limit to continue sooner.
+
+## More Codex Options
+
+- **Image generation**: Supported when your Codex version, model, and account allow it. If it is
+  disabled in Codex config, add `-c features.image_generation=true` to the instance's
+  **Launch arguments** (applies to new sessions).
+- **MCP OAuth sign-in**: Click **Sign in** on the thread notice, approve in your browser, and paste
+  the final redirect URL into **Finish sign-in** (requires provider management permission).
+- **Cyber Access**: Models with cyber access programs show a **Cyber Access** option (`Standard` or
+  `Daybreak`, initialized from `daybreak = true` in `config.toml`).
+
+## OpenAI Chrome Extension
+
+Codex can use your signed-in Chrome profile through
+[OpenAI's Chrome extension](https://learn.chatgpt.com/docs/chrome-extension). The extension must be
+enabled in that Chrome profile on the machine running the environment, and agent browser access
+must be on for the thread's project (see [Settings and project overrides](./project-settings.md#scope-and-inheritance)).
+A remote client uses the browser on the environment's machine. TritonAI Harness's built-in preview
+browser keeps its own separate session.
 
 ## Send feedback to OpenAI
 

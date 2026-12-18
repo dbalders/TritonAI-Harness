@@ -1,4 +1,8 @@
-import { describeComputerUseReadiness, type DesktopComputerUseState } from "@t3tools/contracts";
+import {
+  describeComputerUseReadiness,
+  type AgentFeedbackMode,
+  type DesktopComputerUseState,
+} from "@t3tools/contracts";
 import type { V2TurnStartParams__AdditionalContextEntry } from "effect-codex-app-server/schema";
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 
@@ -49,6 +53,7 @@ const toolInstructions = (availability: boolean | T3CodeToolAvailability): strin
 };
 
 export interface CodexRuntimeInfo {
+  readonly agentFeedback?: AgentFeedbackMode;
   readonly model: string;
   readonly modelName?: string | undefined;
   readonly reasoningEffort?: string | undefined;

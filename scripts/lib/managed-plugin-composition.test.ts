@@ -295,17 +295,17 @@ describe("managed plugin release composition", () => {
     const targets = [
       { platform: "mac" as const, arch: "arm64", extension: "dmg" },
       { platform: "win" as const, arch: "x64", extension: "exe" },
-      { platform: "linux" as const, arch: "x64", extension: "AppImage" },
+      { platform: "linux" as const, arch: "x64", extension: "deb" },
     ];
 
     for (const target of targets) {
       const artifactPath = NodePath.join(
         outputDir,
-        `TritonAI-Harness-0.3.0-${target.platform === "linux" ? "x86_64" : target.arch}.${target.extension}`,
+        `TritonAI-Harness-0.3.0-${target.platform === "linux" ? "amd64" : target.arch}.${target.extension}`,
       );
       const files = [artifactPath];
       if (target.platform === "linux")
-        files.unshift(artifactPath.replace(/x86_64\.AppImage$/, "amd64.deb"));
+        files.push(NodePath.join(outputDir, "TritonAI-Harness-x86_64.AppImage"));
       for (const file of files)
         NodeFS.writeFileSync(file, `final ${NodePath.basename(file)} bytes`);
       NodeFS.writeFileSync(
@@ -343,7 +343,7 @@ describe("managed plugin release composition", () => {
       ).toBe(false);
 
       NodeFS.appendFileSync(artifactPath, "\npost-proof mutation");
-      expect(proof.artifacts.at(-1)?.sha512).not.toBe(sha512(artifactPath));
+      expect(proof.artifacts[0]?.sha512).not.toBe(sha512(artifactPath));
     }
 
     expect(managedPluginProofFileName("mac", "arm64")).not.toBe(

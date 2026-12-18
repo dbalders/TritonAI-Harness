@@ -15,7 +15,7 @@ function fixture(t) {
     win = `TritonAI-Harness-${version}-x64`;
   const linux = [
     `TritonAI-Harness-${version}-amd64.deb`,
-    `TritonAI-Harness-${version}-x86_64.AppImage`,
+    "TritonAI-Harness-Nightly-x86_64.AppImage",
   ];
   const artifacts = {};
   for (const name of [`${mac}.zip`, `${mac}.dmg`, `${win}.exe`, ...linux]) {

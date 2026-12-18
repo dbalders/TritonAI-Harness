@@ -26,12 +26,10 @@ jobs:
     timeout-minutes: 5
     permissions:
       actions: read
-      contents: read
-      issues: write
       pull-requests: write
     steps:
       - name: Download fingerprint result
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: native-fingerprint-result
           path: ${{ runner.temp }}/native-fingerprint-result
@@ -39,7 +37,7 @@ jobs:
           run-id: ${{ github.event.workflow_run.id }}
 
       - name: Validate result and sync label
-        uses: actions/github-script@v8
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
         env:
           RESULT_PATH: ${{ runner.temp }}/native-fingerprint-result/native-fingerprint-result.json
           ASSOCIATED_PULL_REQUESTS: ${{ toJson(github.event.workflow_run.pull_requests) }}

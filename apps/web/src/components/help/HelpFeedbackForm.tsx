@@ -1,7 +1,8 @@
 import type { HelpContext, HelpMessage } from "@t3tools/contracts";
+import { msg } from "gt-react";
 import { CopyIcon, DownloadIcon, ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
-import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
+import { type ClipboardTarget, writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import { ensureLocalApi } from "../../localApi";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -10,6 +11,12 @@ import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
 import { buildHelpReport } from "./helpReport";
 import { HELP_ISSUE_TRACKER_URL } from "./helpLinks";
+
+const HELP_REPORT_CLIPBOARD_TARGET: ClipboardTarget = {
+  target: "Help report",
+  unavailableMessage: msg("Clipboard API is unavailable while copying the Help report."),
+  failureMessage: msg("Failed to copy the Help report to the clipboard."),
+};
 
 /** Saves the exact report. Kept outside the component: React Compiler skips `finally`. */
 function downloadReport(report: string): boolean {
@@ -59,7 +66,7 @@ export function HelpFeedbackForm({
 
   async function copyReport() {
     try {
-      await writeTextToClipboard(report, "Help report");
+      await writeTextToClipboard(report, HELP_REPORT_CLIPBOARD_TARGET);
       setStatus("Report copied.");
     } catch {
       setStatus("Could not copy. Select the preview text or download the report.");

@@ -3,7 +3,8 @@
 # or requiring a FUSE mount. Neither package may rely on build-time plugin inputs.
 set -euo pipefail
 version=${1:?Expected release version}
-image="$PWD/release/TritonAI-Harness-$version-x86_64.AppImage"
+image="$PWD/release/TritonAI-Harness-x86_64.AppImage"
+if [[ $version == *-nightly.* ]]; then image="$PWD/release/TritonAI-Harness-Nightly-x86_64.AppImage"; fi
 deb="$PWD/release/TritonAI-Harness-$version-amd64.deb"
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
@@ -28,4 +29,4 @@ for executable in "$scratch/squashfs-root/AppRun" "$scratch"/deb/opt/*/"$package
   ' -- "$executable" "$version"
 done
 node scripts/finalize-managed-plugin-proof.ts --platform linux --arch x64 \
-  --artifact "$image" --output-dir release
+  --artifact "$deb" --output-dir release

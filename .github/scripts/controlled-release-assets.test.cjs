@@ -90,10 +90,7 @@ function fixture(t) {
   const version = "0.3.4";
   const mac = `TritonAI-Harness-${version}-arm64`,
     win = `TritonAI-Harness-${version}-x64`;
-  const linux = [
-    `TritonAI-Harness-${version}-amd64.deb`,
-    `TritonAI-Harness-${version}-x86_64.AppImage`,
-  ];
+  const linux = [`TritonAI-Harness-${version}-amd64.deb`, "TritonAI-Harness-x86_64.AppImage"];
   const artifacts = {};
   for (const name of [`${mac}.zip`, `${mac}.dmg`, `${win}.exe`, ...linux]) {
     const bytes = Buffer.from(name);
@@ -143,7 +140,7 @@ test("accepts complete Stable assets but blocks a corrupt updater ZIP", (t) => {
 // regression: #236 fix(desktop): harden macOS updates and release validation
 test("blocks corrupt or missing platform assets", (t) => {
   const f = fixture(t);
-  const image = path.join(f.root, `TritonAI-Harness-${f.version}-x86_64.AppImage`);
+  const image = path.join(f.root, "TritonAI-Harness-x86_64.AppImage");
   const bytes = fs.readFileSync(image);
   fs.writeFileSync(image, Buffer.alloc(bytes.length));
   assert.throws(() => verifyControlledReleaseAssets(f.root, f.version), /checksum differs/);

@@ -11,7 +11,9 @@ import {
   type ServerConfig,
 } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
@@ -273,12 +275,12 @@ describe("Help permissions", () => {
         ] as const) {
           setGrant(ENVIRONMENT, grant(scopes));
           expect(registry.get(atoms.askHelp.permissionAtom(ENVIRONMENT))).toBe(false);
-          const result = yield* Effect.promise(() =>
+          const result = yield* Effect.exit(
             atoms.askHelp.run(registry, { environmentId: ENVIRONMENT, input: INPUT }),
           );
           expect(result._tag).toBe("Failure");
-          if (AsyncResult.isFailure(result)) {
-            expect(Option.getOrThrow(AsyncResult.error(result))).toMatchObject({
+          if (Exit.isFailure(result)) {
+            expect(Cause.squash(result.cause)).toMatchObject({
               _tag: "EnvironmentAuthorizationError",
               requiredPermission: missing,
             });
@@ -287,10 +289,11 @@ describe("Help permissions", () => {
         expect(calls).toEqual([]);
         setGrant(ENVIRONMENT, grant(ALL_SCOPES));
         expect(registry.get(atoms.askHelp.permissionAtom(ENVIRONMENT))).toBe(true);
-        const allowed = yield* Effect.promise(() =>
-          atoms.askHelp.run(registry, { environmentId: ENVIRONMENT, input: INPUT }),
-        );
-        expect(allowed).toMatchObject({ _tag: "Success", value: { context: CONTEXT } });
+        const allowed = yield* atoms.askHelp.run(registry, {
+          environmentId: ENVIRONMENT,
+          input: INPUT,
+        });
+        expect(allowed).toMatchObject({ context: CONTEXT });
         expect(calls).toEqual([
           { environmentId: ENVIRONMENT, method: WS_METHODS.helpAsk, input: INPUT },
         ]);
@@ -307,24 +310,22 @@ describe("Help permissions", () => {
         expect(registry.get(atoms.askHelp.permissionAtom(ENVIRONMENT))).toBe(true);
         expect(registry.get(atoms.askHelp.permissionAtom(OTHER_ENVIRONMENT))).toBe(false);
         expect(registry.get(atoms.askHelp.permissionAtom(null))).toBe(false);
-        const other = yield* Effect.promise(() =>
+        const other = yield* Effect.exit(
           atoms.askHelp.run(registry, { environmentId: OTHER_ENVIRONMENT, input: INPUT }),
         );
         expect(other._tag).toBe("Failure");
         setGrant(ENVIRONMENT, grant(ALL_SCOPES, []));
-        const revoked = yield* Effect.promise(() =>
+        const revoked = yield* Effect.exit(
           atoms.askHelp.run(registry, { environmentId: ENVIRONMENT, input: INPUT }),
         );
         expect(revoked._tag).toBe("Failure");
         expect(calls).toEqual([]);
         setGrant(OTHER_ENVIRONMENT, grant(ALL_SCOPES));
-        const allowed = yield* Effect.promise(() =>
-          atoms.askHelp.run(registry, { environmentId: OTHER_ENVIRONMENT, input: INPUT }),
-        );
-        expect(allowed).toMatchObject({
-          _tag: "Success",
-          value: { context: { environmentId: OTHER_ENVIRONMENT } },
+        const allowed = yield* atoms.askHelp.run(registry, {
+          environmentId: OTHER_ENVIRONMENT,
+          input: INPUT,
         });
+        expect(allowed).toMatchObject({ context: { environmentId: OTHER_ENVIRONMENT } });
         expect(calls).toEqual([
           { environmentId: OTHER_ENVIRONMENT, method: WS_METHODS.helpAsk, input: INPUT },
         ]);
@@ -368,25 +369,23 @@ describe("Help permissions", () => {
             grant([AuthDiagnosticsReadScope, AuthOrchestrationReadScope]),
           );
           expect(registry.get(atoms.askHelp.permissionAtom(ENVIRONMENT))).toBe(true);
-          const denied = yield* Effect.promise(() =>
+          const denied = yield* Effect.exit(
             atoms.askHelp.run(registry, { environmentId: ENVIRONMENT, input: INPUT }),
           );
           expect(denied._tag).toBe("Failure");
-          if (AsyncResult.isFailure(denied)) {
-            expect(Option.getOrThrow(AsyncResult.error(denied))).toMatchObject({
+          if (Exit.isFailure(denied)) {
+            expect(Cause.squash(denied.cause)).toMatchObject({
               _tag: "EnvironmentAuthorizationError",
               requiredPermission: AuthOrchestrationOperateScope,
             });
           }
           expect(calls).toEqual([]);
           setGrant(OTHER_ENVIRONMENT, grant(ALL_SCOPES));
-          const allowed = yield* Effect.promise(() =>
-            atoms.askHelp.run(registry, { environmentId: ENVIRONMENT, input: INPUT }),
-          );
-          expect(allowed).toMatchObject({
-            _tag: "Success",
-            value: { context: { environmentId: OTHER_ENVIRONMENT } },
+          const allowed = yield* atoms.askHelp.run(registry, {
+            environmentId: ENVIRONMENT,
+            input: INPUT,
           });
+          expect(allowed).toMatchObject({ context: { environmentId: OTHER_ENVIRONMENT } });
           expect(calls).toEqual([
             { environmentId: OTHER_ENVIRONMENT, method: WS_METHODS.helpAsk, input: INPUT },
           ]);

@@ -1,5 +1,7 @@
 import { NATIVE_WORKSPACE_COLUMNS_SUPPORTED } from "../native/NativeWorkspaceColumns";
 import Constants from "expo-constants";
+import { TRITONAI_APP_BASE_NAME } from "@t3tools/contracts";
+import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { Platform, View } from "react-native";
 
@@ -24,6 +26,7 @@ export function CompactBrandTitle(
     readonly fit?: boolean;
   } = {},
 ) {
+  const gt = useGT();
   const stageLabel = resolveMobileStageLabel(Constants.expoConfig?.extra?.appVariant);
   const titleOffset = brandTitleOffset();
   const { scale } = useAndroidControlSizing();
@@ -39,7 +42,10 @@ export function CompactBrandTitle(
         props.fit && showStage ? (event) => setFullWidth(event.nativeEvent.layout.width) : undefined
       }
       aria-level={1}
-      accessibilityLabel={props.accessibilityLabel ?? "TritonAI Harness, Threads"}
+      accessibilityLabel={
+        props.accessibilityLabel ??
+        gt("{product}, {title}", { product: TRITONAI_APP_BASE_NAME, title: gt("Threads") })
+      }
       accessible
       role="heading"
       className="flex-row items-center gap-1.5"
@@ -57,7 +63,7 @@ export function CompactBrandTitle(
         numberOfLines={1}
         style={{ fontSize: 17 * scale, letterSpacing: -0.3 * scale }}
       >
-        TritonAI Harness
+        {TRITONAI_APP_BASE_NAME}
       </Text>
       {showStage ? (
         <View
