@@ -612,7 +612,7 @@ export class LinuxDesktopBuildPrerequisitesMissingError extends Schema.TaggedErr
         : []),
       "",
       "For other distributions, see docs/operations/00_development.md#linux-appimage-prerequisites.",
-      "Then rerun `vp run dist:desktop:linux`.",
+      "Then rerun your original build command with the same flags.",
     ].join("\n");
   }
 }
