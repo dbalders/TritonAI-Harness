@@ -45,8 +45,10 @@ import {
 } from "./releaseNotes.ts";
 import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import { compareSemverVersions } from "@t3tools/shared/semver";
+import { resolveAutoUpdaterChannel } from "./updateChannels.ts";
 import {
   createInitialDesktopUpdateState,
+  isDesktopUpdateSignatureError,
   reduceDesktopUpdateStateOnCheckFailure,
   reduceDesktopUpdateStateOnCheckStart,
   reduceDesktopUpdateStateOnDownloadComplete,
@@ -56,6 +58,7 @@ import {
   reduceDesktopUpdateStateOnDownloadStart,
   reduceDesktopUpdateStateOnInstallFailure,
   reduceDesktopUpdateStateOnNoUpdate,
+  reduceDesktopUpdateStateOnSignatureFailure,
   reduceDesktopUpdateStateOnUpdateAvailable,
   resolveNotAppliedInstallVersion,
 } from "./updateMachine.ts";
@@ -590,7 +593,8 @@ export const make = Effect.gen(function* () {
   ) {
     yield* Effect.annotateCurrentSpan({ channel });
     const allowsPrerelease = channel === "nightly";
-    yield* electronUpdater.setChannel(channel);
+    const updaterChannel = resolveAutoUpdaterChannel(channel, environment.platform);
+    yield* electronUpdater.setChannel(updaterChannel);
     yield* electronUpdater.setAllowPrerelease(allowsPrerelease);
     // An older build can lack migrations this one ran. Only a guarded track switch's own check
     // may offer one.
@@ -598,9 +602,16 @@ export const make = Effect.gen(function* () {
     yield* electronUpdater.setFullChangelog(allowsPrerelease);
     yield* logUpdaterInfo("using update channel", {
       channel,
+      updaterChannel,
       allowPrerelease: allowsPrerelease,
       fullChangelog: allowsPrerelease,
     });
+  });
+
+  const clearStagedUpdate = Effect.gen(function* () {
+    yield* Ref.set(downloadedFileRef, Option.none());
+    yield* Ref.set(lastLoggedDownloadMilestoneRef, -1);
+    yield* electronUpdater.setAutoInstallOnAppQuit(false).pipe(Effect.ignore);
   });
 
   // The flag is shared updater state, so callers flip it only while holding a reservation.
@@ -743,13 +754,22 @@ export const make = Effect.gen(function* () {
         ElectronUpdaterDownloadUpdateError: Effect.fn("desktop.updates.handleDownloadFailure")(
           function* (error) {
             const cause = describeUpdateErrorCause(error.cause);
-            yield* updateState((current) =>
-              reduceDesktopUpdateStateOnDownloadFailure(current, `${error.message} ${cause}`),
-            );
+            const signatureFailure = isDesktopUpdateSignatureError(error.cause);
+            if (signatureFailure) {
+              yield* clearStagedUpdate;
+              yield* updateState((current) =>
+                reduceDesktopUpdateStateOnSignatureFailure(current, "download"),
+              );
+            } else {
+              yield* updateState((current) =>
+                reduceDesktopUpdateStateOnDownloadFailure(current, `${error.message} ${cause}`),
+              );
+            }
             yield* logUpdaterError(error.message, {
               errorTag: error._tag,
               cause,
               channel: error.channel,
+              signatureFailure,
             });
             return { accepted: true, completed: false };
           },
@@ -765,14 +785,23 @@ export const make = Effect.gen(function* () {
           return Effect.failCause(cause);
         }
         const error = new DesktopUpdateUnexpectedActionError({ action: "download", cause });
+        const signatureFailure = isDesktopUpdateSignatureError(cause);
         return Effect.gen(function* () {
-          yield* updateState((current) =>
-            reduceDesktopUpdateStateOnDownloadFailure(current, error.message),
-          );
+          if (signatureFailure) {
+            yield* clearStagedUpdate;
+            yield* updateState((current) =>
+              reduceDesktopUpdateStateOnSignatureFailure(current, "download"),
+            );
+          } else {
+            yield* updateState((current) =>
+              reduceDesktopUpdateStateOnDownloadFailure(current, error.message),
+            );
+          }
           yield* logUpdaterError(error.message, {
             errorTag: error._tag,
             cause: describeUpdateErrorCause(error.cause),
             action: error.action,
+            signatureFailure,
           });
           return { accepted: true, completed: false };
         });
@@ -897,6 +926,7 @@ export const make = Effect.gen(function* () {
 
   const recoverFailedInstall = Effect.fn("desktop.updates.recoverFailedInstall")(function* (
     message: string,
+    signatureFailure = false,
   ) {
     const ownsRecovery = yield* Ref.modify(activeUpdateActionRef, (activeAction) =>
       Option.isSome(activeAction) && activeAction.value === "install"
@@ -916,7 +946,14 @@ export const make = Effect.gen(function* () {
         concurrency: "unbounded",
         discard: true,
       }).pipe(Effect.exit);
-      yield* updateState((current) => reduceDesktopUpdateStateOnInstallFailure(current, message));
+      if (signatureFailure) {
+        yield* clearStagedUpdate;
+        yield* updateState((current) =>
+          reduceDesktopUpdateStateOnSignatureFailure(current, "install"),
+        );
+      } else {
+        yield* updateState((current) => reduceDesktopUpdateStateOnInstallFailure(current, message));
+      }
       if (Exit.isFailure(restartExit)) {
         yield* logUpdaterError("Desktop update install recovery could not restart every backend.");
       }
@@ -999,13 +1036,15 @@ export const make = Effect.gen(function* () {
           Effect.catchTags({
             ElectronUpdaterQuitAndInstallError: Effect.fn("desktop.updates.handleInstallFailure")(
               function* (error) {
-                yield* recoverFailedInstall(error.message);
+                const signatureFailure = isDesktopUpdateSignatureError(error.cause);
+                yield* recoverFailedInstall(error.message, signatureFailure);
                 yield* logUpdaterError(error.message, {
                   errorTag: error._tag,
                   cause: describeUpdateErrorCause(error.cause),
                   channel: error.channel,
                   isSilent: error.isSilent,
                   isForceRunAfter: error.isForceRunAfter,
+                  signatureFailure,
                 });
                 return { accepted: true, completed: false, failed: true };
               },
@@ -1018,11 +1057,13 @@ export const make = Effect.gen(function* () {
                 return yield* Effect.failCause(cause);
               }
               const error = new DesktopUpdateUnexpectedActionError({ action: "install", cause });
-              yield* recoverFailedInstall(error.message);
+              const signatureFailure = isDesktopUpdateSignatureError(cause);
+              yield* recoverFailedInstall(error.message, signatureFailure);
               yield* logUpdaterError(error.message, {
                 errorTag: error._tag,
                 cause: describeUpdateErrorCause(error.cause),
                 action: error.action,
+                signatureFailure,
               });
               return { accepted: true, completed: false, failed: true };
             }),
@@ -1230,33 +1271,43 @@ export const make = Effect.gen(function* () {
       }),
       cause,
     });
+    const signatureFailure = isDesktopUpdateSignatureError(cause);
     if (Option.isSome(activeAction) && activeAction.value === "install") {
-      yield* recoverFailedInstall(error.message);
+      yield* recoverFailedInstall(error.message, signatureFailure);
       yield* logUpdaterError(error.message, {
         errorTag: error._tag,
         cause: describeUpdateErrorCause(error.cause),
         operation: error.operation,
+        signatureFailure,
       });
       return;
     }
 
     if (Option.isNone(activeAction)) {
       const checkedAt = yield* currentIsoTimestamp;
-      yield* updateState(({ trackMismatch: _trackMismatch, ...current }) => ({
-        ...current,
-        status: "error",
-        message: error.message,
-        checkedAt,
-        downloadPercent: null,
-        errorContext: current.errorContext,
-        canRetry: getCanRetryFromState(current),
-      }));
+      if (signatureFailure) {
+        yield* clearStagedUpdate;
+        yield* updateState((current) =>
+          reduceDesktopUpdateStateOnSignatureFailure(current, "download", checkedAt),
+        );
+      } else {
+        yield* updateState(({ trackMismatch: _trackMismatch, ...current }) => ({
+          ...current,
+          status: "error",
+          message: error.message,
+          checkedAt,
+          downloadPercent: null,
+          errorContext: current.errorContext,
+          canRetry: getCanRetryFromState(current),
+        }));
+      }
     }
 
     yield* logUpdaterError(error.message, {
       errorTag: error._tag,
       cause: describeUpdateErrorCause(error.cause),
       operation: error.operation,
+      signatureFailure,
     });
   });
 

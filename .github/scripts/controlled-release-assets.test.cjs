@@ -105,6 +105,7 @@ function fixture(t) {
   const save = (name, value) => fs.writeFileSync(path.join(root, name), JSON.stringify(value));
   for (const [name, names] of [
     ["latest-mac.yml", [`${mac}.zip`, `${mac}.dmg`]],
+    ["latest-ucsd-mac.yml", [`${mac}.zip`, `${mac}.dmg`]],
     ["latest-linux.yml", linux],
     ["latest.yml", [`${win}.exe`]],
   ])
@@ -188,6 +189,42 @@ test("blocks a feed pointing at another version or the Nightly track", async (t)
   manifest.version = "0.3.3";
   f.save("latest-mac.yml", manifest);
   await assert.rejects(() => verifyControlledReleaseAssets(f.root, f.version), /wrong version/);
+});
+
+test("accepts a pinned legacy bridge latest-mac.yml when it matches the committed pin byte-for-byte", async (t) => {
+  const f = fixture(t);
+  const pinContents = [
+    "version: 0.3.3",
+    "files:",
+    "  - url: ../v0.3.3/TritonAI-Harness-0.3.3-arm64.zip",
+    "    sha512: bridgeZipSha512==",
+    "    size: 123456",
+    "path: ../v0.3.3/TritonAI-Harness-0.3.3-arm64.zip",
+    "sha512: bridgeZipSha512==",
+    "releaseName: v0.3.3",
+    "releaseNotes: Bridge update for UC San Diego signing transition.",
+    "",
+  ].join("\n");
+  // Keep the pin outside the verified release asset directory.
+  const pinRoot = fs.mkdtempSync(path.join(os.tmpdir(), "bridge-pin-"));
+  t.after(() => fs.rmSync(pinRoot, { recursive: true, force: true }));
+  const committedPin = path.join(pinRoot, "macos-legacy-bridge-manifest.yml");
+  fs.writeFileSync(committedPin, pinContents);
+  fs.writeFileSync(path.join(f.root, "latest-mac.yml"), pinContents);
+  assert.equal(
+    await verifyControlledReleaseAssets(f.root, f.version, {
+      legacyBridgeManifestPath: committedPin,
+    }),
+    path.join(f.root, `${f.mac}.zip`),
+  );
+  fs.writeFileSync(path.join(f.root, "latest-mac.yml"), `${pinContents}\n`);
+  await assert.rejects(
+    () =>
+      verifyControlledReleaseAssets(f.root, f.version, {
+        legacyBridgeManifestPath: committedPin,
+      }),
+    /byte-for-byte/,
+  );
 });
 
 // regression: #260 fix(release): leave controlled builds as drafts by default

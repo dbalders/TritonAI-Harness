@@ -6,6 +6,7 @@ import {
   getDesktopUpdateReleaseHistoryUrl,
   getDesktopUpdateActionError,
   getDesktopUpdateReleaseUrl,
+  HARNESS_REINSTALL_URL,
   installDesktopUpdate,
   resolveDesktopUpdateButtonAction,
 } from "./desktopUpdate.logic";
@@ -147,6 +148,23 @@ describe("desktop update button state", () => {
       downloadPercent: 100,
     };
     expect(resolveDesktopUpdateButtonAction(state)).toBe("none");
+  });
+
+  it("returns reinstall with honest verification guidance when signature verification failed", () => {
+    const state: DesktopUpdateState = {
+      ...baseState,
+      status: "error",
+      availableVersion: "0.4.5",
+      downloadedVersion: null,
+      errorContext: "download",
+      canRetry: false,
+      reinstallRequired: { version: "0.4.5" },
+    };
+    expect(resolveDesktopUpdateButtonAction(state)).toBe("reinstall");
+    expect(getDesktopUpdateButtonTooltip(state)).toContain("could not verify this update");
+    expect(HARNESS_REINSTALL_URL).toBe(
+      "https://tritonai.ucsd.edu/developer-apis/start.html#harness",
+    );
   });
 });
 

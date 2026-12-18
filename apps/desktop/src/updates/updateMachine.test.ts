@@ -2,12 +2,16 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   createInitialDesktopUpdateState,
+  DESKTOP_UPDATE_SIGNATURE_FAILURE_MESSAGE,
+  isDesktopUpdateSignatureError,
   reduceDesktopUpdateStateOnCheckFailure,
   reduceDesktopUpdateStateOnCheckStart,
   reduceDesktopUpdateStateOnDownloadComplete,
   reduceDesktopUpdateStateOnDownloadFailure,
   reduceDesktopUpdateStateOnInstallFailure,
   reduceDesktopUpdateStateOnNoUpdate,
+  reduceDesktopUpdateStateOnSignatureFailure,
+  reduceDesktopUpdateStateOnUpdateAvailable,
 } from "./updateMachine.ts";
 
 const runtimeInfo = {
@@ -112,5 +116,73 @@ describe("updateMachine", () => {
     expect(state.omittedReleaseCount).toBe(0);
     expect(state.message).toBeNull();
     expect(state.errorContext).toBeNull();
+  });
+
+  it("classifies macOS Squirrel and Windows NSIS code-signature rejections without false positives", () => {
+    expect(
+      isDesktopUpdateSignatureError(
+        Object.assign(new Error("validation failed"), { domain: "SQRLCodeSignatureErrorDomain" }),
+      ),
+    ).toBe(true);
+    expect(
+      isDesktopUpdateSignatureError(
+        new Error(
+          "Code signature at URL file:///tmp/TritonAI%20Harness.app did not pass validation: code failed to satisfy specified code requirement(s)",
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      isDesktopUpdateSignatureError(
+        Object.assign(new Error("New version 0.4.5 is not signed by the application owner"), {
+          code: "ERR_UPDATER_INVALID_SIGNATURE",
+        }),
+      ),
+    ).toBe(true);
+    expect(isDesktopUpdateSignatureError({ cause: new Error("net::ERR_TIMED_OUT") })).toBe(false);
+    expect(isDesktopUpdateSignatureError(new Error("sha512 checksum mismatch"))).toBe(false);
+  });
+
+  it("marks signature failures as reinstall-required, blocks re-offering the same version, and clears on a newer release", () => {
+    const downloading = {
+      ...createInitialDesktopUpdateState("0.4.4", runtimeInfo, "latest"),
+      enabled: true,
+      status: "downloading" as const,
+      availableVersion: "0.4.5",
+      downloadedVersion: "0.4.5",
+      downloadPercent: 90,
+    };
+    const rejected = reduceDesktopUpdateStateOnSignatureFailure(downloading, "download");
+    expect(rejected.status).toBe("error");
+    expect(rejected.downloadedVersion).toBeNull();
+    expect(rejected.canRetry).toBe(false);
+    expect(rejected.message).toBe(DESKTOP_UPDATE_SIGNATURE_FAILURE_MESSAGE);
+    expect(rejected.reinstallRequired).toEqual({ version: "0.4.5" });
+
+    const checking = reduceDesktopUpdateStateOnCheckStart(rejected, "2026-12-18T00:00:00.000Z");
+    const offlineCheck = reduceDesktopUpdateStateOnCheckFailure(
+      checking,
+      "network offline",
+      "2026-12-18T00:00:01.000Z",
+    );
+    expect(offlineCheck.reinstallRequired).toEqual({ version: "0.4.5" });
+    expect(offlineCheck.canRetry).toBe(false);
+
+    const sameRelease = reduceDesktopUpdateStateOnUpdateAvailable(
+      checking,
+      "0.4.5",
+      "2026-12-18T00:00:02.000Z",
+    );
+    expect(sameRelease.status).toBe("error");
+    expect(sameRelease.reinstallRequired).toEqual({ version: "0.4.5" });
+    expect(sameRelease.canRetry).toBe(false);
+
+    const rescueRelease = reduceDesktopUpdateStateOnUpdateAvailable(
+      sameRelease,
+      "0.4.6",
+      "2026-12-18T00:00:03.000Z",
+    );
+    expect(rescueRelease.status).toBe("available");
+    expect(rescueRelease.availableVersion).toBe("0.4.6");
+    expect(rescueRelease.reinstallRequired).toBeUndefined();
   });
 });

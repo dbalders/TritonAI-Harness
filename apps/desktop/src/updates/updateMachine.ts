@@ -5,6 +5,61 @@ import type {
   DesktopUpdateState,
 } from "@t3tools/contracts";
 
+export const DESKTOP_UPDATE_SIGNATURE_FAILURE_MESSAGE =
+  "Harness could not verify this update, so it was not installed. Reinstall from the TritonAI site; your threads and settings stay.";
+
+const SIGNATURE_FAILURE_PATTERNS = [
+  /SQRLCodeSignatureErrorDomain/i,
+  /\bERR_UPDATER_INVALID_SIGNATURE\b/i,
+  /code signature\b.*\bdid not pass validation/i,
+  /is not signed by the application owner/i,
+] as const;
+
+function matchesSignatureFailureMessage(message: string): boolean {
+  return SIGNATURE_FAILURE_PATTERNS.some((pattern) => pattern.test(message));
+}
+
+/**
+ * Recognizes macOS Squirrel.Mac and Windows NSIS code-signature verification rejections across
+ * wrapped Error / Effect Cause chains without matching transient network or checksum failures.
+ */
+export function isDesktopUpdateSignatureError(cause: unknown): boolean {
+  const seen = new Set<unknown>();
+  const inspect = (value: unknown, depth: number): boolean => {
+    if (depth > 6 || value == null) return false;
+    if (typeof value === "string") return matchesSignatureFailureMessage(value);
+    if (typeof value !== "object") return false;
+    if (seen.has(value)) return false;
+    seen.add(value);
+
+    const record = value as {
+      readonly code?: unknown;
+      readonly domain?: unknown;
+      readonly message?: unknown;
+      readonly cause?: unknown;
+      readonly error?: unknown;
+      readonly defect?: unknown;
+      readonly reasons?: unknown;
+    };
+    if (record.code === "ERR_UPDATER_INVALID_SIGNATURE") return true;
+    if (record.domain === "SQRLCodeSignatureErrorDomain") return true;
+    if (typeof record.message === "string" && matchesSignatureFailureMessage(record.message)) {
+      return true;
+    }
+    if (Array.isArray(record.reasons)) {
+      for (const reason of record.reasons) {
+        if (inspect(reason, depth + 1)) return true;
+      }
+    }
+    return (
+      inspect(record.cause, depth + 1) ||
+      inspect(record.error, depth + 1) ||
+      inspect(record.defect, depth + 1)
+    );
+  };
+  return inspect(cause, 0);
+}
+
 function nextStatusAfterDownloadFailure(
   currentState: DesktopUpdateState,
 ): DesktopUpdateState["status"] {
@@ -17,6 +72,17 @@ function withoutTrackMismatch({
   ...state
 }: DesktopUpdateState): DesktopUpdateState {
   return state;
+}
+
+function withoutReinstallRequired({
+  reinstallRequired: _reinstallRequired,
+  ...state
+}: DesktopUpdateState): DesktopUpdateState {
+  return state;
+}
+
+function withoutTransientFailureHints(state: DesktopUpdateState): DesktopUpdateState {
+  return withoutReinstallRequired(withoutTrackMismatch(state));
 }
 
 function getCanRetryAfterDownloadFailure(currentState: DesktopUpdateState): boolean {
@@ -72,6 +138,20 @@ export function reduceDesktopUpdateStateOnCheckFailure(
   checkedAt: string,
   trackMismatch?: DesktopUpdateState["trackMismatch"],
 ): DesktopUpdateState {
+  if (state.reinstallRequired !== undefined) {
+    return {
+      ...withoutTrackMismatch(state),
+      status: "error",
+      downloadedVersion: null,
+      downloadPercent: null,
+      checkedAt,
+      message: state.message ?? DESKTOP_UPDATE_SIGNATURE_FAILURE_MESSAGE,
+      errorContext: state.errorContext ?? "download",
+      canRetry: false,
+      reinstallRequired: state.reinstallRequired,
+    };
+  }
+
   if (state.downloadedVersion !== null) {
     return {
       ...withoutTrackMismatch(state),
@@ -103,10 +183,29 @@ export function reduceDesktopUpdateStateOnUpdateAvailable(
   releaseNotes: ReadonlyArray<DesktopUpdateReleaseNote> = [],
   omittedReleaseCount = 0,
 ): DesktopUpdateState {
+  // Keep blocking the same signature-rejected release; a different release clears the block.
+  if (state.reinstallRequired !== undefined && state.reinstallRequired.version === version) {
+    return {
+      ...withoutTrackMismatch(state),
+      status: "error",
+      availableVersion: version,
+      downloadedVersion: null,
+      releaseNotes: releaseNotes.length > 0 ? releaseNotes : state.releaseNotes,
+      omittedReleaseCount:
+        releaseNotes.length > 0 ? omittedReleaseCount : state.omittedReleaseCount,
+      downloadPercent: null,
+      checkedAt,
+      message: state.message ?? DESKTOP_UPDATE_SIGNATURE_FAILURE_MESSAGE,
+      errorContext: state.errorContext ?? "download",
+      canRetry: false,
+      reinstallRequired: state.reinstallRequired,
+    };
+  }
+
   const isDownloadedVersion = state.downloadedVersion === version;
   const preserveReleaseNotes = isDownloadedVersion && releaseNotes.length === 0;
   return {
-    ...withoutTrackMismatch(state),
+    ...withoutTransientFailureHints(state),
     status: isDownloadedVersion ? "downloaded" : "available",
     availableVersion: version,
     downloadedVersion: isDownloadedVersion ? version : null,
@@ -126,7 +225,7 @@ export function reduceDesktopUpdateStateOnNoUpdate(
 ): DesktopUpdateState {
   if (state.downloadedVersion !== null) {
     return {
-      ...withoutTrackMismatch(state),
+      ...withoutTransientFailureHints(state),
       status: "downloaded",
       availableVersion: state.downloadedVersion,
       downloadPercent: 100,
@@ -138,7 +237,7 @@ export function reduceDesktopUpdateStateOnNoUpdate(
   }
 
   return {
-    ...withoutTrackMismatch(state),
+    ...withoutTransientFailureHints(state),
     status: "up-to-date",
     availableVersion: null,
     downloadedVersion: null,
@@ -156,7 +255,7 @@ export function reduceDesktopUpdateStateOnDownloadStart(
   state: DesktopUpdateState,
 ): DesktopUpdateState {
   return {
-    ...withoutTrackMismatch(state),
+    ...withoutTransientFailureHints(state),
     status: "downloading",
     downloadPercent: 0,
     message: null,
@@ -170,7 +269,7 @@ export function reduceDesktopUpdateStateOnDownloadFailure(
   message: string,
 ): DesktopUpdateState {
   return {
-    ...withoutTrackMismatch(state),
+    ...withoutTransientFailureHints(state),
     status: nextStatusAfterDownloadFailure(state),
     message,
     downloadPercent: null,
@@ -179,12 +278,32 @@ export function reduceDesktopUpdateStateOnDownloadFailure(
   };
 }
 
+export function reduceDesktopUpdateStateOnSignatureFailure(
+  state: DesktopUpdateState,
+  errorContext: "download" | "install",
+  checkedAt?: string,
+): DesktopUpdateState {
+  const rejectedVersion = state.availableVersion ?? state.downloadedVersion;
+  return {
+    ...withoutTrackMismatch(state),
+    status: "error",
+    availableVersion: rejectedVersion,
+    downloadedVersion: null,
+    downloadPercent: null,
+    ...(checkedAt === undefined ? {} : { checkedAt }),
+    message: DESKTOP_UPDATE_SIGNATURE_FAILURE_MESSAGE,
+    errorContext,
+    canRetry: false,
+    reinstallRequired: { version: rejectedVersion },
+  };
+}
+
 export function reduceDesktopUpdateStateOnDownloadProgress(
   state: DesktopUpdateState,
   percent: number,
 ): DesktopUpdateState {
   return {
-    ...withoutTrackMismatch(state),
+    ...withoutTransientFailureHints(state),
     status: "downloading",
     downloadPercent: percent,
     message: null,
@@ -198,7 +317,7 @@ export function reduceDesktopUpdateStateOnDownloadComplete(
   version: string,
 ): DesktopUpdateState {
   return {
-    ...withoutTrackMismatch(state),
+    ...withoutTransientFailureHints(state),
     status: "downloaded",
     availableVersion: version,
     downloadedVersion: version,
@@ -214,7 +333,7 @@ export function reduceDesktopUpdateStateOnDownloadLost(
 ): DesktopUpdateState {
   if (state.downloadedVersion === null) return state;
   return {
-    ...withoutTrackMismatch(state),
+    ...withoutTransientFailureHints(state),
     status: "available",
     availableVersion: state.downloadedVersion,
     downloadedVersion: null,
@@ -230,7 +349,7 @@ export function reduceDesktopUpdateStateOnInstallFailure(
   message: string,
 ): DesktopUpdateState {
   return {
-    ...withoutTrackMismatch(state),
+    ...withoutTransientFailureHints(state),
     status: "downloaded",
     message,
     errorContext: "install",

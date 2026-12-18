@@ -212,10 +212,23 @@ refuses an unlisted signer. It also fails if the signed app, the app in the DMG 
 updater ZIP lacks that requirement. To move signing to another team:
 
 1. Add the team ID to the list. Ship that release on Nightly and Stable with the current signer.
-2. Wait for installations to take that update. An installation still on an older release cannot
-   update across the change and needs a manual reinstall.
+   Stable macOS builds starting with the bridge read `latest-ucsd-mac.yml`, while pre-bridge
+   installs (`v0.4.3` and earlier) continue reading `latest-mac.yml`. While Stable is still signed
+   by `DTZW32QN7F`, finalization writes identical content to both manifests.
+2. After the personally-signed Stable bridge release ships, commit its verified updater metadata to
+   `.github/release/macos-legacy-bridge-manifest.yml` pointing `files[].url` and `path` at
+   `../v<bridge-version>/TritonAI-Harness-<bridge-version>-arm64.zip` with
+   `releaseName: v<bridge-version>` and `releaseNotes`. Also switch `TritonAI-Installer`'s macOS
+   release pipeline from `latest-mac.yml` to `latest-ucsd-mac.yml` before flipping Stable signing.
 3. Replace the Mac certificate, `NIGHTLY_DEVELOPER_ID_APPLICATION` and notarization secrets.
-4. Remove the old team in a later release once the new signer is established.
+   Finalization then writes the UCSD-signed release to `latest-ucsd-mac.yml` and emits the committed
+   bridge pin as `latest-mac.yml` (verified byte-for-byte in `verify-desktop-assets.ts`), so
+   pre-bridge Stable installs step through the bridge automatically in two updates instead of
+   failing signature verification.
+4. Remove the old team and `.github/release/macos-legacy-bridge-manifest.yml` in a later release
+   once the new signer is established. If any install later hits a code-signature verification
+   rejection on macOS or Windows, Harness marks the update as requiring reinstall and links the
+   user to `https://tritonai.ucsd.edu/developer-apis/start.html#harness`.
 
 The first update from the new team may ask once for Keychain access to the app's saved
 safe-storage key. Some macOS privacy permissions may need to be granted again.
