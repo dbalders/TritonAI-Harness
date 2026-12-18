@@ -387,7 +387,7 @@ describe("PluginsSettingsPanel", () => {
     expect(screen.getByRole("button", { name: "Cancel" }).query()).toBeNull();
   });
 
-  it("keeps one hosted redemption in flight across renders", async () => {
+  it.each(["fresh", "offline"])("keeps newer access after one hosted poll (%s)", async (state) => {
     const commands = setup(microsoft({ connectionState: "not_connected", accountLabel: null }));
     commands.connect.mockResolvedValue(
       success({
@@ -419,10 +419,21 @@ describe("PluginsSettingsPanel", () => {
         success({ state: "expired", integration: microsoft(), message: "Already redeemed." }),
       );
     mocks.commands.set("pollIntegration", duplicate);
-    const secondRender = success({
-      integrations: [microsoft({ connectionState: "not_connected", accountLabel: null })],
+    const dev = microsoft({
+      accountLabel: "dev@ucsd.edu",
+      serviceEnvironments: [
+        { id: "prod", displayName: "Prod", description: "Production", selected: false },
+        { id: "dev", displayName: "Dev", description: "Test", selected: true },
+      ],
     });
-    commands.list.mockResolvedValue(secondRender);
+    commands.list.mockResolvedValueOnce(success({ integrations: [dev] }));
+    if (state === "fresh") {
+      commands.list.mockResolvedValueOnce(
+        success({ integrations: [{ ...dev, accountLabel: "new@ucsd.edu" }] }),
+      );
+    } else {
+      commands.list.mockRejectedValueOnce(new Error("Offline"));
+    }
     const refresh = screen.getByRole("button", { name: "Refresh plugins" }).element();
     if (!(refresh instanceof HTMLButtonElement)) throw new Error("Expected a refresh button.");
     await act(async () => refresh.click());
@@ -430,9 +441,14 @@ describe("PluginsSettingsPanel", () => {
     expect(commands.poll).toHaveBeenCalledTimes(1);
     expect(duplicate).not.toHaveBeenCalled();
     await act(async () => complete(success({ state: "connected", integration: microsoft() })));
-    expect(screen.container.textContent).toContain("Microsoft 365 is connected.");
-    expect(screen.container.textContent).not.toContain("Not signed in");
+    if (state === "fresh")
+      expect(screen.container.textContent).toContain("Microsoft 365 is connected.");
+    expect(screen.container.textContent).toContain(
+      state === "fresh" ? "new@ucsd.edu" : "dev@ucsd.edu",
+    );
+    expect(screen.container.textContent).not.toContain("person@ucsd.edu");
     expect(screen.container.textContent).not.toContain("Already redeemed.");
+    expect(commands.list).toHaveBeenCalledTimes(3);
   });
 
   it("cancels a hosted sign-in in the environment that opened the browser", async () => {

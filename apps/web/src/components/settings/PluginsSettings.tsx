@@ -879,8 +879,8 @@ function EnvironmentPluginsSettingsPanel({
   const activeFlowsRef = useRef(
     new Map<string, { flowId: string; hosted: boolean; cancelRequested?: true }>(),
   );
-  // Every applied server result advances this, so a list request that started earlier can never
-  // overwrite a newer result, such as the response to an environment switch.
+  // Track refresh requests as well as applied results. A hosted poll can return a
+  // summary from before a concurrent refresh or a service environment switch.
   const dataGenerationRef = useRef(0);
   const applyData = (update: Parameters<typeof setData>[0]) => {
     dataGenerationRef.current += 1;
@@ -950,7 +950,7 @@ function EnvironmentPluginsSettingsPanel({
   const load = () => {
     if (!environmentId) return Promise.resolve();
     const targetEnvironmentId = environmentId;
-    const generation = dataGenerationRef.current;
+    const generation = ++dataGenerationRef.current;
     return listCommand({ environmentId: targetEnvironmentId, input: {} })
       .then((response) => {
         const result = unwrap(response);
@@ -988,7 +988,13 @@ function EnvironmentPluginsSettingsPanel({
       );
     };
     if (!live()) return;
-    const reconcile = async (message: string, cause?: unknown) => {
+    const applyRow = (updated: IntegrationSummary) => {
+      applyData((current) => ({
+        integrations: current.integrations.map((row) => (row.id === id ? updated : row)),
+      }));
+      notifyConnectionsChanged();
+    };
+    const refreshRow = async () => {
       const read = () =>
         refreshHostedIntegration(flow, async () =>
           unwrap(
@@ -1006,12 +1012,12 @@ function EnvironmentPluginsSettingsPanel({
         if (!live()) return;
       }
       const updated = generation === dataGenerationRef.current ? refreshed : undefined;
-      if (updated) {
-        applyData((current) => ({
-          integrations: current.integrations.map((row) => (row.id === id ? updated : row)),
-        }));
-        notifyConnectionsChanged();
-      }
+      if (updated) applyRow(updated);
+      return updated;
+    };
+    const reconcile = async (message: string, cause?: unknown) => {
+      const updated = await refreshRow();
+      if (!live()) return;
       setError(id, signInFailureMessage(updated, cause, message));
       clearFlow(id);
     };
@@ -1056,6 +1062,7 @@ function EnvironmentPluginsSettingsPanel({
       return;
     }
     try {
+      const generation = dataGenerationRef.current;
       const result = unwrap(
         await pollCommand({
           environmentId: targetEnvironmentId,
@@ -1063,12 +1070,14 @@ function EnvironmentPluginsSettingsPanel({
         }),
       );
       if (!live()) return;
-      applyData((current) => ({
-        integrations: current.integrations.map((item) =>
-          item.id === id ? result.integration : item,
-        ),
-      }));
-      notifyConnectionsChanged();
+      // The poll confirms its own attempt, but a newer selection may already be visible.
+      let latest: IntegrationSummary | undefined = result.integration;
+      if (isHostedSignIn(flow) && generation !== dataGenerationRef.current) {
+        latest = await refreshRow();
+        if (!live()) return;
+      } else {
+        applyRow(latest);
+      }
       setError(id, null);
       if (result.state !== "pending") {
         clearFlow(id);
@@ -1077,8 +1086,8 @@ function EnvironmentPluginsSettingsPanel({
             id,
             result.message ?? "The sign-in did not finish. Start it again from this plugin.",
           );
-        } else {
-          setAnnouncement(`${result.integration.name} is connected.`);
+        } else if (latest?.connectionState === "connected") {
+          setAnnouncement(`${latest.name} is connected.`);
         }
       } else if (integrationFlowIsActive(flow, pollClock())) {
         setFlows((current) =>

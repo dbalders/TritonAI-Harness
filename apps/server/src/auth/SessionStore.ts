@@ -1278,15 +1278,17 @@ const make = Effect.gen(function* () {
     sessionId: AuthSessionId,
     renewals: readonly AuthSessionId[] = [],
   ) {
-    const rows = yield* Effect.forEach([sessionId, ...renewals], readSessionRow);
-    if (rows.some((row) => Option.isNone(row) || row.value.revokedAt !== null)) return false;
-    const current = rows.at(-1);
-    const now = yield* DateTime.now;
-    return (
-      current !== undefined &&
-      Option.isSome(current) &&
-      current.value.expiresAt.epochMilliseconds > now.epochMilliseconds
-    );
+    // The socket watcher may accept a successor or the current row may be extended
+    // while these reads wait. Recheck expiry once, never a revocation or a missing row.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const rows = yield* Effect.forEach([sessionId, ...renewals], readSessionRow);
+      if (rows.some((row) => Option.isNone(row) || row.value.revokedAt !== null)) return false;
+      const current = rows.at(-1);
+      if (!current || Option.isNone(current)) return false;
+      const now = yield* DateTime.now;
+      if (current.value.expiresAt.epochMilliseconds > now.epochMilliseconds) return true;
+    }
+    return false;
   });
 
   const awaitInvalidation = Effect.fn(function* (

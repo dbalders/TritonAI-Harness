@@ -223,6 +223,38 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(layerSessionStore(), TestClock.layer()))),
   );
 
+  it.effect("uses a socket renewal accepted while grant admission reads the session", () =>
+    Effect.gen(function* () {
+      const sessions = yield* SessionStore.SessionStore;
+      const original = yield* sessions.issue(relaySessionInput);
+      yield* TestClock.adjust(Duration.minutes(59));
+      const successor = yield* sessions.issue(relaySessionInput);
+      yield* TestClock.adjust(Duration.minutes(2));
+      const renewals: AuthSessionId[] = [];
+      const sql = yield* SqlClient.SqlClient;
+      const scope = yield* Effect.scope;
+      const admission = yield* Effect.scoped(
+        Effect.gen(function* () {
+          // Hold the only connection until the watcher has extended the socket's chain.
+          yield* sql.reserve;
+          const check = yield* sessions
+            .isSessionActive(original.sessionId, renewals)
+            .pipe(Effect.forkIn(scope, { startImmediately: true }));
+          renewals.push(successor.sessionId);
+          return check;
+        }),
+      );
+      expect(yield* Fiber.join(admission)).toBe(true);
+      yield* sessions.revoke(original.sessionId);
+      expect(yield* sessions.isSessionActive(original.sessionId, renewals)).toBe(false);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        Layer.mergeAll(layerSessionStore(), SqlitePersistence.layerMemory, TestClock.layer()),
+      ),
+    ),
+  );
+
   it.effect("keeps a socket on a session renewed in place until its moved deadline", () =>
     Effect.gen(function* () {
       const sessions = yield* SessionStore.SessionStore;

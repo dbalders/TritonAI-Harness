@@ -41,6 +41,7 @@ interface Pending {
   readonly abort: AbortController;
   expiresAt: number;
   timer?: ReturnType<typeof setTimeout>;
+  polling?: boolean;
   nextPoll: number;
   intervalSeconds: number;
 }
@@ -280,10 +281,18 @@ export class HostedPluginAuth {
       .catch(() => undefined);
   }
 
-  occupied(id: string, caller: PluginSignInCaller) {
+  // A queued configuration change must stop redemption immediately. An idle flow
+  // can wait until the change succeeds because polls serialize with that change.
+  interruptPoll(id: string) {
+    if (this.#pending.get(id)?.polling) this.invalidate(id);
+  }
+
+  occupied(id: string, caller?: PluginSignInCaller) {
     const flow = this.#pending.get(id);
     return (
-      flow !== undefined && flow.expiresAt > this.#now() && !matches(flow, caller, flow.flowId)
+      flow !== undefined &&
+      flow.expiresAt > this.#now() &&
+      (!caller || !matches(flow, caller, flow.flowId))
     );
   }
 
@@ -422,6 +431,7 @@ export class HostedPluginAuth {
     };
     let grant: string | undefined;
     let admitted = false;
+    flow.polling = true;
     try {
       const response = await this.#post("poll", this.#proof(flow), signal).catch(() => null);
       if (!response || response.status >= 500 || response.status === 429) {
@@ -468,6 +478,8 @@ export class HostedPluginAuth {
       }
       if (cancelled) return expired();
       return { state: "failed", retryAfterSeconds: null, message: "Sign-in failed. Start again." };
+    } finally {
+      flow.polling = false;
     }
   }
 }

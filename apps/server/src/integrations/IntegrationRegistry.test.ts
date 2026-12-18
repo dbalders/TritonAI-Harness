@@ -871,8 +871,22 @@ describe("IntegrationRegistry lifecycle", () => {
       now += 2_000;
       expect((await registry.poll(id, expiring.flowId, context)).state).toBe("expired");
       const switched = await start();
+      await expect(
+        registry.connect(id, undefined, { localDesktop: true, signal: context.signal }),
+      ).rejects.toMatchObject({ code: "operation_failed" });
+      await registry.setEnabled(id, true);
+      await registry.setCapabilityEnabled(id, "fixture.read", true);
       await registry.setServiceEnvironment(id, "production");
       expect(broker.owns(id, switched.flowId, caller)).toBe(true);
+      {
+        using _staging = vi.spyOn(crypto, "randomUUID").mockImplementationOnce(() => {
+          throw new Error("Cannot stage the state file.");
+        });
+        await expect(registry.setServiceEnvironment(id, "development")).rejects.toMatchObject({
+          message: expect.stringContaining("Environment change was rolled back"),
+        });
+        expect(broker.owns(id, switched.flowId, caller)).toBe(true);
+      }
       await registry.setServiceEnvironment(id, "development");
       await registry.setServiceEnvironment(id, "production");
       await expect(registry.poll(id, switched.flowId, context)).rejects.toMatchObject({

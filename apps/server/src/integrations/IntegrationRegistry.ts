@@ -1416,15 +1416,6 @@ export class RegistryRuntime {
     return run;
   }
 
-  #changeConnection<A>(id: string, operation: () => Promise<A>): Promise<A> {
-    // Abort an in-flight poll now and retire any start already queued ahead of this change.
-    this.#hostedPluginAuth?.invalidate(id);
-    return this.#serializeIntegration(id, () => {
-      this.#hostedPluginAuth?.invalidate(id);
-      return operation();
-    });
-  }
-
   #syncSkills(input: IntegrationSkillSync): Promise<void> {
     const previous = this.#skillSyncOperations.get(input.integrationId) ?? Promise.resolve();
     const run = previous.then(() => this.#skills.sync(input));
@@ -2832,7 +2823,9 @@ export class RegistryRuntime {
 
   setEnabled(id: string, enabled: boolean): Promise<IntegrationsListResult> {
     const revocation = enabled ? null : this.#beginRevocation(id);
-    const operation = this.#changeConnection(id, async () => {
+    const current = ownRecordValue(this.#state.installed, id);
+    if (current && current.enabled !== enabled) this.#hostedPluginAuth?.interruptPoll(id);
+    const operation = this.#serializeIntegration(id, async () => {
       await this.#ready;
       await revocation?.ready;
       const integration = this.#package(id);
@@ -2849,6 +2842,7 @@ export class RegistryRuntime {
           installed: { ...state.installed, [id]: { ...installed, enabled } },
         }));
         await this.#summarize(integration, enabled);
+        if (installed.enabled !== enabled) this.#hostedPluginAuth?.invalidate(id);
       } catch (error) {
         let rollbackFailure: unknown;
         try {
@@ -2861,6 +2855,7 @@ export class RegistryRuntime {
         }
         await this.#summarize(integration).catch(() => undefined);
         if (rollbackFailure !== undefined) {
+          this.#hostedPluginAuth?.invalidate(id);
           throw operationError(
             "operation_failed",
             `Enablement change failed and its rollback could not be persisted: ${safeMessage(error)} Rollback failure: ${safeMessage(rollbackFailure)}`,
@@ -2902,10 +2897,15 @@ export class RegistryRuntime {
       );
     }
     const installedForRevocation = ownRecordValue(this.#state.installed, id);
+    const changesAccess = (manifest: IntegrationManifest, installed: InstalledIntegrationState) =>
+      selectedCapabilityIds(manifest, installed).has(capability) !== enabled;
+    if (installedForRevocation && changesAccess(registered.manifest, installedForRevocation)) {
+      this.#hostedPluginAuth?.interruptPoll(id);
+    }
     const revocation = !enabled
       ? this.#beginCapabilityRevocation(registered.manifest, installedForRevocation, capability)
       : null;
-    const operation = this.#changeConnection(id, async () => {
+    const operation = this.#serializeIntegration(id, async () => {
       await this.#ready;
       const integration = this.#package(id);
       const { manifest } = integration;
@@ -2943,6 +2943,7 @@ export class RegistryRuntime {
           installed: { ...state.installed, [id]: next },
         }));
         await this.#summarize(integration, true);
+        if (changesAccess(manifest, installed)) this.#hostedPluginAuth?.invalidate(id);
       } catch (error) {
         let rollbackFailure: unknown;
         try {
@@ -2955,6 +2956,7 @@ export class RegistryRuntime {
         }
         await this.#summarize(integration).catch(() => undefined);
         if (rollbackFailure !== undefined) {
+          this.#hostedPluginAuth?.invalidate(id);
           throw operationError(
             "operation_failed",
             `Capability access change failed and its rollback could not be persisted: ${safeMessage(error)} Rollback failure: ${safeMessage(rollbackFailure)}`,
@@ -3012,7 +3014,7 @@ export class RegistryRuntime {
       current &&
       selectedServiceEnvironmentId(registered.manifest, current) !== serviceEnvironment
     ) {
-      this.#hostedPluginAuth?.invalidate(id);
+      this.#hostedPluginAuth?.interruptPoll(id);
     }
     const operation = this.#serializeIntegration(id, async () => {
       await this.#ready;
@@ -3032,13 +3034,13 @@ export class RegistryRuntime {
           `${manifest.name} is still finishing a connection change. Try again in a moment.`,
         );
       }
-      this.#hostedPluginAuth?.invalidate(id);
       const next: InstalledIntegrationState = { ...installed, serviceEnvironment };
       try {
         await this.#updateState((state) => ({
           ...state,
           installed: { ...state.installed, [id]: next },
         }));
+        this.#hostedPluginAuth?.invalidate(id);
         if (provider) {
           this.#invalidateProviderStatus(provider);
           this.#providerLastPreparedAt.delete(provider);
@@ -3055,6 +3057,7 @@ export class RegistryRuntime {
         }
         await this.#summarize(integration).catch(() => undefined);
         if (rollbackFailure !== undefined) {
+          this.#hostedPluginAuth?.invalidate(id);
           throw operationError(
             "operation_failed",
             `Environment change failed and its rollback could not be persisted: ${safeMessage(error)} Rollback failure: ${safeMessage(rollbackFailure)}`,
@@ -3157,14 +3160,14 @@ export class RegistryRuntime {
       // are always offered to a fresh sign-in, then become selected only when that explicit flow
       // reports the corresponding grant.
       const capabilities = connectionCapabilityIds(manifest, installed);
+      if (this.#hostedPluginAuth?.occupied(id, context?.caller)) {
+        throw operationError(
+          "operation_failed",
+          "Another session is signing in to this plugin. Finish or cancel there, or wait for it to expire.",
+        );
+      }
       if (hosted && context?.caller && provider.completeHostedSignIn) {
         if (this.#closing) throw operationError("disabled", "Integration registry is closing.");
-        if (hosted.occupied(id, context.caller)) {
-          throw operationError(
-            "operation_failed",
-            "Another session is signing in to this plugin. Finish or cancel there, or wait for it to expire.",
-          );
-        }
         if (submission)
           throw operationError("invalid_input", "Unexpected hosted sign-in submission.");
         try {
@@ -3188,7 +3191,6 @@ export class RegistryRuntime {
           `${manifest.name} is not set up for remote sign-in. Ask the server administrator to enable it.`,
         );
       }
-      if (!hosted) this.#hostedPluginAuth?.invalidate(id);
       try {
         const result = await this.#providerOperation<IntegrationConnectResult>(
           provider,
@@ -3426,7 +3428,9 @@ export class RegistryRuntime {
 
   remove(id: string): Promise<IntegrationsListResult> {
     const revocation = this.#beginRevocation(id);
-    const operation = this.#changeConnection(id, async () => {
+    this.#hostedPluginAuth?.invalidate(id);
+    const operation = this.#serializeIntegration(id, async () => {
+      this.#hostedPluginAuth?.invalidate(id);
       await this.#ready;
       await revocation.ready;
       const integration = this.#package(id);

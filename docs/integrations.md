@@ -258,6 +258,11 @@ and `nativePlugins` (IDs reviewed for device-code or API-key sign-in). Harness c
 once. Never put key material in launch arguments, inherited environment variables, composition or
 browser storage. Rotate the certificate by restarting the workload before expiry.
 
+For remote clients, a plugin that implements `completeHostedSignIn` always uses the broker.
+Listing it in `nativePlugins` does not override that choice or enable a fallback during an outage.
+The list permits native sign-in only for plugins without the hosted hook. A desktop client
+must wait for another session's active hosted sign-in to finish, be cancelled or expire.
+
 The broker must authenticate and authorize the workload on **every** backend request, mapping
 the certificate to its owner and deployment, verifying the environment and restricting plugins,
 service environments and capabilities to an explicit catalog. Reject revoked identities. A
