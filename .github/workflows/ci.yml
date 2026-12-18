@@ -694,7 +694,7 @@ jobs:
           vp run dist:desktop:artifact "${args[@]}"
       - name: Open both Linux packages and verify the loaded plugins
         if: matrix.platform == 'linux'
-        run: bash scripts/verify-linux-packages.sh "$PACKAGING_VERSION"
+        run: node scripts/verify-linux-packages.ts "$PACKAGING_VERSION"
       - name: Verify final updater ZIP permissions
         if: matrix.platform == 'mac'
         shell: bash

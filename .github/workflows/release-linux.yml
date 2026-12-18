@@ -71,7 +71,7 @@ jobs:
             --build-version "$RELEASE_VERSION" --plugin-configuration-prevalidated \
             --plugin-validation-receipt .release-input/managed-plugin-validation-receipt.json
       - name: Open both packages and verify the loaded plugins
-        run: bash scripts/verify-linux-packages.sh "$RELEASE_VERSION"
+        run: node scripts/verify-linux-packages.ts "$RELEASE_VERSION"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-linux-x64
