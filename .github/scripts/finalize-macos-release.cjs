@@ -188,16 +188,6 @@ function resolveLegacyBridgeManifest(
   return validateLegacyBridgeManifest(fs.readFileSync(pinPath, "utf8"), currentVersion);
 }
 
-function readLegacyBridgeManifest(harnessRoot, currentVersion) {
-  const pinPath = path.join(harnessRoot, MAC_LEGACY_BRIDGE_MANIFEST_RELPATH);
-  if (!fs.existsSync(pinPath) || !fs.lstatSync(pinPath).isFile()) {
-    throw new Error(
-      `Signing Stable with a new team while ${MAC_LEGACY_SIGNING_TEAM_ID} is bridged requires ${MAC_LEGACY_BRIDGE_MANIFEST_RELPATH}. Commit the shipped personally-signed bridge manifest before flipping Stable signing.`,
-    );
-  }
-  return validateLegacyBridgeManifest(fs.readFileSync(pinPath, "utf8"), currentVersion);
-}
-
 const PROOF_NAME = "tritonai-plugin-composition-mac-arm64.json";
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -1384,7 +1374,6 @@ module.exports = {
   macUpdateRequirement,
   validateLegacyBridgeManifest,
   resolveLegacyBridgeManifest,
-  readLegacyBridgeManifest,
   findKeptStage,
   getNotaryConfig,
   resolvePackagingTools,
