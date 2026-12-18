@@ -44,5 +44,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TEAMS_WEBHOOK: ${{ secrets.TEAMS_RELEASE_WEBHOOK }}
+          TRITONAI_API_KEY: ${{ secrets.TRITONAI_API_KEY }}
+          TRITONAI_API_BASE_URL: ${{ secrets.NIGHTLY_UCSD_AI_BASE_URL }}
           PREVIEW: ${{ inputs.preview || false }}
         run: python3 -I .github/teams/announce.py
