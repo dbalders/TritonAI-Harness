@@ -187,6 +187,37 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerSecretStor
     }).pipe(Effect.provide(makeServerSecretStoreLayer())),
   );
 
+  it.effect("refuses a name that would leave the secrets directory", () =>
+    Effect.gen(function* () {
+      const secretStore = yield* ServerSecretStore.ServerSecretStore;
+      const value = new TextEncoder().encode("planted");
+      for (const name of ["marker-x/../session-signing-key", "marker-x\\..\\session-signing-key"]) {
+        for (const write of [secretStore.create, secretStore.set]) {
+          assert.equal((yield* write(name, value).pipe(Effect.flip))._tag, "SecretStoreNameError");
+        }
+        assert.equal((yield* secretStore.get(name).pipe(Effect.flip))._tag, "SecretStoreNameError");
+        assert.equal(
+          (yield* secretStore.remove(name).pipe(Effect.flip))._tag,
+          "SecretStoreNameError",
+        );
+      }
+      assert.isTrue(Option.isNone(yield* secretStore.get("session-signing-key")));
+    }).pipe(Effect.provide(makeServerSecretStoreLayer())),
+  );
+
+  it.effect("replaces an empty persisted secret with a fresh random one", () =>
+    Effect.gen(function* () {
+      const secretStore = yield* ServerSecretStore.ServerSecretStore;
+      yield* secretStore.set("session-signing-key", new Uint8Array());
+
+      const secret = yield* secretStore.getOrCreateRandom("session-signing-key", 32);
+      const persisted = yield* secretStore.get("session-signing-key");
+
+      assert.equal(secret.byteLength, 32);
+      assert.deepEqual(Array.from(Option.getOrThrow(persisted)), Array.from(secret));
+    }).pipe(Effect.provide(makeServerSecretStoreLayer())),
+  );
+
   it.effect("returns one persisted value when concurrent creators race", () =>
     Effect.gen(function* () {
       const secretStore = yield* ServerSecretStore.ServerSecretStore;

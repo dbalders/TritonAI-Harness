@@ -83,14 +83,20 @@ export interface ArtifactBoundManagedPluginComposition extends ManagedPluginComp
   readonly artifacts: ReadonlyArray<ManagedPluginArtifact>;
 }
 
-export function managedPluginProofFileName(platform: "mac" | "win", arch: string): string {
+export function managedPluginProofFileName(
+  platform: "mac" | "win" | "linux",
+  arch: string,
+): string {
   if (!/^(?:arm64|x64|universal)$/u.test(arch)) {
     throw new Error(`Managed plugin proof architecture is unsupported: ${arch}.`);
   }
   return `tritonai-plugin-composition-${platform}-${arch}.json`;
 }
 
-export function managedPluginProofInputFileName(platform: "mac" | "win", arch: string): string {
+export function managedPluginProofInputFileName(
+  platform: "mac" | "win" | "linux",
+  arch: string,
+): string {
   return `.${managedPluginProofFileName(platform, arch)}.input`;
 }
 
@@ -473,13 +479,13 @@ export async function bindManagedPluginCompositionToArtifacts(
 ): Promise<ArtifactBoundManagedPluginComposition> {
   if (artifactPaths.length === 0) {
     throw new Error(
-      "Managed plugin composition cannot be emitted without a final DMG or EXE artifact.",
+      "Managed plugin composition cannot be emitted without a final desktop artifact.",
     );
   }
   const artifacts = await Promise.all(
     artifactPaths.map(async (artifactPath): Promise<ManagedPluginArtifact> => {
       const fileName = NodePath.basename(artifactPath);
-      if (!/^TritonAI-Harness-.+\.(?:dmg|exe)$/u.test(fileName)) {
+      if (!/^TritonAI-Harness-.+\.(?:dmg|exe|AppImage|deb)$/u.test(fileName)) {
         throw new Error(`Managed plugin composition cannot bind unsupported artifact ${fileName}.`);
       }
       const stat = NodeFS.statSync(artifactPath);

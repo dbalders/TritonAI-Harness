@@ -1,3 +1,4 @@
+import { useGT } from "gt-react-native";
 import { AppBar } from "../../components/ui/AppBar";
 import { Button } from "../../components/ui/Button";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
@@ -5,16 +6,21 @@ import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScroll
 import { useAuth } from "@clerk/expo";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { useCallback, useState } from "react";
-import { RefreshControl, View } from "react-native";
+import { View } from "react-native";
+import { RefreshControl } from "../../components/ui/RefreshControl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { reportAtomCommandResult, settlePromise } from "@t3tools/client-runtime/state/runtime";
-import { TRITONAI_CONNECT_NAME } from "@t3tools/contracts";
+import { TRITONAI_APP_BASE_NAME, TRITONAI_CONNECT_NAME } from "@t3tools/contracts";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { CloudEnvironmentRows } from "../connection/CloudEnvironmentRows";
 import { splitEnvironmentSections } from "../connection/environmentSections";
 import { useConnectionController } from "../connection/useConnectionController";
+import {
+  ConnectionTracesSwitch,
+  connectionTracesAvailable,
+} from "../observability/ConnectionTracesSwitch";
 import { optOutOfConnectOnboarding } from "./connectOnboardingOptOut";
 import { hasCloudPublicConfig } from "./publicConfig";
 
@@ -25,6 +31,7 @@ export function ConnectOnboardingRouteScreen() {
 }
 
 function ConfiguredConnectOnboardingRouteScreen() {
+  const gt = useGT();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const { isSignedIn, userId } = useAuth({ treatPendingAsSignedOut: false });
@@ -65,10 +72,10 @@ function ConfiguredConnectOnboardingRouteScreen() {
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
       <AppBar
-        title={`Set up ${TRITONAI_CONNECT_NAME}`}
+        title={gt("Set up {product}", { product: TRITONAI_CONNECT_NAME })}
         onClose={handleClose}
         refresh={{
-          accessibilityLabel: "Refresh environments",
+          accessibilityLabel: gt("Refresh environments"),
           disabled: isRefreshing,
           onPress: handleRefresh,
         }}
@@ -79,11 +86,11 @@ function ConfiguredConnectOnboardingRouteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
         className="flex-1"
-        contentInset={{ bottom: Math.max(insets.bottom, 18) + 18 }}
         contentContainerStyle={{
           gap: 16,
           paddingHorizontal: 20,
           paddingTop: 16,
+          paddingBottom: Math.max(insets.bottom, 18) + 18,
         }}
         refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} />}
       >
@@ -97,13 +104,29 @@ function ConfiguredConnectOnboardingRouteScreen() {
         ) : (
           <View collapsable={false} className="rounded-[24px] bg-grouped-card p-5">
             <Text className="text-sm leading-normal text-foreground-muted">
-              Sign in to your TritonAI account to set up {TRITONAI_CONNECT_NAME}.
+              {gt("Sign in to your TritonAI account to set up {product}.", {
+                product: TRITONAI_CONNECT_NAME,
+              })}
             </Text>
           </View>
         )}
 
+        {isSignedIn && connectionTracesAvailable ? (
+          <View collapsable={false} className="gap-2">
+            <View collapsable={false} className="overflow-hidden rounded-[24px] bg-grouped-card">
+              <ConnectionTracesSwitch />
+            </View>
+            <Text className="px-2 text-sm leading-normal text-foreground-muted">
+              {gt(
+                "Helps the {product} team fix connection problems. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About {product} > Diagnostics.",
+                { product: TRITONAI_APP_BASE_NAME },
+              )}
+            </Text>
+          </View>
+        ) : null}
+
         {userId ? (
-          <Button label={"Don't show this again"} tone="text" onPress={handleDontShowAgain} />
+          <Button label={gt("Don't show this again")} tone="text" onPress={handleDontShowAgain} />
         ) : null}
       </ScrollView>
     </View>

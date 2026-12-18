@@ -60,7 +60,8 @@ import {
 import { loadRepoEnv } from "./lib/public-config.ts";
 import { selectDesktopRuntimeExternalDependencies } from "./lib/desktop-external-packages.ts";
 import { resolveCatalogDependencies } from "./lib/resolve-catalog.ts";
-import { prepareWindowsCuaDriver } from "./lib/windows-cua-driver.ts";
+import { resolveTaggedSourceVersion } from "./lib/tagged-source-version.ts";
+
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Config from "effect/Config";
@@ -316,7 +317,7 @@ export class PackagedDesktopUpdateConfigMissingError extends Schema.TaggedError<
   "PackagedDesktopUpdateConfigMissingError",
   {
     configPath: Schema.String,
-    platform: Schema.Literals(["mac", "win"]),
+    platform: BuildPlatform,
     arch: BuildArch,
   },
 ) {
@@ -328,7 +329,7 @@ export class PackagedDesktopUpdateConfigMissingError extends Schema.TaggedError<
 export class DesktopUpdatePublishConfigurationMissingError extends Schema.TaggedError<DesktopUpdatePublishConfigurationMissingError>()(
   "DesktopUpdatePublishConfigurationMissingError",
   {
-    platform: Schema.Literals(["mac", "win"]),
+    platform: BuildPlatform,
     updateChannel: Schema.Literals(["latest", "nightly"]),
   },
 ) {
@@ -406,7 +407,6 @@ const ManagedPluginCompositionBuildFailure = Schema.Literals([
   "invalid-composition",
   "invalid-configuration",
   "skip-build",
-  "unsupported-platform",
 ]);
 
 export class ManagedPluginCompositionBuildError extends Schema.TaggedError<ManagedPluginCompositionBuildError>()(
@@ -610,8 +610,8 @@ export class LinuxDesktopBuildPrerequisitesMissingError extends Schema.TaggedErr
         ? ["Add the requested Rust target with:", `  rustup target add ${this.rustTarget}`]
         : []),
       "",
-      "For other distributions, see docs/operations/development.md#linux-appimage-prerequisites.",
-      "Then rerun `vp run dist:desktop:linux`.",
+      "For other distributions, see docs/operations/00_development.md#linux-appimage-prerequisites.",
+      "Then rerun your original build command with the same flags.",
     ].join("\n");
   }
 }
@@ -682,7 +682,7 @@ export class WindowsDesktopBuildPrerequisitesMissingError extends Schema.TaggedE
       "Install Rust from https://rustup.rs and add the requested target:",
       `  rustup target add ${this.rustTarget}`,
       "Install Python 3 and the Visual Studio Build Tools components listed in",
-      "docs/operations/development.md#windows-installer-prerequisites.",
+      "docs/operations/00_development.md#windows-installer-prerequisites.",
       "",
       "Then rerun the desktop artifact command.",
     ].join("\n");
@@ -706,7 +706,7 @@ export class ResourceMonitorBuildOutputMissingError extends Schema.TaggedError<R
 export class CuaDriverArtifactError extends Schema.TaggedError<CuaDriverArtifactError>()(
   "CuaDriverArtifactError",
   {
-    operation: Schema.Literals(["download", "checksum", "extract", "prepare"]),
+    operation: Schema.Literals(["download", "checksum", "extract"]),
     platform: BuildPlatform,
     arch: BuildArch,
     expectedSha256: Schema.String,
@@ -1438,6 +1438,8 @@ export const DESKTOP_FILE_EXCLUSIONS = [
   "!apps/desktop/resources/browser-secret/**/*",
   "!apps/desktop/prod-resources/browser-secret",
   "!apps/desktop/prod-resources/browser-secret/**/*",
+  "!apps/desktop/prod-resources/apple-speech",
+  "!apps/desktop/prod-resources/apple-speech/**/*",
   "!apps/desktop/prod-resources/windows-server",
   "!apps/desktop/prod-resources/windows-server/**/*",
   "!apps/desktop/prod-resources/wsl-runtime.tar.gz",
@@ -1454,7 +1456,7 @@ export const MAC_FILE_EXCLUSIONS = [
 // Harness-owned Effect peer is linked from app.asar.unpacked because a filesystem symlink cannot
 // traverse Electron's virtual asar filesystem. Keep the full dependency tree available beside
 // Effect so its own runtime imports resolve from that real filesystem location.
-export const MAC_ASAR_UNPACK = ["**/node_modules/**"] as const;
+export const POSIX_ASAR_UNPACK = ["**/node_modules/**"] as const;
 // Linux builds node-pty from source, so every prebuild in the package is for
 // another platform (58 MB of it Windows debug symbols).
 export const LINUX_FILE_EXCLUSIONS = [
@@ -1570,10 +1572,13 @@ export const LINUX_CAPTURE_EXTRA_RESOURCES = [
 export const LINUX_BROWSER_SECRET_EXTRA_RESOURCES = [
   { from: "apps/desktop/prod-resources/browser-secret", to: "browser-secret" },
 ] as const;
+export const MAC_APPLE_SPEECH_EXTRA_RESOURCES = [
+  { from: "apps/desktop/prod-resources/apple-speech", to: "apple-speech" },
+] as const;
 
 export { extractWindowsCuaDriverArchive };
 
-export const CUA_DRIVER_VERSION = "0.19.3" as const;
+export const CUA_DRIVER_VERSION = "0.76.7" as const;
 
 interface CuaDriverReleaseAsset {
   readonly fileName: string;
@@ -1583,23 +1588,23 @@ interface CuaDriverReleaseAsset {
 const CUA_DRIVER_RELEASE_ASSETS = {
   mac: {
     fileName: `cua-driver-rs-${CUA_DRIVER_VERSION}-darwin-universal-binary.tar.gz`,
-    sha256: "733e28a3782ac8d325f8fce8b5d97486c1054af755b40dfd086151b34c79377e",
+    sha256: "71958881656f428ef9eb868fc7ef5add47199fdfe432fb942b557714dff6a7da",
   },
   "linux-x64": {
     fileName: `cua-driver-rs-${CUA_DRIVER_VERSION}-linux-x86_64-binary.tar.gz`,
-    sha256: "3db9d4257d84bacaf7eb104d225f85613ce67edbb20d6eeb83c1384b6d8a5b10",
+    sha256: "6a6a4a4227b36a8e3e68f1ca7baa3fec38353622ec0d8b8694fbf74a9ef922f8",
   },
   "linux-arm64": {
     fileName: `cua-driver-rs-${CUA_DRIVER_VERSION}-linux-arm64-binary.tar.gz`,
-    sha256: "68c4bc4455250384b6e0fc6ab99ed2be5de8944de4ecea00fc3f4a88d8f4d460",
+    sha256: "f50338aee93549956285210db69fb0b67dc26d95fe919cdb78deef0d2e2435ae",
   },
   "win-x64": {
     fileName: `cua-driver-rs-${CUA_DRIVER_VERSION}-windows-x86_64-binary.zip`,
-    sha256: "51a316b14ec9667c04106d8aff80d696ded427cb64cef48de09095e4709f583d",
+    sha256: "56dd30a79899235662e46a2d4f7f01339921391a97fa405c92775e8c75546824",
   },
   "win-arm64": {
     fileName: `cua-driver-rs-${CUA_DRIVER_VERSION}-windows-arm64-binary.zip`,
-    sha256: "a26b27ae3470f36fa4b12805caae88db510e5cd60e30522bda6b492963727701",
+    sha256: "4f4c10d8b0b7ab237542d306a3e87d86511005f3a1554ebacdfaa9e04d922fb2",
   },
 } as const satisfies Record<string, CuaDriverReleaseAsset>;
 
@@ -1812,6 +1817,8 @@ const MAC_HARDENED_RUNTIME_ENTITLEMENTS = `    <key>com.apple.security.cs.allow-
     <key>com.apple.security.device.audio-input</key>
     <true/>
     <key>com.apple.security.device.camera</key>
+    <true/>
+    <key>com.apple.security.automation.apple-events</key>
     <true/>`;
 
 /**
@@ -2235,11 +2242,7 @@ export const assertPackagedDesktopUpdateConfig = Effect.fn("assertPackagedDeskto
     readonly productName: string;
     readonly version?: string;
   }) {
-    if (
-      input.platform === "linux" ||
-      (input.version !== undefined && isDesktopPreviewVersion(input.version))
-    )
-      return;
+    if (input.version !== undefined && isDesktopPreviewVersion(input.version)) return;
 
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -3093,6 +3096,13 @@ export const verifyPackagedBundleIsSelfContained = Effect.fn("verifyPackagedBund
   }) {
     const hostPlatform = yield* HostProcess.Platform;
     const hostArchitecture = yield* HostProcess.Architecture;
+    // A PR preview's bundle is untrusted and this job may hold signing secrets, so never run it.
+    if (yield* Config.Boolean("T3CODE_DESKTOP_UNTRUSTED_BUNDLE").pipe(Config.withDefault(false))) {
+      yield* Effect.log(
+        "[desktop-artifact] Skipped the bundle self-check for an untrusted bundle.",
+      );
+      return "skipped" as const;
+    }
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
 
@@ -3435,33 +3445,28 @@ const stageCuaDriver = Effect.fn("stageCuaDriver")(function* (input: {
     });
   }
 
-  const destinationDirectory = path.join(input.stageResourcesDir, "cua-driver");
-  const destinationPath = path.join(destinationDirectory, executableName);
+  yield* stageExtractedCuaDriver(extractedPath, input.stageResourcesDir, input.platform);
+});
+
+export const stageExtractedCuaDriver = Effect.fn("stageExtractedCuaDriver")(function* (
+  extractedPath: string,
+  stageResourcesDir: string,
+  platform: typeof BuildPlatform.Type,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const destinationDirectory = path.join(stageResourcesDir, "cua-driver");
+  const destinationPath = path.join(destinationDirectory, path.basename(extractedPath));
   yield* fs.remove(destinationDirectory, { recursive: true, force: true }).pipe(Effect.ignore);
   yield* fs.makeDirectory(destinationDirectory, { recursive: true });
-  if (input.platform === "win") {
-    const bytes = yield* fs.readFile(extractedPath);
-    const prepared = yield* Effect.try({
-      try: () => prepareWindowsCuaDriver(bytes, input.arch === "arm64" ? "arm64" : "x64"),
-      catch: (cause) =>
-        new CuaDriverArtifactError({
-          operation: "prepare",
-          platform: input.platform,
-          arch: input.arch,
-          expectedSha256: asset.sha256,
-          actualSha256,
-          cause,
-        }),
-    });
-    yield* fs.writeFile(destinationPath, prepared);
-  } else {
-    yield* fs.copyFile(extractedPath, destinationPath);
-  }
+  // Preserve the upstream Windows signature. The embedded host suppresses
+  // console creation itself when the parent has no console.
+  yield* fs.copyFile(extractedPath, destinationPath);
   yield* fs.copyFile(
     path.join(yield* RepoRoot, "third_party/cua-driver/LICENSE.md"),
     path.join(destinationDirectory, "LICENSE.md"),
   );
-  if (input.platform !== "win") yield* fs.chmod(destinationPath, 0o755);
+  if (platform !== "win") yield* fs.chmod(destinationPath, 0o755);
 });
 
 export const stageBrowserSecret = Effect.fn("stageBrowserSecret")(function* (input: {
@@ -3491,6 +3496,31 @@ export const stageBrowserSecret = Effect.fn("stageBrowserSecret")(function* (inp
       { cwd: input.repoRoot },
     ),
     { label: "build Linux browser secret helper", verbose: input.verbose },
+  );
+});
+
+export const stageAppleSpeech = Effect.fn("stageAppleSpeech")(function* (input: {
+  readonly repoRoot: string;
+  readonly stageResourcesDir: string;
+  readonly platform: typeof BuildPlatform.Type;
+  readonly arch: typeof BuildArch.Type;
+  readonly verbose: boolean;
+}) {
+  if (input.platform !== "mac") return;
+  const path = yield* Path.Path;
+  yield* runCommand(
+    ChildProcess.make(
+      "node",
+      [
+        path.join(input.repoRoot, "apps/desktop/scripts/build-apple-speech.mjs"),
+        "--arch",
+        input.arch,
+        "--output",
+        path.join(input.stageResourcesDir, "apple-speech", "t3-apple-speech"),
+      ],
+      { cwd: input.repoRoot },
+    ),
+    { label: "build macOS Apple Speech helper", verbose: input.verbose },
   );
 });
 
@@ -3756,11 +3786,7 @@ export const assertDesktopUpdatePublishConfiguration = Effect.fn(
   readonly mockUpdates: boolean;
   readonly version?: string;
 }) {
-  if (
-    input.platform === "linux" ||
-    input.mockUpdates ||
-    (input.version !== undefined && isDesktopPreviewVersion(input.version))
-  )
+  if (input.mockUpdates || (input.version !== undefined && isDesktopPreviewVersion(input.version)))
     return;
   if (yield* resolveGitHubPublishConfig(input.updateChannel)) return;
 
@@ -3880,6 +3906,13 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     extraMetadata: { name: resolveTritonAiDesktopIdentity(version).packageName },
     artifactName: "TritonAI-Harness-${version}-${arch}.${ext}",
     electronLanguages: [...DESKTOP_ELECTRON_LANGUAGES],
+    // runAsNode stays on: the app starts its server, helpers and the `t3` shim by running this
+    // binary as Node, and that mode still accepts inspector flags.
+    electronFuses: {
+      enableNodeCliInspectArguments: false,
+      // Nothing signs an unsigned macOS build after the flip, which voids its ad hoc signature.
+      resetAdHocDarwinSignature: platform === "mac" && !signed,
+    },
     files: [
       ...DESKTOP_FILE_EXCLUSIONS,
       ...(platform === "mac"
@@ -3892,20 +3925,16 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     directories: {
       buildResources: "apps/desktop/resources",
     },
-    // macOS plugin snapshots link to the unpacked dependency tree. Windows keeps the
+    // macOS and Linux plugin snapshots link to the unpacked dependency tree. Windows keeps the
     // server in its own archive and disables smart unpack to limit loose installer files.
     ...(platform === "win"
       ? { asar: { smartUnpack: false }, asarUnpack: [WINDOWS_NATIVE_ASAR_UNPACK_GLOB] }
-      : {
-          asarUnpack:
-            platform === "mac"
-              ? [...MAC_ASAR_UNPACK]
-              : ["**/node_modules/@transcribe-cpp/**/*.{dylib,so,so.*}"],
-        }),
+      : { asarUnpack: [...POSIX_ASAR_UNPACK] }),
     extraResources: [
       ...DESKTOP_EXTRA_RESOURCES,
       ...(platform === "linux" ? LINUX_CAPTURE_EXTRA_RESOURCES : []),
       ...(platform === "linux" ? LINUX_BROWSER_SECRET_EXTRA_RESOURCES : []),
+      ...(platform === "mac" ? MAC_APPLE_SPEECH_EXTRA_RESOURCES : []),
       ...(platform === "win" ? WINDOWS_SERVER_EXTRA_RESOURCES : []),
       ...(platform === "win" && wslRuntimeBundled ? WSL_RUNTIME_EXTRA_RESOURCES : []),
     ],
@@ -3953,6 +3982,10 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
           "TritonAI Harness captures the active window when you use the window capture shortcut.",
         NSCameraUsageDescription:
           "TritonAI Harness lets commands run by terminals and coding agents use the camera.",
+        NSAppleEventsUsageDescription:
+          "TritonAI Harness lets commands run by terminals and coding agents control other apps.",
+        NSSpeechRecognitionUsageDescription:
+          "TritonAI Harness transcribes your dictation on this Mac when you choose Apple Speech.",
         // macOS lists an app under Default web browser only when it opens web
         // pages as documents as well as http and https links (see protocols).
         CFBundleDocumentTypes: [
@@ -4020,7 +4053,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       icon: "icons",
       category: "Development",
       synopsis: "Desktop GUI for coding agents",
-      maintainer: "T3 Tools <hello@t3.codes>",
+      maintainer: "UC San Diego <dbalders@users.noreply.github.com>",
       protocols: [
         {
           name: TRITONAI_APP_BASE_NAME,
@@ -4030,15 +4063,24 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       ],
       desktop: {
         entry: {
+          // Match Electron's WM_CLASS from setDesktopName so docks use this launcher.
           StartupWMClass: resolveTritonAiDesktopIdentity(version).packageName,
         },
       },
     };
+    // electron-updater replaces an installed AppImage in place only when its name has no x.y.z version.
+    if (buildConfig.publish) {
+      buildConfig.appImage = {
+        artifactName:
+          updateChannel === "nightly"
+            ? "TritonAI-Harness-Nightly-${arch}.${ext}"
+            : "TritonAI-Harness-${arch}.${ext}",
+      };
+    }
     buildConfig.deb = {
       // FPM runs outside the staged app directory, so source paths must be absolute.
       fpm: [
-        `${path.join(repoRoot, "apps/desktop/resources/linux/com.t3tools.t3code.metainfo.xml")}=/usr/share/metainfo/com.t3tools.t3code.metainfo.xml`,
-        `${path.join(repoRoot, "LICENSE")}=/usr/share/doc/t3code/copyright`,
+        `${path.join(repoRoot, "LICENSE")}=/usr/share/doc/${resolveTritonAiDesktopIdentity(version).packageName}/copyright`,
       ],
       // Debian 13 and Ubuntu 24.04 use 64-bit-time names; retain old-name fallbacks.
       depends: [
@@ -4830,6 +4872,34 @@ export const validateMacPackagedPayload = Effect.fn("desktopArtifact.validateMac
   },
 );
 
+export class LinuxPackagedAppMissingError extends Schema.TaggedError<LinuxPackagedAppMissingError>()(
+  "LinuxPackagedAppMissingError",
+  { stageDistDir: Schema.String },
+) {
+  override get message(): string {
+    return `Expected electron-builder to leave resources/app.asar under ${this.stageDistDir}/linux*-unpacked.`;
+  }
+}
+
+export const validateLinuxPackagedPayload = Effect.fn(
+  "desktopArtifact.validateLinuxPackagedPayload",
+)(function* (input: { readonly stageDistDir: string; readonly verbose?: boolean }) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const asarPaths = (yield* fs.readDirectory(input.stageDistDir))
+    .filter((entry) => entry.startsWith("linux") && entry.endsWith("-unpacked"))
+    .map((entry) => path.join(input.stageDistDir, entry, "resources/app.asar"));
+  if (asarPaths.length === 0) {
+    return yield* new LinuxPackagedAppMissingError({ stageDistDir: input.stageDistDir });
+  }
+  for (const asarPath of asarPaths) {
+    yield* verifyPackagedBundleIsSelfContained({ asarPath, verbose: input.verbose ?? false });
+  }
+  yield* Effect.log(
+    `[desktop-artifact] Validated Linux payload (${String(asarPaths.length)} app bundle(s)).`,
+  );
+});
+
 const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(function* (
   options: ResolvedBuildOptions,
 ) {
@@ -4846,7 +4916,8 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     });
   }
 
-  const appVersion = options.version ?? serverPackageJson.version;
+  const appVersion =
+    options.version ?? resolveTaggedSourceVersion(repoRoot, serverPackageJson.version);
   yield* assertNightlySourceVersions(appVersion, {
     desktop: desktopPackageJson.version,
     server: serverPackageJson.version,
@@ -4994,12 +5065,6 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     return yield* new ManagedPluginCompositionBuildError({
       failure: "skip-build",
       cause: "Managed production plugins cannot be composed with --skip-build.",
-    });
-  }
-  if (configuredPluginSource && options.platform !== "mac" && options.platform !== "win") {
-    return yield* new ManagedPluginCompositionBuildError({
-      failure: "unsupported-platform",
-      cause: `Managed production plugins are unsupported for ${options.platform}.`,
     });
   }
   const pluginSnapshotRoot = path.join(stageRoot, "plugin-composition-input");
@@ -5253,6 +5318,13 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
       });
   }
   yield* stageBrowserSecret({
+    repoRoot,
+    stageResourcesDir,
+    platform: options.platform,
+    arch: options.arch,
+    verbose: options.verbose,
+  });
+  yield* stageAppleSpeech({
     repoRoot,
     stageResourcesDir,
     platform: options.platform,
@@ -5617,6 +5689,14 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     productName: resolveDesktopProductName(appVersion),
   });
 
+  // The probe runs on the host Node, so a cross-arch build skips it.
+  if (
+    options.platform === "linux" &&
+    hostPlatform === "linux" &&
+    options.arch === (yield* HostProcess.Architecture)
+  ) {
+    yield* validateLinuxPackagedPayload({ stageDistDir, verbose: options.verbose });
+  }
   // x64 builds on arm64 runners; the arm64 check covers the shared JS bundle.
   if (options.platform === "mac" && options.arch === "arm64" && hostPlatform === "darwin") {
     yield* validateMacPackagedPayload({ stageDistDir, verbose: options.verbose });
@@ -5631,16 +5711,16 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     });
   }
 
-  const proofPlatform =
-    options.platform === "mac" || options.platform === "win" ? options.platform : null;
-  const compositionOutputPath = proofPlatform
-    ? path.join(options.outputDir, managedPluginProofFileName(proofPlatform, options.arch))
-    : null;
-  const compositionInputPath = proofPlatform
-    ? path.join(options.outputDir, managedPluginProofInputFileName(proofPlatform, options.arch))
-    : null;
-  if (compositionOutputPath) yield* fs.remove(compositionOutputPath, { force: true });
-  if (compositionInputPath) yield* fs.remove(compositionInputPath, { force: true });
+  const compositionOutputPath = path.join(
+    options.outputDir,
+    managedPluginProofFileName(options.platform, options.arch),
+  );
+  const compositionInputPath = path.join(
+    options.outputDir,
+    managedPluginProofInputFileName(options.platform, options.arch),
+  );
+  yield* fs.remove(compositionOutputPath, { force: true });
+  yield* fs.remove(compositionInputPath, { force: true });
 
   const copiedArtifacts = yield* copyDesktopBuildArtifacts(
     stageDistDir,
@@ -5700,9 +5780,6 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   }
 
   if (pluginComposition) {
-    if (!compositionInputPath) {
-      throw new Error("Managed plugin composition has no supported platform proof target.");
-    }
     const compositionJson = yield* encodeJsonString(pluginComposition);
     yield* fs.writeFileString(compositionInputPath, `${compositionJson}\n`);
   }

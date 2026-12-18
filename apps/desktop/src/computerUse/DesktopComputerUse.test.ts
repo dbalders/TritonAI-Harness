@@ -67,7 +67,14 @@ it.effect("constructs an embedded host with isolated telemetry and update policy
       },
       CuaEmbedded,
     );
-    NodeAssert.deepEqual(options.environment, [{ name: "HOME", value: driverHomeDirectory }]);
+    NodeAssert.deepEqual(options.environment, [
+      { name: "HOME", value: driverHomeDirectory },
+      { name: "CUA_DRIVER_RS_TELEMETRY_ENABLED", value: "false" },
+      { name: "CUA_DRIVER_RS_UPDATE_CHECK", value: "false" },
+    ]);
+    NodeAssert.equal(options.approveCapabilityManifest, false);
+    NodeAssert.equal(options.approveSessionPolicy, false);
+    NodeAssert.equal(options.dangerouslyBypassApprovals, false);
 
     const host = CuaEmbedded.EmbeddedCuaDriverHost.withOptions(options) as ReturnType<
       typeof CuaEmbedded.EmbeddedCuaDriverHost.withOptions

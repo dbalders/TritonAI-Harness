@@ -26,7 +26,7 @@ export function getDesktopScheme(isDevelopment: boolean, appVersion = ""): strin
       : DESKTOP_PRODUCTION_SCHEME;
 }
 
-function getDesktopOrigin(isDevelopment: boolean, appVersion = ""): string {
+export function getDesktopOrigin(isDevelopment: boolean, appVersion = ""): string {
   return `${getDesktopScheme(isDevelopment, appVersion)}://${DESKTOP_HOST}`;
 }
 

@@ -11,6 +11,7 @@ import { Command } from "effect/cli";
 import { afterEach, vi } from "vite-plus/test";
 import packageJson from "../../package.json" with { type: "json" };
 import * as BootService from "../cloud/bootService.ts";
+import { resolveHostCliCommand } from "./invocation.ts";
 import { serviceCommand } from "./service.ts";
 
 afterEach(() => vi.restoreAllMocks());
@@ -114,6 +115,12 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("service commands
       env: "T3CODE_HOST=::\n",
       expected: "T3CODE_HOST=::\n",
     },
+    {
+      label: "a quoted multiline value",
+      installed: false,
+      env: 'CUSTOM="first\nT3CODE_LAN=example\nlast"\n',
+      expected: 'CUSTOM="first\nT3CODE_LAN=example\nlast"\nT3CODE_LAN=false\n',
+    },
   ])("install keeps $label off the local network only when it is new", (input) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
@@ -128,11 +135,14 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("service commands
         Layer.succeed(BootService.BootService, service),
       );
 
-      yield* Command.runWith(serviceCommand, { version: packageJson.version })([
+      const [lines, up] = yield* Command.runWith(serviceCommand, { version: packageJson.version })([
         "install",
         "--base-dir",
         baseDir,
       ]).pipe(
+        Effect.andThen(
+          Effect.all([TestConsole.logLines, resolveHostCliCommand("up", ["--base-dir", baseDir])]),
+        ),
         Effect.provideService(HostProcess.Environment, {}),
         Effect.provide(
           Layer.mergeAll(
@@ -142,6 +152,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("service commands
         ),
       );
       expect(yield* fs.readFileString(`${baseDir}/service.env`)).toBe(input.expected);
+      expect(lines.map(String).filter((line) => line.includes("other devices"))).toEqual(
+        input.installed ? [] : [`Run \`${up.command}\` to choose how your other devices reach it.`],
+      );
     }),
   );
 
@@ -214,6 +227,51 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("service commands
       }),
   );
 
+  // TritonAI Harness names no install step for a missing service: it does not support
+  // upstream's service path.
+  it.effect.each([
+    { label: "a newer service", status: newerServiceStatus, hint: "update", args: ["999.0.0"] },
+    {
+      label: "a stopped service",
+      status: { ...status, problems: ["service-stopped"] as const },
+      hint: "service install",
+      args: [],
+    },
+    {
+      label: "a restart-pending service",
+      status: { ...status, problems: ["restart-pending"] as const },
+      hint: "service restart",
+      args: [],
+    },
+  ])("status of $label names its next step with --base-dir", (input) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-service-cli-test-" });
+      vi.spyOn(BootService, "layer").mockReturnValue(
+        Layer.succeed(BootService.BootService, makeTestService(input.status).service),
+      );
+
+      const [lines, next] = yield* Command.runWith(serviceCommand, {
+        version: packageJson.version,
+      })(["status", "--base-dir", baseDir]).pipe(
+        Effect.andThen(
+          Effect.all([
+            TestConsole.logLines,
+            resolveHostCliCommand(input.hint, ["--base-dir", baseDir, ...input.args]),
+          ]),
+        ),
+        Effect.provideService(HostProcess.Environment, {}),
+        Effect.provide(
+          Layer.mergeAll(
+            ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
+            Layer.fresh(TestConsole.layer),
+          ),
+        ),
+      );
+      expect(lines.join("\n")).toContain(`\`${next.command}\``);
+    }),
+  );
+
   it.effect.each([
     { label: "this home's service", otherHome: false, unreadable: false, removed: [true] },
     { label: "another home's service", otherHome: true, unreadable: false, removed: [] },
@@ -225,6 +283,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NetService.layer))("service commands
       const { service, uninstalls } = makeTestService({
         ...status,
         installedBaseDir: input.otherHome ? "/home/me/.t3" : baseDir,
+        ...(input.otherHome ? { otherBaseDir: "/home/me/.t3" } : {}),
       });
       vi.spyOn(BootService, "layer").mockReturnValue(
         Layer.succeed(

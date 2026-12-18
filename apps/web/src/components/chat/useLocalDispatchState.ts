@@ -1,4 +1,4 @@
-import { type MessageId, type RuntimeRequestId } from "@t3tools/contracts";
+import { type EnvironmentId, type MessageId, type RuntimeRequestId } from "@t3tools/contracts";
 import { useEffect, useState } from "react";
 import { type ComposerSubmissionIntent } from "../../composer-logic";
 import { type SessionPhase, type Thread } from "../../types";
@@ -55,6 +55,7 @@ function clearLocalDispatchHandoff(threadKey: string, dispatch?: LocalDispatchSn
 
 export function useLocalDispatchState(input: {
   threadKey: string;
+  environmentId: EnvironmentId;
   activeThread: Thread | undefined;
   activeLatestRun: Thread["latestRun"] | null;
   latestUserMessageId: MessageId | null;
@@ -122,6 +123,7 @@ export function useLocalDispatchState(input: {
           : { ...active, preparingWorktree, submissionIntent }
         : createLocalDispatchSnapshot(input.activeThread, {
             ...options,
+            environmentId: input.environmentId,
             latestUserMessageId: input.latestUserMessageId,
           });
       writeLocalDispatchHandoff(input.threadKey, next);

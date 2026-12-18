@@ -8,12 +8,13 @@ import {
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
+import { decodeMsg } from "gt-react";
 import { ensureClientSettingsHydrated, getClientSettings } from "../../hooks/useSettings";
 import {
   SETTINGS_SEARCH_ITEMS,
   SETTINGS_SECTION_LABELS,
   type SettingsSearchItem,
-} from "../settings/settingsSearchCatalog";
+} from "../settings/settingsSearch";
 
 const PRIVATE_SETTING =
   /secret|password|credential|token|api.?key|authorization|cookie|headers?|path|profile|prompt|instruction|command|script|url|endpoint|directory|folder|home/iu;
@@ -211,18 +212,20 @@ export async function captureHelpClientContext(
     platform: clientPlatform(bridge),
     settingsStatus,
     settings,
+    // The catalog's labels are translatable messages; Help gets their English source text.
     settingsCatalog: [
-      ...Object.entries(SETTINGS_SECTION_LABELS).map(([route, title]) => ({
-        id: `settings-section:${route}`,
-        title,
-        route,
-        searchTerms: title,
-      })),
+      ...Object.entries(SETTINGS_SECTION_LABELS).map(([route, label]) => {
+        const title = decodeMsg(label);
+        return { id: `settings-section:${route}`, title, route, searchTerms: title };
+      }),
       ...(SETTINGS_SEARCH_ITEMS as readonly SettingsSearchItem[]).map((item) => ({
         id: item.id.slice(0, 200),
-        title: item.title.slice(0, 200),
+        title: decodeMsg(item.title).slice(0, 200),
         route: `${item.to}#${item.targetId ?? item.id}`.slice(0, 300),
-        searchTerms: (item.searchTerms ?? []).join(" ").slice(0, 1_000),
+        searchTerms: (item.searchTerms ?? [])
+          .map((term) => decodeMsg(term))
+          .join(" ")
+          .slice(0, 1_000),
         ...(item.scope ? { scope: item.scope } : {}),
       })),
     ].slice(0, 400),

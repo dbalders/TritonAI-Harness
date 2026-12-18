@@ -19,7 +19,7 @@
 	<key>CFBundlePackageType</key>
 	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.3.0</string>
+	<string>2.4.0</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>CFBundleURLTypes</key>
@@ -41,7 +41,7 @@
 	<key>CFBundleVersion</key>
 	<string>2</string>
 	<key>ClerkExpoVersion</key>
-	<string>4.15.1</string>
+	<string>4.17.6</string>
 	<key>ClerkTheme</key>
 	<dict>
 		<key>colors</key>
@@ -116,6 +116,8 @@
 			<integer>18</integer>
 		</dict>
 	</dict>
+	<key>ExpoSensors_disableMotionPermission</key>
+	<true/>
 	<key>ExpoShareIntoAppGroupId</key>
 	<string>group.edu.ucsd.tritonai.harness.preview</string>
 	<key>ExpoWidgetsAppGroupIdentifier</key>

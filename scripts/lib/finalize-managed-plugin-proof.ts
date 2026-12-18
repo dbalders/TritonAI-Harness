@@ -12,15 +12,19 @@ import {
 } from "./managed-plugin-composition.ts";
 
 export async function finalizeManagedPluginProof(options: {
-  readonly platform: "mac" | "win";
+  readonly platform: "mac" | "win" | "linux";
   readonly arch: string;
   readonly artifactPath: string;
   readonly outputDir: string;
 }): Promise<string> {
-  const extension = options.platform === "mac" ? ".dmg" : ".exe";
+  const extension = { mac: ".dmg", win: ".exe", linux: ".deb" }[options.platform];
   const artifactPath = NodePath.resolve(options.artifactPath);
   const artifactName = NodePath.basename(artifactPath);
-  if (!artifactName.endsWith(`-${options.arch}${extension}`)) {
+  const suffix =
+    options.platform === "linux" && options.arch === "x64"
+      ? "-amd64.deb"
+      : `-${options.arch}${extension}`;
+  if (!artifactName.endsWith(suffix)) {
     throw new Error(
       `Final ${options.platform}/${options.arch} artifact name is invalid: ${artifactName}.`,
     );
@@ -46,7 +50,18 @@ export async function finalizeManagedPluginProof(options: {
   ) {
     throw new Error("Managed plugin proof input has an unsupported contract or provenance.");
   }
-  const proof = await bindManagedPluginCompositionToArtifacts(composition, [artifactPath]);
+  const artifacts = [artifactPath];
+  if (options.platform === "linux") {
+    const imageArch = options.arch === "x64" ? "x86_64" : options.arch;
+    const channel = artifactName.includes("-nightly.") ? "Nightly-" : "";
+    artifacts.push(
+      NodePath.join(
+        NodePath.dirname(artifactPath),
+        `TritonAI-Harness-${channel}${imageArch}.AppImage`,
+      ),
+    );
+  }
+  const proof = await bindManagedPluginCompositionToArtifacts(composition, artifacts);
   const temporary = `${outputPath}.${process.pid}.tmp`;
   await NodeFSP.writeFile(temporary, `${JSON.stringify(proof, null, 2)}\n`, { flag: "wx" });
   await NodeFSP.rename(temporary, outputPath);

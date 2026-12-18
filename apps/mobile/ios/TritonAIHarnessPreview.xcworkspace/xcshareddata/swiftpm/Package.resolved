@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/clerk/clerk-ios.git",
       "state" : {
-        "revision" : "f1b7b749d988bfcfd9bf0b9b106a704ead972d9f",
-        "version" : "1.7.1"
+        "revision" : "0c4daea12d95d02408105a82447cb33172c3c015",
+        "version" : "1.7.4"
       }
     },
     {
@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/PhoneNumberKit/PhoneNumberKit",
       "state" : {
-        "revision" : "77bee85ba05da94379b8863e78720a2e61472307",
-        "version" : "5.0.16"
+        "revision" : "e0eaae6fff43e215888d3ff39aec5c76b9353813",
+        "version" : "5.1.0"
       }
     }
   ],

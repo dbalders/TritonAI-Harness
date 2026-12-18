@@ -94,6 +94,13 @@ if (process.argv[3] === "worker") {
         return;
       case "initialized":
         return;
+      // Codex reads the effective config for MCP servers and the reasoning summary.
+      case "config/read":
+        respond(id, { config: {}, origins: {} });
+        return;
+      case "thread/name/set":
+        respond(id, {});
+        return;
       case "thread/start":
         respond(id, {
           thread: {

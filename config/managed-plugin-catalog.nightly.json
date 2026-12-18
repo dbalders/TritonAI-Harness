@@ -4,7 +4,7 @@
   "source": {
     "repository": "https://github.com/dbalders/TritonAI-Plugins.git",
     "ref": "refs/heads/main",
-    "commit": "09581cb02b5574d7effd83aafb6004c8e9cfcdae"
+    "commit": "151680562ab87a670ccc557e7191bb1eadb419e3"
   },
   "plugins": [
     "github",

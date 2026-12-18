@@ -10,7 +10,7 @@ function affectsDesktopPackaging(path) {
     /^(pnpm-lock\.yaml|pnpm-workspace\.yaml|vite\.config\.ts|tsconfig[^/]*\.json|\.npmrc|\.pnpmfile\.cjs|\.node-version|\.gitmodules)$/.test(
       path,
     ) ||
-    /^\.github\/(workflows\/(ci|nightly|release|desktop-macos-preview)\.yml|scripts\/|fixtures\/packaging-plugin-configuration\.json)/.test(
+    /^\.github\/(workflows\/(ci|nightly|release|release-linux|desktop-macos-preview)\.yml|scripts\/|fixtures\/packaging-plugin-configuration\.json)/.test(
       path,
     )
   );

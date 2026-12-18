@@ -4,6 +4,8 @@
 
 Describe a task in your own words, bring in files and context, and work with an AI agent to get it done. TritonAI Harness combines conversations, tools, and reusable skills in one application, with a managed Codex engine connected to TritonAI.
 
+Created and maintained by [David Balderston](https://github.com/dbalders) at UC San Diego.
+
 [**Get started**](#get-started) · [Vision and roadmap](#vision-and-roadmap) · [User guides](#using-harness) · [Developers](#development)
 
 ## What you can do
@@ -18,7 +20,9 @@ Optional computer use lets the Codex agent interact with local applications afte
 
 ## Get started
 
-**You’ll need a Mac or Windows PC, a TritonAI API key, and an internet connection for setup.**
+You’ll need a TritonAI API key and an internet connection for setup.
+
+### Mac and Windows
 
 1. Download the [latest TritonAI Installer](https://github.com/dbalders/TritonAI-Installer/releases/latest) for your computer.
 2. Run the installer and follow the guided setup. It installs Harness, its managed runtime, and UCSD skills, and configures TritonAI access.
@@ -27,6 +31,19 @@ Optional computer use lets the Codex agent interact with local applications afte
 For example: “Read these notes and draft a checklist. Flag anything that needs clarification.”
 
 The installer handles the runtime setup; you do not need to install Node.js or Codex separately. The upstream `t3` npm package is a separate distribution and does not provide the UCSD-managed setup.
+
+### Linux x64
+
+Install Codex CLI and check that `codex --version` works in your desktop session. Download
+the **x86_64.AppImage** or **amd64.deb** from a [Harness release](https://github.com/dbalders/TritonAI-Harness/releases) that includes Linux packages.
+
+- **AppImage** — Put it in a permanent, writable folder. Allow execution in file properties or run `chmod +x` on the file, then open it.
+- **Debian or Ubuntu** — Open the `.deb` in your software installer, then launch TritonAI Harness from the applications menu.
+
+Open **Settings → Providers**, select **On-prem models** or **Cloud models**, then
+choose **Add key** to [configure TritonAI access](docs/user/tritonai-access-keys.md).
+Linux packages include the same managed plugins as the other desktops on that release.
+You manage Codex separately on Linux.
 
 Harness is actively developed. Check the [release notes](https://github.com/dbalders/TritonAI-Harness/releases) for changes in your version and the [update guide](docs/user/updates.md) for keeping it current.
 
@@ -109,13 +126,15 @@ vp run dev
 
 Open the pairing URL printed by the dev runner. Use `vp run dev:desktop` for the Electron app.
 
-See the [development runbook](docs/operations/development.md) for prerequisites, isolated state, checks, and builds; the [mobile README](apps/mobile/README.md) covers native development.
+See the [development runbook](docs/operations/00_development.md) for prerequisites, isolated state, checks, and builds; the [mobile README](apps/mobile/README.md) covers native development.
 
-[Architecture](docs/internals/overview.md) · [Glossary](docs/internals/glossary.md) · [CI and operations](docs/operations/ci.md) · [Secret storage](docs/operations/secret-storage.md) · [Upstream sync](docs/tritonai-sync-automation.md)
+[Architecture](docs/internals/01_architecture.md) · [Glossary](docs/internals/00_glossary.md) · [CI and operations](docs/operations/ci.md) · [Secret storage](docs/operations/secret-storage.md) · [Upstream sync](docs/tritonai-sync-automation.md)
 
 ## About the project
 
-TritonAI Harness is created and maintained by David Balderston as a UC San Diego-focused distribution of [T3 Code](https://github.com/pingdotgg/t3code). It retains the upstream history and [MIT license](LICENSE), with TritonAI configuration, managed Codex behavior, and campus integrations maintained downstream. See the [downstream notes](docs/tritonai-downstream.md) for those differences.
+TritonAI Harness is a UC San Diego-focused distribution of [T3 Code](https://github.com/pingdotgg/t3code). It retains the upstream history and [MIT license](LICENSE), with TritonAI configuration, managed Codex behavior, and campus integrations maintained downstream. See the [downstream notes](docs/tritonai-downstream.md) for those differences.
+
+TritonAI Harness is an independent, unofficial project and is not affiliated with or endorsed by T3 Tools, Inc. The MIT license covers the source code only, not T3 Code's name, logos, or other branding; see [TRADEMARK.md](TRADEMARK.md).
 
 Related repositories:
 

@@ -4,7 +4,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
 const crypto = require("node:crypto");
-const { EventEmitter } = require("node:events");
+const { EventEmitter, once } = require("node:events");
+const net = require("node:net");
 
 const { test } = require("node:test");
 const { createRequire } = require("node:module");
@@ -258,6 +259,12 @@ function bootMocks(
     version = "0.3.4",
     rendererUrl = "t3code://app/",
     unsafeUserData = false,
+    foreignListener = false,
+    noEndpoint = false,
+    changedRenderer = false,
+    hidden = false,
+    exitEarly = false,
+    multipleRenderers = false,
     hungEvaluation = false,
     hungClose = false,
     stuckBackend = false,
@@ -280,30 +287,16 @@ function bootMocks(
     { pid: 300, ppid: 100, pgid: 100, status: "S", started: "Wed Sep 9 16:00:02 2026" },
     { pid: 900, ppid: 50, pgid: 900, status: "S", started: "Wed Sep 9 16:00:00 2026" },
   ];
-  const page = { url: () => rendererUrl, evaluate: async () => true };
-  const application = {
-    process: () => child,
-    evaluate: async (_callback, argument) => {
+  let stable = false;
+  const page = {
+    url: () => rendererUrl,
+    evaluate: async () => {
       evaluationReceipt.resolve();
-      return hungEvaluation
-        ? new Promise(() => {})
-        : argument
-          ? true
-          : {
-              version,
-              packaged: true,
-              userData: unsafeUserData
-                ? "/Users/live/Library/Application Support/tritonai-harness"
-                : path.join(
-                    launchOptions.env.HOME,
-                    "Library",
-                    "Application Support",
-                    "tritonai-harness",
-                  ),
-              windows: [{ visible: true, rendererPid: 300, url: page.url() }],
-            };
+      return hungEvaluation ? new Promise(() => {}) : { version, ready: true };
     },
-    windows: () => [page],
+  };
+  const browser = {
+    contexts: () => [{ pages: () => [page] }],
     close: async () => {
       closed = true;
       if (closeSignal) signals.emit(closeSignal);
@@ -319,21 +312,74 @@ function bootMocks(
   };
   return {
     evaluationStarted: evaluationReceipt.promise,
-    electron: {
-      launch: async (options) => {
-        launchOptions = options;
-        return application;
+    spawnApp: (executablePath, args, options) => {
+      launchOptions = { executablePath, args, ...options };
+      child.stderr = new EventEmitter();
+      child.kill = (signal) => {
+        assert.equal(signal, "SIGTERM");
+        child.signalCode = signal;
+        processes = processes.filter((p) => p.pid === 900);
+        child.emit("exit", null, signal);
+        return true;
+      };
+      queueMicrotask(() => {
+        if (exitEarly) {
+          processes = processes.filter((p) => p.pid === 900);
+          child.exitCode = 1;
+          child.emit("exit", 1);
+          return;
+        }
+        if (noEndpoint) return;
+        child.stderr.emit("data", "DevTools listening on ws://127.0.0.1:52345/devtools/browser/ab");
+        child.stderr.emit("data", "cd-1234\n");
+      });
+      return child;
+    },
+    chromium: {
+      connectOverCDP: async (endpoint) => {
+        assert.equal(endpoint, "ws://127.0.0.1:52345/devtools/browser/abcd-1234");
+        return browser;
       },
     },
     runCommand: (command, args) => {
       if (command.endsWith("ditto")) fs.cpSync(args.at(-2), args.at(-1), { recursive: true });
-      return { stdout: command.endsWith("lsof") ? "p200\n" : "100\n" };
+      if (command.endsWith("osascript")) {
+        assert.equal(args.at(-1), "100");
+        return { stdout: hidden === true || (stable && hidden === "later") ? "[]" : "[88]" };
+      }
+      if (command.endsWith("lsof")) {
+        if (args.includes("-iTCP:52345"))
+          return { stdout: foreignListener ? "p900\n" : "p100\nf12\n" };
+        return { stdout: "p200\n" };
+      }
+      if (args.includes("pid=,command=")) {
+        if (multipleRenderers)
+          return { stdout: "300 Helper --type=renderer --x\n200 Helper --type=renderer --x\n" };
+        const profile = path.join(
+          launchOptions.env.HOME,
+          "Library",
+          "Application Support",
+          "tritonai-harness",
+        );
+        fs.mkdirSync(profile, { recursive: true });
+        return {
+          stdout: `  ${stable && changedRenderer ? 301 : 300} Helper --type=renderer --user-data-dir=${unsafeUserData ? f.root : profile} --lang=en-US\n`,
+        };
+      }
+      return { stdout: "100\n" };
     },
-    wait: async () => {},
-    selectPort: async () => 43123,
+    wait: async (ms) => {
+      if (ms === 5000) {
+        stable = true;
+        if (changedRenderer) processes.find((entry) => entry.pid === 300).pid = 301;
+      }
+    },
     assertAlive: () => {},
     fetchResponse: async (url) => {
-      assert.equal(url, "http://127.0.0.1:43123/.well-known/t3/environment");
+      assert.equal(
+        url,
+        `http://127.0.0.1:${launchOptions.env.T3CODE_PORT}/.well-known/t3/environment`,
+      );
       return { ok: true };
     },
     readProcessSnapshot: () => structuredClone(processes),
@@ -387,6 +433,107 @@ function bootMocks(
       processes,
     }),
   };
+}
+
+test("boot the isolated package through Chromium without the Electron Node inspector", async (t) => {
+  const f = fixture(t);
+  const mock = bootMocks(f);
+  const result = await verifyPackagedBoot({
+    appPath: f.app,
+    stageRoot: f.stageRoot,
+    version: f.version,
+    env: f.env,
+    ...mock,
+  });
+  const { launchOptions, closed } = mock.getState();
+  assert.equal(launchOptions.detached, true);
+  assert(launchOptions.args.includes("--remote-debugging-port=0"));
+  assert(launchOptions.args.includes("--remote-debugging-address=127.0.0.1"));
+  assert(launchOptions.args.includes("--use-mock-keychain"));
+  assert(!launchOptions.args.some((arg) => arg.startsWith("--inspect")));
+  assert.equal(launchOptions.env.APPLE_API_KEY, undefined);
+  assert.equal(result.rendererPid, 300);
+  assert.equal(result.backendPid, 200);
+  assert.equal(closed, true);
+});
+
+test("an early exit preserves the profile while an untracked backend still listens", async (t) => {
+  const f = fixture(t);
+  const mock = bootMocks(f, { exitEarly: true });
+  const backend = net.createServer();
+  backend.listen(0, "127.0.0.1");
+  await once(backend, "listening");
+  t.after(() => backend.close());
+
+  await assert.rejects(
+    verifyPackagedBoot({
+      appPath: f.app,
+      stageRoot: f.stageRoot,
+      version: f.version,
+      env: f.env,
+      ...mock,
+      selectPort: async () => backend.address().port,
+    }),
+    /exited before Chromium opened/,
+  );
+  assert(fs.existsSync(mock.getState().launchOptions.env.HOME));
+  assert(backend.listening);
+  assert.deepEqual(mock.getState().signaledGroups, []);
+});
+
+for (const [name, options, failure] of [
+  ["missing Chromium endpoint", { noEndpoint: true }, /Chromium endpoint timed out/],
+  ["another process's endpoint", { foreignListener: true }, /candidate process/],
+  ["an early exit", { exitEarly: true }, /exited before Chromium opened/],
+  ["a window hidden after startup", { hidden: "later" }, /window disappeared/],
+  ["a replaced renderer", { changedRenderer: true }, /window disappeared/],
+  ["the wrong app version", { version: "0.3.5" }, /isolated candidate/],
+]) {
+  test(`boot gate rejects ${name} and cleans up the candidate`, async (t) => {
+    const f = fixture(t);
+    const mock = bootMocks(f, options);
+    await assert.rejects(
+      verifyPackagedBoot({
+        appPath: f.app,
+        stageRoot: f.stageRoot,
+        version: f.version,
+        env: f.env,
+        ...mock,
+        launchTimeoutMs: 50,
+      }),
+      failure,
+    );
+    assert(!fs.existsSync(mock.getState().launchOptions.env.HOME));
+    assert.deepEqual(
+      mock.getState().processes.map((p) => p.pid),
+      [900],
+    );
+  });
+}
+
+for (const [name, options] of [
+  ["a hidden native window even when the DOM reports visible", { hidden: true }],
+  ["multiple candidate renderers", { multipleRenderers: true }],
+]) {
+  test(`boot gate waits for a single on-screen window with ${name}`, async (t) => {
+    const f = fixture(t);
+    const mock = bootMocks(f, options);
+    await assert.rejects(
+      verifyPackagedBoot({
+        appPath: f.app,
+        stageRoot: f.stageRoot,
+        version: f.version,
+        env: f.env,
+        ...mock,
+        wait: async (ms) => {
+          assert.equal(ms, 500);
+          throw new Error("still waiting for a visible renderer");
+        },
+        fetchResponse: async () => assert.fail("must not verify the backend yet"),
+      }),
+      /still waiting for a visible renderer/,
+    );
+  });
 }
 
 for (const [version, rendererUrl] of [
@@ -456,7 +603,7 @@ test("forced cleanup repeatedly freezes detached descendants born between discov
       operationTimeoutMs: 10,
       closeTimeoutMs: 10,
     }),
-    /main-process evaluation timed out/,
+    /renderer evaluation timed out/,
   );
   assert.deepEqual(mock.getState().killedGroups, [500, 400, 200, 100]);
   assert.deepEqual(
@@ -534,7 +681,7 @@ test("forced cleanup rejects reused backend PIDs and preserves unrelated process
       operationTimeoutMs: 10,
       closeTimeoutMs: 10,
     }),
-    /main-process evaluation timed out/,
+    /renderer evaluation timed out/,
   );
   assert.deepEqual(mock.getState().killedGroups, [100]);
   assert.deepEqual(
@@ -687,6 +834,8 @@ test("full finalization binds metadata after stapling, verifies payload and boot
     (call) => call.program === "xcrun" && call.args[0] === "notarytool",
   );
   assert(validation > 0 && validation < notarization);
+  const teamArgs = mock.calls[notarization].args;
+  assert.equal(teamArgs[teamArgs.indexOf("--issuer") + 1], "ISSUER");
   const finalizer = mock.calls.find((call) => call.args.includes("--artifact"));
   assert.equal(finalizer.args.at(-1), f.release);
   assert.equal(report.appNotarization.status, "Accepted");
@@ -1134,12 +1283,15 @@ test("nightly finalization preserves product identity and writes only the nightl
   const version = "0.3.4-nightly.20260912.42";
   const f = fixture(t, version);
   const mock = packagingMocks(f);
+  const configPath = path.join(f.root, "config.json");
+  fs.writeFileSync(configPath, JSON.stringify({ issuerId: "UNRELATED-TEAM" }));
   const report = await finalizeMacRelease({
     harnessRoot: f.root,
     stageRoot: f.stageRoot,
     version,
     outputDir: f.release,
-    env: f.env,
+    env: { ...f.env, APPLE_API_ISSUER: "" },
+    configPath,
     platform: "darwin",
     runCommand: mock.command,
     packagingTools: mock.tools,
@@ -1149,6 +1301,12 @@ test("nightly finalization preserves product identity and writes only the nightl
     },
   });
   assert.equal(report.version, version);
+  const submissions = mock.calls.filter((call) => call.args[0] === "notarytool");
+  assert.equal(submissions.length, 2);
+  for (const { args } of submissions) {
+    assert.equal(args[args.indexOf("--key-id") + 1], "KEY");
+    assert(!args.includes("--issuer"));
+  }
   assert.match(
     fs.readFileSync(path.join(f.release, "nightly-mac.yml"), "utf8"),
     /0\.3\.4-nightly\.20260912\.42/,

@@ -10,7 +10,8 @@ function argument(name: string): string {
 }
 
 const platform = argument("platform");
-if (platform !== "mac" && platform !== "win") throw new Error("--platform must be mac or win.");
+if (platform !== "mac" && platform !== "win" && platform !== "linux")
+  throw new Error("--platform must be mac, win or linux.");
 const outputPath = await finalizeManagedPluginProof({
   platform,
   arch: argument("arch"),
