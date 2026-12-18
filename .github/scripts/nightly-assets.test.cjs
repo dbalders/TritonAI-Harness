@@ -77,39 +77,50 @@ function fixture(t) {
   return { root, version, sha, mac, win, report, save };
 }
 
-test("validates all desktop artifacts and rejects corruption", (t) => {
+test("validates all desktop artifacts and rejects corruption", async (t) => {
   const f = fixture(t);
-  assert.match(validateNightlyAssets(f.root, f.version, f.sha), /nightly-mac.yml/);
+  const checksums = fs
+    .readdirSync(f.root)
+    .sort()
+    .map((name) => {
+      const hash = crypto.createHash("sha256").update(fs.readFileSync(path.join(f.root, name)));
+      return `${hash.digest("hex")}  ${name}\n`;
+    })
+    .join("");
+  assert.equal(await validateNightlyAssets(f.root, f.version, f.sha), checksums);
   const proof = "tritonai-plugin-composition-linux-x64.json";
   const original = JSON.parse(fs.readFileSync(path.join(f.root, proof)));
   f.save(proof, { ...original, packages: [] });
-  assert.throws(() => validateNightlyAssets(f.root, f.version, f.sha), /compositions differ/);
+  await assert.rejects(
+    () => validateNightlyAssets(f.root, f.version, f.sha),
+    /compositions differ/,
+  );
   f.save(proof, original);
   fs.appendFileSync(path.join(f.root, `${f.win}.exe`), "changed");
-  assert.throws(() => validateNightlyAssets(f.root, f.version, f.sha));
+  await assert.rejects(() => validateNightlyAssets(f.root, f.version, f.sha));
 });
 
-test("rejects stable metadata, missing platforms, and failed notarization or boot", (t) => {
+test("rejects stable metadata, missing platforms, and failed notarization or boot", async (t) => {
   const f = fixture(t);
-  assert.throws(() => validateNightlyAssets(f.root, "0.3.4", f.sha));
-  assert.throws(() => validateNightlyAssets(f.root, f.version, "b".repeat(40)));
+  await assert.rejects(() => validateNightlyAssets(f.root, "0.3.4", f.sha));
+  await assert.rejects(() => validateNightlyAssets(f.root, f.version, "b".repeat(40)));
   f.report.notarization.status = "Invalid";
   f.save("harness-mac-verification.json", f.report);
-  assert.throws(() => validateNightlyAssets(f.root, f.version, f.sha));
+  await assert.rejects(() => validateNightlyAssets(f.root, f.version, f.sha));
   f.report.notarization.status = "Accepted";
   f.report.boot.rendererReady = false;
   f.save("harness-mac-verification.json", f.report);
-  assert.throws(() => validateNightlyAssets(f.root, f.version, f.sha));
+  await assert.rejects(() => validateNightlyAssets(f.root, f.version, f.sha));
   f.report.boot.rendererReady = true;
   f.save("harness-mac-verification.json", f.report);
   fs.writeFileSync(path.join(f.root, "latest.yml"), "stable");
-  assert.throws(() => validateNightlyAssets(f.root, f.version, f.sha));
+  await assert.rejects(() => validateNightlyAssets(f.root, f.version, f.sha));
   fs.unlinkSync(path.join(f.root, "latest.yml"));
   fs.unlinkSync(path.join(f.root, `${f.win}.exe`));
-  assert.throws(() => validateNightlyAssets(f.root, f.version, f.sha));
+  await assert.rejects(() => validateNightlyAssets(f.root, f.version, f.sha));
 });
 
-test("rejects an unsigned Windows nightly", (t) => {
+test("rejects an unsigned Windows nightly", async (t) => {
   const f = fixture(t);
   f.save("harness-win-verification.json", {
     version: f.version,
@@ -117,5 +128,12 @@ test("rejects an unsigned Windows nightly", (t) => {
     packagedBoot: true,
     signingMode: "unsigned",
   });
-  assert.throws(() => validateNightlyAssets(f.root, f.version, f.sha), /must be signed/);
+  await assert.rejects(() => validateNightlyAssets(f.root, f.version, f.sha), /must be signed/);
+});
+
+test("rejects a Mac report that repeats one artifact and omits the other", async (t) => {
+  const f = fixture(t);
+  f.report.artifacts[0] = f.report.artifacts[1];
+  f.save("harness-mac-verification.json", f.report);
+  await assert.rejects(validateNightlyAssets(f.root, f.version, f.sha), /DMG and ZIP/);
 });
