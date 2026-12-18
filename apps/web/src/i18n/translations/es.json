@@ -12160,6 +12160,7 @@
   "14914b47296ba6b7": "Varios hosts coinciden con este destino SSH. Selecciona el entorno para editar sus hosts.",
   "e3ec7b94218b8fe7": "Simuladores de Expo",
   "608db1513cc8c165": "Hasta {sessions, plural, one {{sessions} sesión} other {{sessions} sesiones}} a la vez, cada una detenida tras {maxMinutes} min o {idleMinutes} min de inactividad",
+  "a3a5d56639b08104": "No se pudo confirmar este inicio de sesión. Revisa la cuenta conectada y los permisos de acceso antes de volver a intentarlo.",
   "28a4cd11ce51865e": "Endpoint de API personalizado",
   "49c009661b1e91d6": "Comprobando el estado del proveedor",
   "9c52dc73cc75980f": "Esperando a que el servidor informe de los detalles de instalación y autenticación.",

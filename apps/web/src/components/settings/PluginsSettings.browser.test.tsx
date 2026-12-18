@@ -237,6 +237,7 @@ describe("PluginsSettingsPanel", () => {
     ["disconnect", "button", "Disconnect Microsoft 365 Prod"],
     ["setEnabled", "switch", "Microsoft 365 enabled"],
     ["switchEnvironment", "button", "Dev (Test)"],
+    ["capability", "switch", "Create mail drafts access enabled"],
   ] as const)("clears an interrupted poll error after %s succeeds", async (command, role, name) => {
     const integration = microsoft({
       serviceEnvironments: [
@@ -279,7 +280,9 @@ describe("PluginsSettingsPanel", () => {
     const updated =
       command === "setEnabled"
         ? microsoft({ enabled: false })
-        : microsoft({ connectionState: "not_connected", accountLabel: null });
+        : command === "capability"
+          ? integration
+          : microsoft({ connectionState: "not_connected", accountLabel: null });
     await act(async () => mutation.resolve(success({ integrations: [updated] })));
     expect(screen.getByRole("alert").query()).toBeNull();
     expect(screen.getByRole("button", { name: "Cancel" }).query()).toBeNull();

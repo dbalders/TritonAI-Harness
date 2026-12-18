@@ -39,6 +39,8 @@ import {
   integrationConnectResultNeedsPolling,
   integrationFlowCanRetryAfterPollError,
   integrationFlowIsActive,
+  isInactiveSignInError,
+  signInFailureMessage,
   refreshHostedIntegration,
   scheduleIntegrationFlow,
   type ScheduledIntegrationFlow,
@@ -69,17 +71,6 @@ function unwrap<A, E>(result: AtomCommandResult<A, E>): A {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "The plugin operation failed.";
-}
-
-function isInactiveSignInError(cause: unknown): boolean {
-  return (
-    typeof cause === "object" &&
-    cause !== null &&
-    "_tag" in cause &&
-    cause._tag === "IntegrationOperationError" &&
-    "code" in cause &&
-    cause.code === "invalid_input"
-  );
 }
 
 /** Names the selected environment in sign-in prompts, such as "n8n Dev". */
@@ -1009,12 +1000,7 @@ function EnvironmentPluginsSettingsPanel({
         }));
         notifyConnectionsChanged();
       }
-      setError(
-        id,
-        updated?.connectionState === "connected" && isInactiveSignInError(cause)
-          ? "This sign-in could not be confirmed. Check the connected account and access before trying again."
-          : message,
-      );
+      setError(id, signInFailureMessage(updated, cause, message));
       clearFlow(id);
     };
     if (flow.cancelRequested) {
@@ -1271,6 +1257,9 @@ function EnvironmentPluginsSettingsPanel({
     enabled: boolean,
   ) =>
     run(integration, async (targetEnvironmentId, stillMounted) => {
+      const hosted = activeFlowsRef.current
+        .get(integration.id)
+        ?.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX);
       const result = unwrap(
         await capabilityEnabledCommand({
           environmentId: targetEnvironmentId,
@@ -1278,6 +1267,7 @@ function EnvironmentPluginsSettingsPanel({
         }),
       );
       if (!stillMounted()) return;
+      if (hosted) clearInvalidatedSignIn(integration.id);
       applyData(result);
       notifyConnectionsChanged();
     });

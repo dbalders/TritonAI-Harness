@@ -1,7 +1,8 @@
-import type {
-  EnvironmentId,
-  IntegrationConnectResult,
-  IntegrationSummary,
+import {
+  HOSTED_PLUGIN_FLOW_PREFIX,
+  type EnvironmentId,
+  type IntegrationConnectResult,
+  type IntegrationSummary,
 } from "@t3tools/contracts";
 import {
   squashAtomCommandFailure,
@@ -18,6 +19,7 @@ import {
   integrationFlowIsActive,
   refreshHostedIntegration,
   scheduleIntegrationFlow,
+  signInFailureMessage,
   withIntegrationPollDelay,
   type ScheduledIntegrationFlow,
 } from "../settings/integrationPolling";
@@ -52,6 +54,7 @@ interface ConnectionSession {
   readonly attempt: number;
   readonly starting: boolean;
   readonly scheduled: ScheduledIntegrationFlow | null;
+  readonly hostedFailure?: boolean;
   readonly error: string | null;
 }
 
@@ -130,7 +133,7 @@ export function useIntegrationConnection(
   const pollCommand = useAtomCommand(serverEnvironment.pollIntegration, { reportFailure: false });
 
   // Everything is stored with the environment and plugin it belongs to, so switching
-  // either shows that connection's own state, and coming back resumes a sign-in.
+  // either shows that connection's own state. Only native flows resume on return.
   const key = environmentId === null ? null : `${environmentId}:${integrationId}`;
   const [loaded, setLoaded] = useState<{
     readonly key: string;
@@ -141,6 +144,7 @@ export function useIntegrationConnection(
   // Results that arrive after unmounting or switching environments are ignored, so a
   // late response can never open a sign-in page or poll the wrong server.
   const generation = useRef(0);
+  const abandonHosted = useRef<(() => void) | null>(null);
   // Plugin summaries are applied newest-request-first: a slow list that started before a
   // sign-in finished must not put back the "not connected" it saw.
   const requests = useRef(0);
@@ -151,9 +155,10 @@ export function useIntegrationConnection(
     next: IntegrationSummary | null,
     failed = false,
   ) => {
-    if ((appliedRequest.current.get(forKey) ?? 0) > request) return;
+    if ((appliedRequest.current.get(forKey) ?? 0) > request) return false;
     appliedRequest.current.set(forKey, request);
     setLoaded({ key: forKey, integration: next, failed });
+    return true;
   };
 
   const integration = loaded !== null && loaded.key === key ? loaded.integration : null;
@@ -170,6 +175,8 @@ export function useIntegrationConnection(
     if (key === null) return;
     return () => {
       generation.current++;
+      abandonHosted.current?.();
+      abandonHosted.current = null;
     };
   }, [key]);
 
@@ -187,7 +194,13 @@ export function useIntegrationConnection(
       } catch {
         failed = true;
       }
-      if (!cancelled) applyCurrent(key, request, found, failed);
+      if (cancelled || !applyCurrent(key, request, found, failed)) return;
+      if (integrationIsUsable(found)) {
+        // Another connection can satisfy a native setup prompt, but cannot confirm a hosted attempt.
+        setSession((previous) =>
+          previous?.key === key && previous.error && !previous.hostedFailure ? null : previous,
+        );
+      }
     })();
     return () => {
       cancelled = true;
@@ -208,10 +221,18 @@ export function useIntegrationConnection(
     const owner = generation.current;
     const live = () => generation.current === owner && attempts.current.get(key) === attempt;
     const finish = (error: string | null) => {
+      abandonHosted.current = null;
       attempts.current.delete(key);
-      setSession({ key, attempt, starting: false, scheduled: null, error });
+      setSession({
+        key,
+        attempt,
+        starting: false,
+        scheduled: null,
+        error,
+        hostedFailure: error !== null && scheduled.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX),
+      });
     };
-    const reconcile = async (message: string) => {
+    const reconcile = async (message: string, cause?: unknown) => {
       const recoveryRequest = ++requests.current;
       const refreshed = await refreshHostedIntegration(scheduled, async () =>
         unwrap(await listCurrent({ environmentId, input: {} })).integrations.find(
@@ -219,8 +240,9 @@ export function useIntegrationConnection(
         ),
       );
       if (!live()) return;
-      if (refreshed) applyCurrent(key, recoveryRequest, refreshed);
-      finish(message);
+      const updated =
+        refreshed && applyCurrent(key, recoveryRequest, refreshed) ? refreshed : undefined;
+      finish(signInFailureMessage(updated, cause, message));
     };
     const timer = window.setTimeout(
       async () => {
@@ -272,7 +294,7 @@ export function useIntegrationConnection(
               scheduled: scheduleIntegrationFlow(scheduled),
             });
           } else {
-            await reconcile(errorMessage(cause));
+            await reconcile(errorMessage(cause), cause);
           }
         }
       },
@@ -301,6 +323,8 @@ export function useIntegrationConnection(
       return;
     }
     const owner = generation.current;
+    abandonHosted.current?.();
+    abandonHosted.current = null;
     const attempt = ++nextAttempt.current;
     attempts.current.set(key, attempt);
     const live = () => generation.current === owner && attempts.current.get(key) === attempt;
@@ -343,6 +367,24 @@ export function useIntegrationConnection(
           },
         }),
       );
+      if (
+        started.kind === "authorization_url" &&
+        started.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX)
+      ) {
+        const cancel = () => {
+          void pollCommand({
+            environmentId,
+            input: { id: integrationId, flowId: started.flowId, cancel: true },
+          }).catch(() => undefined);
+        };
+        if (!live()) cancel();
+        else {
+          abandonHosted.current = () => {
+            cancel();
+            setSession((previous) => (previous?.attempt === attempt ? null : previous));
+          };
+        }
+      }
       if (!live()) {
         settle({ scheduled: null, error: null });
         return;

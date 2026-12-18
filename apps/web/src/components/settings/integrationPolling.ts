@@ -3,6 +3,9 @@ import {
   type IntegrationConnectResult,
   type IntegrationSummary,
 } from "@t3tools/contracts";
+import { msg } from "gt-react";
+
+import { m } from "../../i18n/messages";
 
 type PollingIntegrationFlow = Extract<
   IntegrationConnectResult,
@@ -61,6 +64,31 @@ export function integrationFlowCanRetryAfterPollError(
       cause._tag === "IntegrationOperationError"
     )
   );
+}
+
+export function isInactiveSignInError(cause: unknown): boolean {
+  return (
+    typeof cause === "object" &&
+    cause !== null &&
+    "_tag" in cause &&
+    cause._tag === "IntegrationOperationError" &&
+    "code" in cause &&
+    cause.code === "invalid_input"
+  );
+}
+
+export function signInFailureMessage(
+  updated: IntegrationSummary | undefined,
+  cause: unknown,
+  message: string,
+): string {
+  return updated?.connectionState === "connected" && isInactiveSignInError(cause)
+    ? m(
+        msg(
+          "This sign-in could not be confirmed. Check the connected account and access before trying again.",
+        ),
+      )
+    : message;
 }
 
 // Inventory can show the grant saved while offline, but cannot identify the flow that saved it.
