@@ -159,10 +159,10 @@ describe("desktop update UI helpers", () => {
     "owner/repo?tab=notes",
   ])("falls back to Harness for an invalid configured repository: %s", (repository) => {
     expect(getDesktopUpdateReleaseHistoryUrl(repository)).toBe(
-      "https://github.com/dbalders/TritonAI-Harness/releases",
+      "https://github.com/UCSD/TritonAI-Harness/releases",
     );
     expect(getDesktopUpdateReleaseUrl("1.2.3", repository)).toBe(
-      "https://github.com/dbalders/TritonAI-Harness/releases/tag/v1.2.3",
+      "https://github.com/UCSD/TritonAI-Harness/releases/tag/v1.2.3",
     );
   });
 });

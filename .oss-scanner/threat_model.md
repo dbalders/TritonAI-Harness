@@ -8,7 +8,7 @@ desktop shell, and native mobile clients. The server can be reached by paired
 remote clients as well as a local client. The managed campus distribution uses
 Codex; inherited provider adapters remain part of this repository.
 
-The target is the supplied snapshot of `dbalders/TritonAI-Harness`. Review
+The target is the supplied snapshot of `UCSD/TritonAI-Harness`. Review
 first-party code here, including inherited upstream implementation where it is
 reachable in this downstream. Identify affected source paths and distinguish
 downstream behavior from shared T3 Code behavior. Do not scan upstream services

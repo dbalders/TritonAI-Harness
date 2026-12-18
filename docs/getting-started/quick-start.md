@@ -19,6 +19,6 @@ bun run dist:desktop:dmg
 ```
 
 For an installed copy, use the
-[latest TritonAI Installer release](https://github.com/dbalders/TritonAI-Installer/releases/latest).
+[latest TritonAI Installer release](https://github.com/UCSD/TritonAI-Installer/releases/latest).
 The public `t3` npm package is the upstream T3 Code distribution and is not the UCSD-managed
 TritonAI Harness install path.
