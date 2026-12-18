@@ -105,6 +105,10 @@ describe("useIntegrationConnection", () => {
     expect(fixture.latest?.status).toBe("waiting");
     expect(mocks.list).toHaveBeenCalledTimes(3);
     expect(mocks.poll).toHaveBeenCalledTimes(1);
+    mocks.list.mockResolvedValueOnce({
+      _tag: "Success",
+      value: { integrations: [outlook("connected")] },
+    });
     await act(async () =>
       finish({
         _tag: "Success",
@@ -120,6 +124,69 @@ describe("useIntegrationConnection", () => {
     expect(fixture.latest?.error).toBeNull();
     await fixture.render("remote");
     expect(mocks.poll).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps usable access when a native poll reports expiry after a focus refresh", async () => {
+    await using fixture = await setupTest();
+    const poll = Promise.withResolvers<unknown>();
+    mocks.poll.mockReturnValueOnce(poll.promise);
+    await fixture.render("local");
+    await act(async () => {
+      await fixture.latest?.connect();
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(5_000));
+    mocks.list.mockResolvedValueOnce({
+      _tag: "Success",
+      value: { integrations: [outlook("connected")] },
+    });
+    await fixture.render("local", "focus");
+    await act(async () =>
+      poll.resolve({
+        _tag: "Success",
+        value: {
+          state: "expired",
+          message: "Code expired.",
+          integration: outlook("not_connected"),
+        },
+      }),
+    );
+    expect(fixture.latest?.status).toBe("connected");
+    expect(fixture.latest?.error).toBeNull();
+  });
+
+  it("reads the current environment after a delayed hosted success races a focus refresh", async () => {
+    await using fixture = await setupTest();
+    const account = (selected: string, connected: boolean) => ({
+      ...outlook(connected ? "connected" : "not_connected"),
+      accountLabel: selected,
+      serviceEnvironments: ["prod", "dev"].map((id) => ({ id, selected: id === selected })),
+    });
+    const poll = Promise.withResolvers<unknown>();
+    mocks.poll.mockReturnValueOnce(poll.promise);
+    mocks.connect.mockResolvedValueOnce(hostedFlow());
+    mocks.list.mockResolvedValueOnce({
+      _tag: "Success",
+      value: { integrations: [account("prod", false)] },
+    });
+    await fixture.render("local");
+    await act(async () => {
+      await fixture.latest?.connect();
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    mocks.list.mockResolvedValue({
+      _tag: "Success",
+      value: { integrations: [account("dev", true)] },
+    });
+    await fixture.render("local", "focus");
+    await act(async () =>
+      poll.resolve({
+        _tag: "Success",
+        value: { state: "connected", integration: account("prod", true) },
+      }),
+    );
+    expect(fixture.latest?.integration?.accountLabel).toBe("dev");
+    expect(fixture.latest?.status).toBe("connected");
+    expect(mocks.list).toHaveBeenCalledTimes(3);
   });
 
   it("refreshes inventory without confirming a different connection after a lost reply", async () => {

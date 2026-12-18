@@ -9505,6 +9505,7 @@
   "9268a10862868fe5": "重播面板动画预览",
   "5e18f0df7636f315": "Clipboard API is unavailable while copying the device code.",
   "8c9399ee0458153d": "Failed to copy the device code to the clipboard.",
+  "cad31f48dba52439": "无法确认是否已取消。请先检查已连接的账户和访问权限，然后重试。",
   "1c16849175c9fdd3": "发送 {signal}",
   "3e2c2cacab23110c": [
     "发送 ",

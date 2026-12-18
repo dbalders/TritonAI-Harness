@@ -93,6 +93,11 @@ function matches(flow: Pending, caller: PluginSignInCaller, flowId: string) {
   );
 }
 
+// Once headers arrive, discarding an interrupted body must not change the HTTP outcome.
+async function discardBody(response: Pick<Response, "body">) {
+  await response.body?.cancel().catch(() => undefined);
+}
+
 const interruptedPending = Symbol("interruptedPending");
 
 async function readJson(response: Pick<Response, "status" | "body">): Promise<unknown> {
@@ -227,10 +232,10 @@ export class HostedPluginAuth {
         try {
           const response = await this.#post("refresh", body(grant), signal);
           if (response.status !== 200) {
-            await response.body?.cancel();
             // A workload authentication failure must not invalidate an otherwise usable grant.
             if (response.status === 410) code = "invalid_grant";
             if (response.status === 409) code = "interaction_required";
+            await discardBody(response);
             throw new Error("Refresh refused.");
           }
           const access = decodeAccess(await readJson(response), strict);
@@ -249,7 +254,7 @@ export class HostedPluginAuth {
       revoke: async (grant: string) => {
         try {
           const response = await this.#post("revoke", body(grant), currentSignal());
-          await response.body?.cancel();
+          await discardBody(response);
           if (response.status !== 204) throw new Error("Revocation refused.");
         } catch {
           throw new Error("Hosted access could not be revoked.");
@@ -271,7 +276,7 @@ export class HostedPluginAuth {
     this.#forget(id, flow);
     // Local revocation is immediate, including while a poll is waiting on the network.
     void this.#post("cancel", this.#proof(flow), AbortSignal.timeout(3_000))
-      .then((response) => response.body?.cancel())
+      .then(discardBody)
       .catch(() => undefined);
   }
 
@@ -353,7 +358,7 @@ export class HostedPluginAuth {
         signal,
       );
       if (response.status !== 200) {
-        await response.body?.cancel();
+        await discardBody(response);
         throw new Error("Broker refused sign-in.");
       }
       const result = decodeStart(await readJson(response), strict);
@@ -408,6 +413,8 @@ export class HostedPluginAuth {
     flow.nextPoll = now + flow.intervalSeconds * 1000;
     const signal = flow.abort.signal;
     const retryPoll = () => {
+      signal.throwIfAborted();
+      if (this.#now() >= flow.expiresAt) throw new Error("Expired sign-in.");
       const retry = Math.max(5, flow.intervalSeconds);
       flow.nextPoll = this.#now() + retry * 1000;
       return pending(retry);
@@ -416,18 +423,16 @@ export class HostedPluginAuth {
     let admitted = false;
     try {
       const response = await this.#post("poll", this.#proof(flow), signal).catch(() => null);
-      if (!signal.aborted && (!response || response.status >= 500 || response.status === 429)) {
-        await response?.body?.cancel();
+      if (!response || response.status >= 500 || response.status === 429) {
+        if (response) await discardBody(response);
         return retryPoll();
       }
-      if (!response) throw new Error("Sign-in cancelled.");
       if (response.status !== 200 && response.status !== 202) {
-        await response.body?.cancel();
+        await discardBody(response);
         throw new Error("Broker refused sign-in.");
       }
       const body = await readJson(response);
-      if (body === interruptedPending && !signal.aborted && this.#now() < flow.expiresAt)
-        return retryPoll();
+      if (body === interruptedPending) return retryPoll();
       const result =
         response.status === 202 ? decodePending(body, strict) : decodeGrant(body, strict);
       if (result.state !== flow.state || result.requestId !== flow.requestId) {

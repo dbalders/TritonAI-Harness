@@ -4194,6 +4194,15 @@ export const layerWsRpc = (
                 ...identity,
                 signal,
                 cancel: cancel === true,
+                sessionActive: async (admissionSignal) => {
+                  const active = await Effect.runPromiseWith(requestServices)(
+                    sessions.listActive(),
+                    {
+                      signal: admissionSignal,
+                    },
+                  );
+                  return active.some((session) => session.sessionId === currentSessionId);
+                },
               }),
             ),
           ),

@@ -403,6 +403,17 @@ describe("integration tool result normalization", () => {
   });
 });
 
+function interruptedResponse(status: number) {
+  return new Response(
+    new ReadableStream({
+      start(controller) {
+        controller.error(new Error("Broker response interrupted."));
+      },
+    }),
+    { status },
+  );
+}
+
 describe("IntegrationRegistry lifecycle", () => {
   it("distinguishes revoked and transient hosted access without leaking broker messages", async () => {
     const grant = "g".repeat(43);
@@ -413,9 +424,8 @@ describe("IntegrationRegistry lifecycle", () => {
       [403, "unavailable"],
       [503, "unavailable"],
     ] as const) {
-      const broker = new HostedPluginAuth(
-        "https://broker.example",
-        async () => new Response(grant, { status }),
+      const broker = new HostedPluginAuth("https://broker.example", async () =>
+        interruptedResponse(status),
       );
       await expect(
         broker.credentials("test", undefined, () => signal).refresh(grant),
@@ -475,6 +485,22 @@ describe("IntegrationRegistry lifecycle", () => {
       });
       expect(localConnect).not.toHaveBeenCalled();
       expect((await registry.connect(id, undefined, context)).kind).toBe("device_code");
+      const nativeFlow = await registry.connect(id, undefined, context);
+      if (nativeFlow.kind !== "device_code") throw new Error("Expected a device code.");
+      native.connect = async () => ({ ...nativeFlow, flowId: "hosted.native" });
+      const offline = new RegistryRuntime(NodePath.join(root, "native"), [
+        packaged(fixtureManifest, native),
+      ]);
+      try {
+        await offline.install(id);
+        const flow = await offline.connect(id);
+        expect((await offline.poll(id, flow.flowId)).state).toBe("connected");
+      } finally {
+        await offline.close();
+      }
+      await expect(registry.connect(id, undefined, context)).rejects.toMatchObject({
+        code: "operation_failed",
+      });
       native.connect = async () => ({
         kind: "api_key",
         flowId: "api",
@@ -546,6 +572,8 @@ describe("IntegrationRegistry lifecycle", () => {
     let now = 1_800_000_000_000;
     let mode:
       | "pending"
+      | 429
+      | 503
       | "interrupted"
       | "malformed"
       | "approved"
@@ -581,6 +609,7 @@ describe("IntegrationRegistry lifecycle", () => {
         }
         if (url.endsWith("/revoke")) return new Response(null, { status: 204 });
         if (String(url).endsWith("/cancel")) return new Response(null, { status: 204 });
+        if (typeof mode === "number") return interruptedResponse(mode);
         if (mode === "interrupted") {
           return new Response(
             new ReadableStream<Uint8Array>({
@@ -697,10 +726,18 @@ describe("IntegrationRegistry lifecycle", () => {
         state: "pending",
         retryAfterSeconds: 5,
       });
+      for (const status of [429, 503] as const) {
+        mode = status;
+        now += 5_000;
+        expect(await registry.poll(id, flow.flowId, context)).toMatchObject({
+          state: "pending",
+          retryAfterSeconds: 5,
+        });
+      }
       mode = "approved";
       now += 2_000;
       expect((await registry.poll(id, flow.flowId, context)).state).toBe("pending");
-      expect(requests).toHaveLength(3);
+      expect(requests).toHaveLength(5);
       now += 3_000;
       const redemption = registry.poll(id, flow.flowId, context);
       const duplicate = expect(registry.poll(id, flow.flowId, context)).rejects.toMatchObject({
@@ -820,6 +857,8 @@ describe("IntegrationRegistry lifecycle", () => {
       now += 2_000;
       expect((await registry.poll(id, expiring.flowId, context)).state).toBe("expired");
       const switched = await start();
+      await registry.setServiceEnvironment(id, "production");
+      expect(broker.owns(id, switched.flowId, caller)).toBe(true);
       await registry.setServiceEnvironment(id, "development");
       await registry.setServiceEnvironment(id, "production");
       await expect(registry.poll(id, switched.flowId, context)).rejects.toMatchObject({
@@ -838,6 +877,24 @@ describe("IntegrationRegistry lifecycle", () => {
         "/v1/plugin-auth/cancel",
         "/v1/plugin-auth/revoke",
       ]);
+      mode = "approved";
+      const removed = await start();
+      now += 2_000;
+      const sessionActive = vi.fn(async () => false);
+      expect((await registry.poll(id, removed.flowId, { ...context, sessionActive })).state).toBe(
+        "expired",
+      );
+      expect(sessionActive).toHaveBeenCalledOnce();
+      expect(requests.at(-1)?.url).toBe("https://broker.example/v1/plugin-auth/revoke");
+      const revoking = await start();
+      now += 2_000;
+      implementation.completeHostedSignIn = async (value, lifecycle) => {
+        registry.invalidateSignIns(caller.sessionId);
+        await lifecycle.beginCommit();
+        commits.push(value);
+      };
+      expect((await registry.poll(id, revoking.flowId, context)).state).toBe("expired");
+      expect(requests.at(-1)?.url).toBe("https://broker.example/v1/plugin-auth/revoke");
       const invalidated = await start();
       registry.invalidateSignIns(caller.sessionId);
       await expect(registry.poll(id, invalidated.flowId, context)).rejects.toMatchObject({

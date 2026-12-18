@@ -47,6 +47,12 @@ export function integrationFlowIsActive(
   return Number.isFinite(expiresAt) && expiresAt > nowMilliseconds;
 }
 
+export function isHostedSignIn(
+  flow: Pick<IntegrationConnectResult, "kind" | "flowId"> | undefined,
+) {
+  return flow?.kind === "authorization_url" && flow.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX);
+}
+
 export function integrationFlowCanRetryAfterPollError(
   flow: PollingIntegrationFlow,
   nowMilliseconds: number,
@@ -56,7 +62,7 @@ export function integrationFlowCanRetryAfterPollError(
   if (flow.kind === "device_code") return true;
   // A phone can lose its socket while the browser or MFA app is in front.
   return (
-    flow.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX) &&
+    isHostedSignIn(flow) &&
     !(
       typeof cause === "object" &&
       cause !== null &&
@@ -96,7 +102,7 @@ export async function refreshHostedIntegration(
   flow: PollingIntegrationFlow,
   read: () => Promise<IntegrationSummary | undefined>,
 ) {
-  if (!flow.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX)) return undefined;
+  if (!isHostedSignIn(flow)) return undefined;
   return read().catch(() => undefined);
 }
 

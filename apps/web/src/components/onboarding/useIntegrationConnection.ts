@@ -1,5 +1,4 @@
 import {
-  HOSTED_PLUGIN_FLOW_PREFIX,
   type EnvironmentId,
   type IntegrationConnectResult,
   type IntegrationSummary,
@@ -17,6 +16,7 @@ import {
   integrationConnectResultNeedsPolling,
   integrationFlowCanRetryAfterPollError,
   integrationFlowIsActive,
+  isHostedSignIn,
   refreshHostedIntegration,
   scheduleIntegrationFlow,
   signInFailureMessage,
@@ -229,7 +229,7 @@ export function useIntegrationConnection(
         starting: false,
         scheduled: null,
         error,
-        hostedFailure: error !== null && scheduled.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX),
+        hostedFailure: error !== null && isHostedSignIn(scheduled),
       });
     };
     const reconcile = async (message: string, cause?: unknown) => {
@@ -260,12 +260,26 @@ export function useIntegrationConnection(
             }),
           );
           if (!live()) return;
-          // A focus refresh may have read the old account while redemption was in flight.
-          applyCurrent(
-            key,
-            result.state === "connected" ? ++requests.current : request,
-            result.integration,
-          );
+          // A concurrent focus read can see the account before redemption or a later
+          // environment switch. Only a fresh read can tell which row is current.
+          if (result.state === "connected" && requests.current !== request) {
+            const refresh = ++requests.current;
+            try {
+              const inventory = unwrap(await listCurrent({ environmentId, input: {} }));
+              if (!live()) return;
+              applyCurrent(
+                key,
+                refresh,
+                inventory.integrations.find((row) => row.id === integrationId) ?? null,
+              );
+            } catch {
+              if (!live()) return;
+              // Keep any newer inventory even if this follow-up read failed.
+              applyCurrent(key, request, result.integration);
+            }
+          } else {
+            applyCurrent(key, request, result.integration);
+          }
           if (result.state === "pending") {
             setSession({
               key,
@@ -367,10 +381,7 @@ export function useIntegrationConnection(
           },
         }),
       );
-      if (
-        started.kind === "authorization_url" &&
-        started.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX)
-      ) {
+      if (isHostedSignIn(started)) {
         const cancel = () => {
           void pollCommand({
             environmentId,
@@ -419,8 +430,10 @@ export function useIntegrationConnection(
 
   const flow = scheduled;
   const starting = current?.starting ?? false;
+  const attemptError =
+    current?.hostedFailure || !integrationIsUsable(integration) ? current?.error : null;
   const error =
-    current?.error ?? (loadFailed ? "Couldn't check this account with TritonAI. Try again." : null);
+    attemptError ?? (loadFailed ? "Couldn't check this account with TritonAI. Try again." : null);
   return {
     status: connectionStatusFor({ loading, loadFailed, integration, starting, flow, error }),
     integration,

@@ -53,6 +53,7 @@ describe("withIntegrationPollDelay", () => {
       return undefined;
     };
     await refreshHostedIntegration(browserFlow, read);
+    await refreshHostedIntegration({ ...flow, flowId: "hosted.native" }, read);
     expect(reads).toBe(0);
     await refreshHostedIntegration({ ...browserFlow, flowId: "hosted.once" }, read);
     expect(reads).toBe(1);

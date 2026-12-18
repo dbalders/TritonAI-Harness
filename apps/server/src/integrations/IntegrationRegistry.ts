@@ -3005,7 +3005,16 @@ export class RegistryRuntime {
     // From here until the switch settles, providers refuse new writes for this plugin.
     this.#serviceEnvironmentSwitches.set(id, (this.#serviceEnvironmentSwitches.get(id) ?? 0) + 1);
     const revocation = this.#beginRevocation(id);
-    const operation = this.#changeConnection(id, async () => {
+    // Interrupt a live poll immediately only for an actual switch. Recheck in the queue
+    // because a different switch or a new sign-in may already be ahead of us.
+    const current = ownRecordValue(this.#state.installed, id);
+    if (
+      current &&
+      selectedServiceEnvironmentId(registered.manifest, current) !== serviceEnvironment
+    ) {
+      this.#hostedPluginAuth?.invalidate(id);
+    }
+    const operation = this.#serializeIntegration(id, async () => {
       await this.#ready;
       await revocation.ready;
       const integration = this.#package(id);
@@ -3023,6 +3032,7 @@ export class RegistryRuntime {
           `${manifest.name} is still finishing a connection change. Try again in a moment.`,
         );
       }
+      this.#hostedPluginAuth?.invalidate(id);
       const next: InstalledIntegrationState = { ...installed, serviceEnvironment };
       try {
         await this.#updateState((state) => ({
@@ -3189,6 +3199,13 @@ export class RegistryRuntime {
                 onExcessProperty: "error",
               },
             );
+            if (
+              this.#hostedPluginAuth &&
+              (decoded.kind === "device_code" || decoded.kind === "authorization_url") &&
+              decoded.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX)
+            ) {
+              throw new Error("Native provider returned a reserved hosted flow ID.");
+            }
             if (hosted && decoded.kind === "authorization_url") {
               throw new IntegrationProviderPublicError(
                 `${manifest.name} needs a plugin update for remote sign-in.`,
@@ -3232,11 +3249,15 @@ export class RegistryRuntime {
   poll(
     id: string,
     flowId: string,
-    context?: SignInContext & { readonly cancel?: boolean },
+    context?: SignInContext & {
+      readonly cancel?: boolean;
+      /** Recheck the socket session at grant admission, even before removal events arrive. */
+      readonly sessionActive?: (signal: AbortSignal) => Promise<boolean>;
+    },
   ): Promise<IntegrationPollResult> {
-    const hosted = flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX);
     const caller = context?.caller;
     const broker = this.#hostedPluginAuth;
+    const hosted = broker !== undefined && flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX);
     if (broker && !caller && !context?.localDesktop) {
       return Promise.reject(operationError("invalid_input", "Missing sign-in session."));
     }
@@ -3290,6 +3311,13 @@ export class RegistryRuntime {
                   complete(grant, {
                     ...lifecycle,
                     beginCommit: async () => {
+                      if (
+                        context?.sessionActive &&
+                        !(await context.sessionActive(lifecycle.signal))
+                      ) {
+                        this.invalidateSignIns(caller.sessionId);
+                        throw new Error("Sign-in session ended.");
+                      }
                       const tail = await lifecycle.beginCommit();
                       admit();
                       return tail;

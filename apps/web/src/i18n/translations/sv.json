@@ -9493,6 +9493,7 @@
   "9268a10862868fe5": "Spela upp förhandsvisningen av panelanimeringen igen",
   "5e18f0df7636f315": "Clipboard API is unavailable while copying the device code.",
   "8c9399ee0458153d": "Failed to copy the device code to the clipboard.",
+  "cad31f48dba52439": "Det gick inte att bekräfta att inloggningen avbröts. Kontrollera det anslutna kontot och behörigheterna innan du försöker igen.",
   "1c16849175c9fdd3": "Skicka {signal}",
   "3e2c2cacab23110c": [
     "Skicka ",

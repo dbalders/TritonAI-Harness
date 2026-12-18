@@ -1,6 +1,5 @@
 import { GettingStartedContextHint } from "../onboarding/GettingStartedContextHint";
 import {
-  HOSTED_PLUGIN_FLOW_PREFIX,
   type IntegrationConnectResult,
   type EnvironmentId,
   type IntegrationSummary,
@@ -23,6 +22,7 @@ import {
 } from "lucide-react";
 import { msg } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { m } from "../../i18n/messages";
 import { ensureLocalApi } from "../../localApi";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { serverEnvironment } from "../../state/server";
@@ -39,6 +39,7 @@ import {
   integrationConnectResultNeedsPolling,
   integrationFlowCanRetryAfterPollError,
   integrationFlowIsActive,
+  isHostedSignIn,
   isInactiveSignInError,
   signInFailureMessage,
   refreshHostedIntegration,
@@ -875,7 +876,9 @@ function EnvironmentPluginsSettingsPanel({
   const [connectionAttention, setConnectionAttention] = useState<ConnectionAttention | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const connectionAttentionSequenceRef = useRef(0);
-  const activeFlowsRef = useRef(new Map<string, { flowId: string; cancelRequested?: true }>());
+  const activeFlowsRef = useRef(
+    new Map<string, { flowId: string; hosted: boolean; cancelRequested?: true }>(),
+  );
   // Every applied server result advances this, so a list request that started earlier can never
   // overwrite a newer result, such as the response to an environment switch.
   const dataGenerationRef = useRef(0);
@@ -892,7 +895,6 @@ function EnvironmentPluginsSettingsPanel({
       return rest;
     });
   const cancelAbandonedFlow = (target: EnvironmentId, id: string, flowId: string) => {
-    if (!flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX)) return;
     void pollCommand({ environmentId: target, input: { id, flowId, cancel: true } }).catch(
       () => undefined,
     );
@@ -903,7 +905,9 @@ function EnvironmentPluginsSettingsPanel({
     const active = activeFlowsRef.current;
     return () => {
       if (!environmentId) return;
-      active.forEach((flow, id) => cancelOnLeave(environmentId, id, flow.flowId));
+      active.forEach((flow, id) => {
+        if (flow.hosted) cancelOnLeave(environmentId, id, flow.flowId);
+      });
       active.clear();
     };
   }, [environmentId]);
@@ -917,8 +921,7 @@ function EnvironmentPluginsSettingsPanel({
   // The server invalidates hosted flows as part of a successful change. A rejected change
   // (especially a stale Disconnect) must not send a separate cancellation.
   const clearNativeFlow = (id: string) => {
-    if (!activeFlowsRef.current.get(id)?.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX))
-      clearFlow(id);
+    if (!activeFlowsRef.current.get(id)?.hosted) clearFlow(id);
   };
   const clearInvalidatedSignIn = (id: string) => {
     clearFlow(id);
@@ -927,9 +930,9 @@ function EnvironmentPluginsSettingsPanel({
   };
   const cancelFlow = (id: string) => {
     const flow = flows.get(id);
-    if (flow?.kind === "authorization_url" && flow.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX)) {
+    if (flow?.kind === "authorization_url" && isHostedSignIn(flow)) {
       // Stop a late redemption response immediately, before the timer cleanup runs.
-      activeFlowsRef.current.set(id, { flowId: flow.flowId, cancelRequested: true });
+      activeFlowsRef.current.set(id, { flowId: flow.flowId, hosted: true, cancelRequested: true });
       setFlows((current) =>
         updateIntegrationFlowIfCurrent(current, id, flow.flowId, {
           ...flow,
@@ -986,13 +989,22 @@ function EnvironmentPluginsSettingsPanel({
     };
     if (!live()) return;
     const reconcile = async (message: string, cause?: unknown) => {
-      const generation = dataGenerationRef.current;
-      const refreshed = await refreshHostedIntegration(flow, async () =>
-        unwrap(
-          await listCommand({ environmentId: targetEnvironmentId, input: {} }),
-        ).integrations.find((row) => row.id === id),
-      );
+      const read = () =>
+        refreshHostedIntegration(flow, async () =>
+          unwrap(
+            await listCommand({ environmentId: targetEnvironmentId, input: {} }),
+          ).integrations.find((row) => row.id === id),
+        );
+      let generation = dataGenerationRef.current;
+      let refreshed = await read();
       if (!live()) return;
+      // Another plugin can replace the whole list with a pre-redemption snapshot.
+      // Re-read once, still respecting any later switch or replacement of this flow.
+      if (refreshed && generation !== dataGenerationRef.current) {
+        generation = dataGenerationRef.current;
+        refreshed = await read();
+        if (!live()) return;
+      }
       const updated = generation === dataGenerationRef.current ? refreshed : undefined;
       if (updated) {
         applyData((current) => ({
@@ -1024,6 +1036,17 @@ function EnvironmentPluginsSettingsPanel({
           );
           return;
         }
+        clearFlow(id);
+        setError(
+          id,
+          m(
+            msg(
+              "Cancellation could not be confirmed. Check the connected account and access before trying again.",
+            ),
+          ),
+        );
+        await load();
+        return;
       }
       if (!live()) return;
       clearInvalidatedSignIn(id);
@@ -1121,7 +1144,8 @@ function EnvironmentPluginsSettingsPanel({
       }),
     );
     if (!stillMounted()) {
-      cancelAbandonedFlow(targetEnvironmentId, integration.id, flow.flowId);
+      if (isHostedSignIn(flow))
+        cancelAbandonedFlow(targetEnvironmentId, integration.id, flow.flowId);
       return;
     }
     if (flow.kind === "connected") {
@@ -1130,7 +1154,10 @@ function EnvironmentPluginsSettingsPanel({
       await load();
       return;
     }
-    activeFlowsRef.current.set(integration.id, { flowId: flow.flowId });
+    activeFlowsRef.current.set(integration.id, {
+      flowId: flow.flowId,
+      hosted: isHostedSignIn(flow),
+    });
     setFlows((current) =>
       new Map(current).set(
         integration.id,
@@ -1257,9 +1284,7 @@ function EnvironmentPluginsSettingsPanel({
     enabled: boolean,
   ) =>
     run(integration, async (targetEnvironmentId, stillMounted) => {
-      const hosted = activeFlowsRef.current
-        .get(integration.id)
-        ?.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX);
+      const hosted = activeFlowsRef.current.get(integration.id)?.hosted;
       const result = unwrap(
         await capabilityEnabledCommand({
           environmentId: targetEnvironmentId,
