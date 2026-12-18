@@ -205,6 +205,21 @@ second requirement check with `code failed to satisfy specified code requirement
 A compatible replacement must pass both. This fixture does not replace the subsequent
 in-app download, quit, installation, and relaunch test.
 
+That requirement also names the signing team, so an update signed by a different Apple team
+is rejected the same way. Mac releases therefore accept updates from every team in
+`MAC_UPDATE_SIGNING_TEAM_IDS` in `.github/scripts/finalize-macos-release.cjs`. Finalization
+refuses an unlisted signer. It also fails if the signed app, the app in the DMG or the app in the
+updater ZIP lacks that requirement. To move signing to another team:
+
+1. Add the team ID to the list. Ship that release on Nightly and Stable with the current signer.
+2. Wait for installations to take that update. An installation still on an older release cannot
+   update across the change and needs a manual reinstall.
+3. Replace the Mac certificate, `NIGHTLY_DEVELOPER_ID_APPLICATION` and notarization secrets.
+4. Remove the old team in a later release once the new signer is established.
+
+The first update from the new team may ask once for Keychain access to the app's saved
+safe-storage key. Some macOS privacy permissions may need to be granted again.
+
 Manual dispatch of the stable release workflow rejects Nightly versions. The dedicated hosted
 workflow below owns scheduling and nightly publication. The current
 local Installer runner still accepts stable versions only; the Harness Mac finalizer separately accepts
