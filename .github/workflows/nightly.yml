@@ -689,6 +689,7 @@ jobs:
       - mac
       - linux
       - test
+      - test_web
       - test_server
     if: needs.preflight.outputs.build == 'true'
     runs-on: ubuntu-24.04
@@ -734,10 +735,30 @@ jobs:
         run: vp run --filter @t3tools/desktop ensure:electron
       - name: Install browser secret helper build libraries
         run: sudo apt-get update && sudo apt-get install -y libsecret-1-dev pkg-config
-      - name: Install Chromium for web browser tests
+      - &web_chromium
+        name: Install Chromium for web browser tests
         run: node apps/web/node_modules/playwright/cli.js install --with-deps --only-shell chromium
       - name: Test
-        run: vp run --parallel --concurrency-limit 4 --filter '!t3' --filter '!@t3tools/monorepo' test
+        run: vp run --parallel --concurrency-limit 4 --filter '!t3' --filter '!@t3tools/monorepo' --filter '!@t3tools/web' test
+  # Run browser tests separately, as in PR CI. Sharing a runner with the other
+  # packages can cause both the browser and SSH launcher tests to time out.
+  test_web:
+    name: Test web shard ${{ matrix.shard }}
+    needs:
+      - preflight
+    if: needs.preflight.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - *a2
+      - *a3
+      - *web_chromium
+      - name: Test
+        run: vp run --filter @t3tools/web test --shard ${{ matrix.shard }}/${{ strategy.job-total }}
   test_server:
     name: Test server shard ${{ matrix.shard }}
     needs:
@@ -777,6 +798,7 @@ jobs:
       - mobile_testflight
       - verify
       - test
+      - test_web
       - test_server
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
     runs-on: ubuntu-24.04
