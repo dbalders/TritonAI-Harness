@@ -1,6 +1,6 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { EnvironmentId } from "@t3tools/contracts";
+import { type AuthSessionId, EnvironmentId } from "@t3tools/contracts";
 import { expect, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -109,6 +109,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
         if (operation === "revoke") yield* sessions.revoke(client.sessionId);
         else if (operation === "revokeAllExcept") yield* sessions.revokeAllExcept(owner.sessionId);
         else yield* sessions.issue({ ...relaySessionInput, replaceSessionId: client.sessionId });
+        expect(yield* sessions.isSessionActive(client.sessionId)).toBe(false);
+        expect(yield* sessions.isSessionActive(owner.sessionId)).toBe(true);
         yield* Fiber.join(first);
         yield* Fiber.join(second);
         expect(yield* Deferred.isDone(ownerInvalidated)).toBe(false);
@@ -130,9 +132,24 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
         );
       yield* TestClock.adjust(Duration.minutes(59));
       expect(yield* Deferred.isDone(invalidated)).toBe(false);
+      expect(yield* sessions.isSessionActive(client.sessionId)).toBe(true);
       yield* TestClock.adjust(Duration.minutes(1));
+      expect(yield* sessions.isSessionActive(client.sessionId)).toBe(false);
       yield* Fiber.join(watcher);
       yield* sessions.awaitInvalidation(client.sessionId);
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(layerSessionStore(), TestClock.layer()))),
+  );
+
+  it.effect("does not revive an expired socket when the same proof key signs in later", () =>
+    Effect.gen(function* () {
+      const sessions = yield* SessionStore.SessionStore;
+      const client = yield* sessions.issue(relaySessionInput);
+      yield* TestClock.adjust(Duration.minutes(61));
+      const fresh = yield* sessions.issue(relaySessionInput);
+      // Even a delayed watcher must not bridge a gap in credential validity.
+      yield* sessions.awaitInvalidation(client.sessionId, relaySessionInput.proofKeyThumbprint);
+      expect(yield* sessions.isSessionActive(fresh.sessionId)).toBe(true);
+      expect(yield* sessions.isSessionActive(client.sessionId)).toBe(false);
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(layerSessionStore(), TestClock.layer()))),
   );
 
@@ -181,8 +198,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
               sessionId: client.sessionId,
               proofKeyThumbprint: relaySessionInput.proofKeyThumbprint,
             };
+      const renewals: AuthSessionId[] = [];
       const watcher = yield* sessions
-        .awaitInvalidation(watched.sessionId, watched.proofKeyThumbprint)
+        .awaitInvalidation(watched.sessionId, watched.proofKeyThumbprint, (id) => {
+          renewals.push(id);
+        })
         .pipe(
           Effect.andThen(Deferred.succeed(invalidated, undefined)),
           Effect.forkScoped({ startImmediately: true }),
@@ -190,6 +210,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
       yield* TestClock.adjust(Duration.minutes(59));
       const renewal = yield* sessions.issue({ ...relaySessionInput, ...testCase.renewal });
       yield* TestClock.adjust(Duration.millis((testCase.closesAtMinute - 59) * 60_000 - 1));
+      expect(yield* sessions.isSessionActive(watched.sessionId, renewals)).toBe(true);
       expect(yield* Deferred.isDone(invalidated)).toBe(false);
       yield* TestClock.adjust(Duration.millis(1));
       if ("revoke" in testCase) {
@@ -198,6 +219,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
         );
       }
       yield* Fiber.join(watcher);
+      expect(yield* sessions.isSessionActive(watched.sessionId, renewals)).toBe(false);
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(layerSessionStore(), TestClock.layer()))),
   );
 
@@ -221,7 +243,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
       });
       yield* TestClock.adjust(Duration.millis(120 * 60_000 - 1));
       expect(yield* Deferred.isDone(invalidated)).toBe(false);
+      expect(yield* sessions.isSessionActive(client.sessionId)).toBe(true);
       yield* TestClock.adjust(Duration.millis(1));
+      expect(yield* sessions.isSessionActive(client.sessionId)).toBe(false);
       yield* Fiber.join(watcher);
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(layerSessionStore(), TestClock.layer()))),
   );
@@ -231,8 +255,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
       const sessions = yield* SessionStore.SessionStore;
       const client = yield* sessions.issue(relaySessionInput);
       const invalidated = yield* Deferred.make<void>();
+      const renewals: AuthSessionId[] = [];
       const watcher = yield* sessions
-        .awaitInvalidation(client.sessionId, relaySessionInput.proofKeyThumbprint)
+        .awaitInvalidation(client.sessionId, relaySessionInput.proofKeyThumbprint, (id) => {
+          renewals.push(id);
+        })
         .pipe(
           Effect.andThen(Deferred.succeed(invalidated, undefined)),
           Effect.forkScoped({ startImmediately: true }),
@@ -240,11 +267,14 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
       yield* TestClock.adjust(Duration.minutes(59));
       const first = yield* sessions.issue(relaySessionInput);
       yield* TestClock.adjust(Duration.minutes(59));
-      yield* sessions.issue(relaySessionInput);
+      const second = yield* sessions.issue(relaySessionInput);
       // Past the first renewal's expiry, so the socket now follows the second.
       yield* TestClock.adjust(Duration.minutes(2));
       expect(yield* Deferred.isDone(invalidated)).toBe(false);
+      expect(renewals).toEqual([first.sessionId, second.sessionId]);
+      expect(yield* sessions.isSessionActive(client.sessionId, renewals)).toBe(true);
       yield* sessions.revoke(first.sessionId);
+      expect(yield* sessions.isSessionActive(client.sessionId, renewals)).toBe(false);
       yield* Fiber.join(watcher);
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(layerSessionStore(), TestClock.layer()))),
   );

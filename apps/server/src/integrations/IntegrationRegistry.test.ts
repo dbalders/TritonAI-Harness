@@ -495,6 +495,19 @@ describe("IntegrationRegistry lifecycle", () => {
         await offline.install(id);
         const flow = await offline.connect(id);
         expect((await offline.poll(id, flow.flowId)).state).toBe("connected");
+        const browserFlow = {
+          kind: "authorization_url",
+          flowId: "hosted.native",
+          authorizationUrl: "https://provider.example/authorize",
+          expiresAt: nativeFlow.expiresAt,
+          intervalSeconds: 1,
+          message: "Sign in.",
+        } as const;
+        native.connect = async () => browserFlow;
+        expect(await offline.connect(id)).toEqual(browserFlow);
+        native.connect = async () => ({ ...browserFlow, hosted: true });
+        await expect(offline.connect(id)).rejects.toMatchObject({ code: "operation_failed" });
+        native.connect = async () => ({ ...nativeFlow, flowId: "hosted.native" });
       } finally {
         await offline.close();
       }
@@ -668,6 +681,7 @@ describe("IntegrationRegistry lifecycle", () => {
       expect(requests).toHaveLength(0);
       const flow = await start();
       if (flow.kind !== "authorization_url") throw new Error("Expected a hosted URL.");
+      expect(flow.hosted).toBe(true);
       const url = new URL(flow.authorizationUrl);
       const first = requests[0]!;
       expect(first).toMatchObject({

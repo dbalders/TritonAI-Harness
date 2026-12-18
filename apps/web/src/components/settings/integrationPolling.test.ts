@@ -33,7 +33,7 @@ describe("withIntegrationPollDelay", () => {
     expect(integrationFlowCanRetryAfterPollError(flow, beforeExpiry)).toBe(true);
     expect(integrationFlowCanRetryAfterPollError(flow, Date.parse(flow.expiresAt))).toBe(false);
     expect(integrationFlowCanRetryAfterPollError(browserFlow, beforeExpiry)).toBe(false);
-    const hosted = { ...browserFlow, flowId: "hosted.once" };
+    const hosted = { ...browserFlow, hosted: true as const, flowId: "hosted.once" };
     expect(integrationFlowCanRetryAfterPollError(hosted, beforeExpiry, new Error("offline"))).toBe(
       true,
     );
@@ -53,9 +53,10 @@ describe("withIntegrationPollDelay", () => {
       return undefined;
     };
     await refreshHostedIntegration(browserFlow, read);
+    await refreshHostedIntegration({ ...browserFlow, flowId: "hosted.native" }, read);
     await refreshHostedIntegration({ ...flow, flowId: "hosted.native" }, read);
     expect(reads).toBe(0);
-    await refreshHostedIntegration({ ...browserFlow, flowId: "hosted.once" }, read);
+    await refreshHostedIntegration({ ...browserFlow, hosted: true, flowId: "hosted.once" }, read);
     expect(reads).toBe(1);
   });
 

@@ -1036,16 +1036,13 @@ function EnvironmentPluginsSettingsPanel({
           );
           return;
         }
-        clearFlow(id);
-        setError(
-          id,
+        await reconcile(
           m(
             msg(
               "Cancellation could not be confirmed. Check the connected account and access before trying again.",
             ),
           ),
         );
-        await load();
         return;
       }
       if (!live()) return;

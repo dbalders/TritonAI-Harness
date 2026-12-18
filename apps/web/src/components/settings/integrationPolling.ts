@@ -1,8 +1,4 @@
-import {
-  HOSTED_PLUGIN_FLOW_PREFIX,
-  type IntegrationConnectResult,
-  type IntegrationSummary,
-} from "@t3tools/contracts";
+import { type IntegrationConnectResult, type IntegrationSummary } from "@t3tools/contracts";
 import { msg } from "gt-react";
 
 import { m } from "../../i18n/messages";
@@ -47,10 +43,8 @@ export function integrationFlowIsActive(
   return Number.isFinite(expiresAt) && expiresAt > nowMilliseconds;
 }
 
-export function isHostedSignIn(
-  flow: Pick<IntegrationConnectResult, "kind" | "flowId"> | undefined,
-) {
-  return flow?.kind === "authorization_url" && flow.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX);
+export function isHostedSignIn(flow: IntegrationConnectResult | undefined) {
+  return flow?.kind === "authorization_url" && flow.hosted === true;
 }
 
 export function integrationFlowCanRetryAfterPollError(

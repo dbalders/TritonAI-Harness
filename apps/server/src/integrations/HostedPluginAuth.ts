@@ -377,6 +377,7 @@ export class HostedPluginAuth {
       url.hash = browserProof;
       return {
         kind: "authorization_url",
+        hosted: true,
         flowId: flow.flowId,
         authorizationUrl: url.href,
         intervalSeconds: result.intervalSeconds,

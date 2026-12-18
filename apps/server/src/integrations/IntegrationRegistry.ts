@@ -3199,6 +3199,9 @@ export class RegistryRuntime {
                 onExcessProperty: "error",
               },
             );
+            if (decoded.kind === "authorization_url" && decoded.hosted) {
+              throw new Error("Only the broker can start a hosted sign-in.");
+            }
             if (
               this.#hostedPluginAuth &&
               (decoded.kind === "device_code" || decoded.kind === "authorization_url") &&

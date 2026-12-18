@@ -169,6 +169,7 @@ describe("PluginsSettingsPanel", () => {
     commands.connect.mockResolvedValue(
       success({
         kind: "authorization_url",
+        hosted: true,
         flowId: "hosted.expiring",
         authorizationUrl: "https://broker.example/verify",
         message: "Sign in through your browser.",
@@ -195,6 +196,7 @@ describe("PluginsSettingsPanel", () => {
     commands.connect.mockResolvedValue(
       success({
         kind: "authorization_url",
+        hosted: true,
         flowId: "hosted.reauthorize",
         authorizationUrl: "https://broker.example/verify",
         message: "Sign in.",
@@ -249,6 +251,7 @@ describe("PluginsSettingsPanel", () => {
     commands.connect.mockResolvedValue(
       success({
         kind: "authorization_url",
+        hosted: true,
         flowId: "hosted.interrupted",
         authorizationUrl: "https://broker.example/verify",
         message: "Sign in.",
@@ -288,57 +291,68 @@ describe("PluginsSettingsPanel", () => {
     expect(screen.getByRole("button", { name: "Cancel" }).query()).toBeNull();
   });
 
-  it("recovers the new account when another plugin changes during the inventory read", async () => {
-    const original = microsoft({ connectionState: "not_connected", accountLabel: null });
-    const other = microsoft({ id: "calendar", name: "Calendar" });
-    const commands = setup(original);
-    commands.list.mockResolvedValue(success({ integrations: [original, other] }));
-    commands.connect.mockResolvedValue(
-      success({
-        kind: "authorization_url",
-        flowId: "hosted.refresh",
-        authorizationUrl: "https://broker.example/verify",
-        message: "Sign in.",
-        expiresAt: "2099-01-01T00:00:00Z",
-        intervalSeconds: 1,
-      }),
-    );
-    commands.poll.mockRejectedValueOnce(new Error("Lost reply.")).mockRejectedValueOnce({
-      _tag: "IntegrationOperationError",
-      code: "invalid_input",
-    });
-    await using screen = await render(<PluginsSettingsPanel />);
-    await expect
-      .element(screen.getByRole("button", { name: "Connect: Microsoft 365" }))
-      .toBeVisible();
-    using _clock = fakeTimers();
-    const connect = screen.getByRole("button", { name: "Connect: Microsoft 365" }).element();
-    await act(async () => (connect as HTMLElement).click());
-    const inventory = Promise.withResolvers<unknown>();
-    commands.list.mockReturnValueOnce(inventory.promise);
-    await act(async () => vi.advanceTimersByTimeAsync(1_000));
-    await act(async () => vi.advanceTimersByTimeAsync(1_000));
-    expect(commands.list).toHaveBeenCalledTimes(2);
-    const disabled = { ...other, enabled: false };
-    commands.setEnabled.mockResolvedValue(success({ integrations: [original, disabled] }));
-    const toggle = screen.getByRole("switch", { name: "Calendar enabled" }).element();
-    await act(async () => (toggle as HTMLElement).click());
-    const recovered = microsoft({ accountLabel: "updated@example.org" });
-    commands.list.mockResolvedValue(success({ integrations: [recovered, disabled] }));
-    await act(async () => inventory.resolve(success({ integrations: [recovered, other] })));
-    expect(screen.container.textContent).toContain("updated@example.org");
-    expect(screen.getByRole("alert").element().textContent).toContain(
-      "This sign-in could not be confirmed.",
-    );
-    expect(toggle.getAttribute("aria-checked")).toBe("false");
-    expect(screen.container.textContent).not.toContain("Microsoft 365 is connected.");
-  });
+  it.each(["poll", "cancel"])(
+    "recovers the new account when another plugin changes during %s recovery",
+    async (action) => {
+      const original = microsoft({ connectionState: "not_connected", accountLabel: null });
+      const other = microsoft({ id: "calendar", name: "Calendar" });
+      const commands = setup(original);
+      commands.list.mockResolvedValue(success({ integrations: [original, other] }));
+      commands.connect.mockResolvedValue(
+        success({
+          kind: "authorization_url",
+          hosted: true,
+          flowId: "hosted.refresh",
+          authorizationUrl: "https://broker.example/verify",
+          message: "Sign in.",
+          expiresAt: "2099-01-01T00:00:00Z",
+          intervalSeconds: 1,
+        }),
+      );
+      commands.poll.mockRejectedValueOnce(new Error("Lost reply.")).mockRejectedValueOnce({
+        _tag: "IntegrationOperationError",
+        code: "invalid_input",
+      });
+      await using screen = await render(<PluginsSettingsPanel />);
+      await expect
+        .element(screen.getByRole("button", { name: "Connect: Microsoft 365" }))
+        .toBeVisible();
+      using _clock = fakeTimers();
+      const connect = screen.getByRole("button", { name: "Connect: Microsoft 365" }).element();
+      await act(async () => (connect as HTMLElement).click());
+      const inventory = Promise.withResolvers<unknown>();
+      commands.list.mockReturnValueOnce(inventory.promise);
+      await act(async () => vi.advanceTimersByTimeAsync(1_000));
+      if (action === "cancel") {
+        const cancel = screen.getByRole("button", { name: "Cancel" }).element();
+        await act(async () => (cancel as HTMLElement).click());
+      }
+      await act(async () => vi.advanceTimersByTimeAsync(1_000));
+      expect(commands.list).toHaveBeenCalledTimes(2);
+      const disabled = { ...other, enabled: false };
+      commands.setEnabled.mockResolvedValue(success({ integrations: [original, disabled] }));
+      const toggle = screen.getByRole("switch", { name: "Calendar enabled" }).element();
+      await act(async () => (toggle as HTMLElement).click());
+      const recovered = microsoft({ accountLabel: "updated@example.org" });
+      commands.list.mockResolvedValue(success({ integrations: [recovered, disabled] }));
+      await act(async () => inventory.resolve(success({ integrations: [recovered, other] })));
+      expect(screen.container.textContent).toContain("updated@example.org");
+      expect(screen.getByRole("alert").element().textContent).toContain(
+        action === "cancel"
+          ? "Cancellation could not be confirmed."
+          : "This sign-in could not be confirmed.",
+      );
+      expect(toggle.getAttribute("aria-checked")).toBe("false");
+      expect(screen.container.textContent).not.toContain("Microsoft 365 is connected.");
+    },
+  );
 
   it("reports uncertain cancellation when the grant won the race with Cancel", async () => {
     const commands = setup(microsoft({ connectionState: "not_connected", accountLabel: null }));
     commands.connect.mockResolvedValue(
       success({
         kind: "authorization_url",
+        hosted: true,
         flowId: "hosted.delayed",
         authorizationUrl: "https://broker.example/verify",
         message: "Sign in.",
@@ -375,6 +389,7 @@ describe("PluginsSettingsPanel", () => {
     commands.connect.mockResolvedValue(
       success({
         kind: "authorization_url",
+        hosted: true,
         flowId: "hosted.once",
         authorizationUrl: "https://broker.example/verify",
         message: "Sign in through your browser.",
@@ -423,6 +438,7 @@ describe("PluginsSettingsPanel", () => {
     commands.connect.mockResolvedValue(
       success({
         kind: "authorization_url",
+        hosted: true,
         flowId: "hosted.fixture",
         authorizationUrl,
         message: "Sign in through your browser.",
@@ -460,6 +476,7 @@ describe("PluginsSettingsPanel", () => {
     commands.connect.mockResolvedValue(
       success({
         kind: "authorization_url",
+        hosted: true,
         flowId: "hosted.unmount",
         authorizationUrl: "https://broker.example/verify",
         message: "Sign in.",

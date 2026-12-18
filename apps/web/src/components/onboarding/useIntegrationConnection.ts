@@ -148,15 +148,15 @@ export function useIntegrationConnection(
   // Plugin summaries are applied newest-request-first: a slow list that started before a
   // sign-in finished must not put back the "not connected" it saw.
   const requests = useRef(0);
-  const appliedRequest = useRef(new Map<string, number>());
+  const appliedRequest = useRef(new Map<string, { request: number; usable: boolean }>());
   const applyLoaded = (
     forKey: string,
     request: number,
     next: IntegrationSummary | null,
     failed = false,
   ) => {
-    if ((appliedRequest.current.get(forKey) ?? 0) > request) return false;
-    appliedRequest.current.set(forKey, request);
+    if ((appliedRequest.current.get(forKey)?.request ?? 0) > request) return false;
+    appliedRequest.current.set(forKey, { request, usable: integrationIsUsable(next) });
     setLoaded({ key: forKey, integration: next, failed });
     return true;
   };
@@ -223,6 +223,11 @@ export function useIntegrationConnection(
     const finish = (error: string | null) => {
       abandonHosted.current = null;
       attempts.current.delete(key);
+      // Discard a stale native failure permanently, even if the account later disconnects.
+      if (error && !isHostedSignIn(scheduled) && appliedRequest.current.get(key)?.usable) {
+        setSession(null);
+        return;
+      }
       setSession({
         key,
         attempt,
@@ -430,10 +435,8 @@ export function useIntegrationConnection(
 
   const flow = scheduled;
   const starting = current?.starting ?? false;
-  const attemptError =
-    current?.hostedFailure || !integrationIsUsable(integration) ? current?.error : null;
   const error =
-    attemptError ?? (loadFailed ? "Couldn't check this account with TritonAI. Try again." : null);
+    current?.error ?? (loadFailed ? "Couldn't check this account with TritonAI. Try again." : null);
   return {
     status: connectionStatusFor({ loading, loadFailed, integration, starting, flow, error }),
     integration,

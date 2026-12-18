@@ -146,6 +146,8 @@ const AuthorizationExpiresAt = IsoDateTime.check(
 
 export const IntegrationAuthorizationUrlConnectResult = Schema.Struct({
   kind: Schema.Literal("authorization_url"),
+  /** Only the Harness broker sets this. Native providers own their opaque flow IDs. */
+  hosted: Schema.optional(Schema.Literal(true)),
   flowId: TrimmedNonEmptyString,
   authorizationUrl: TrimmedNonEmptyString.check(
     Schema.isMaxLength(8_192),

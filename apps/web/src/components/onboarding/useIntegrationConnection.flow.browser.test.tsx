@@ -51,6 +51,7 @@ const hostedFlow = () => ({
   _tag: "Success",
   value: {
     kind: "authorization_url",
+    hosted: true,
     flowId: "hosted.fixture",
     authorizationUrl: "https://broker.example/verify",
     message: "Sign in.",
@@ -151,6 +152,9 @@ describe("useIntegrationConnection", () => {
       }),
     );
     expect(fixture.latest?.status).toBe("connected");
+    expect(fixture.latest?.error).toBeNull();
+    await fixture.render("local", "disconnected-elsewhere");
+    expect(fixture.latest?.status).toBe("ready");
     expect(fixture.latest?.error).toBeNull();
   });
 

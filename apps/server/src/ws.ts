@@ -1637,6 +1637,7 @@ export const layerWsRpc = (
   serverBrowser: ServerBrowser.ServerBrowser["Service"],
   reportProfiles: ServerBrowser.ProfileReporter,
   settingsClient: ServerSettings.SettingsClient,
+  sessionRenewals: readonly AuthSessionId[] = [],
 ): Layer.Layer<Rpc.ToHandler<ServerWsRpc>, never, WsRpcHandlerServices> =>
   Layer.effectContext(
     Effect.gen(function* () {
@@ -4194,15 +4195,11 @@ export const layerWsRpc = (
                 ...identity,
                 signal,
                 cancel: cancel === true,
-                sessionActive: async (admissionSignal) => {
-                  const active = await Effect.runPromiseWith(requestServices)(
-                    sessions.listActive(),
-                    {
-                      signal: admissionSignal,
-                    },
-                  );
-                  return active.some((session) => session.sessionId === currentSessionId);
-                },
+                sessionActive: (admissionSignal) =>
+                  Effect.runPromiseWith(requestServices)(
+                    sessions.isSessionActive(currentSessionId, sessionRenewals),
+                    { signal: admissionSignal },
+                  ),
               }),
             ),
           ),
@@ -4299,6 +4296,7 @@ export const layer = Layer.unwrap(
         const clientAnalyticsProps = readClientAnalyticsProps(request);
         yield* analytics.record("client.connected", clientAnalyticsProps);
         const reportProfiles = yield* serverBrowser.profileReporter;
+        const sessionRenewals: AuthSessionId[] = [];
         const rpcWebSocketHttpEffect = yield* Effect.gen(function* () {
           const { protocol, httpEffect } = yield* RpcServer.makeProtocolWithHttpEffectWebsocket;
           yield* RpcServer.make<ServerWsRpc>(ServerWsRpcGroup, WS_RPC_SERVER_OPTIONS).pipe(
@@ -4334,6 +4332,7 @@ export const layer = Layer.unwrap(
               serverBrowser,
               reportProfiles,
               readSettingsClient(url.value),
+              sessionRenewals,
             ).pipe(
               Layer.provideMerge(RpcSerialization.layerJson),
               // Handler-context reporters see only request defects, not server-wide defects.
@@ -4404,20 +4403,24 @@ export const layer = Layer.unwrap(
           () =>
             Effect.raceFirst(
               framedRpcWebSocketHttpEffect,
-              sessions.awaitInvalidation(session.sessionId, session.proofKeyThumbprint).pipe(
-                Effect.tap(() =>
-                  Effect.sync(() =>
-                    Integrations.getIntegrationRegistryOptional()?.invalidateSignIns(
-                      session.sessionId,
+              sessions
+                .awaitInvalidation(session.sessionId, session.proofKeyThumbprint, (successor) => {
+                  sessionRenewals.push(successor);
+                })
+                .pipe(
+                  Effect.tap(() =>
+                    Effect.sync(() =>
+                      Integrations.getIntegrationRegistryOptional()?.invalidateSignIns(
+                        session.sessionId,
+                      ),
                     ),
                   ),
+                  Effect.as(HttpServerResponse.empty()),
+                  Effect.catchTags({
+                    SessionCredentialVerificationError: (error) =>
+                      failEnvironmentInternal("internal_error", error),
+                  }),
                 ),
-                Effect.as(HttpServerResponse.empty()),
-                Effect.catchTags({
-                  SessionCredentialVerificationError: (error) =>
-                    failEnvironmentInternal("internal_error", error),
-                }),
-              ),
             ),
           () => sessions.markDisconnected(session.sessionId),
         );
