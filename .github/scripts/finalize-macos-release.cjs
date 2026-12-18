@@ -406,11 +406,11 @@ function ownsProcess(pid, ancestor, runCommand) {
   return false;
 }
 
-function availablePort() {
+function availablePort(requestedPort = 0) {
   return new Promise((resolve, reject) => {
     const server = net.createServer();
     server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
+    server.listen(requestedPort, "127.0.0.1", () => {
       const port = server.address().port;
       server.close((error) => (error ? reject(error) : resolve(port)));
     });
@@ -715,6 +715,7 @@ async function verifyPackagedBoot({
   const bootLog = `${scratch}.log`;
   const pluginReportPath = path.join(scratch, "managed-plugins.json");
   fs.mkdirSync(home);
+  let backendPort;
   let browser;
   let child;
   let processes;
@@ -748,7 +749,7 @@ async function verifyPackagedBoot({
   const interrupt = () => onInterruption("SIGINT");
   const terminate = () => onInterruption("SIGTERM");
   try {
-    const backendPort = await selectPort();
+    backendPort = await selectPort();
     runCommand("/usr/bin/ditto", ["--noextattr", "--noqtn", appPath, installedApp], {
       label: "Install exact candidate in isolated boot directory",
     });
@@ -905,7 +906,15 @@ async function verifyPackagedBoot({
       signals.off("SIGTERM", terminate);
       child?.stdout?.off("data", captureOutput);
       child?.stderr?.off("data", captureOutput);
-      // Preserve the owned installation if termination itself failed.
+      // A backend can outlive an early launcher exit before we record its PID.
+      // Require the loopback port to be free, without signaling an unknown owner.
+      if (processes?.stopped) {
+        await availablePort(backendPort).catch((cause) => {
+          throw new Error("Could not confirm backend shutdown. Retained the boot fixture.", {
+            cause,
+          });
+        });
+      }
       if (!child?.pid || processes?.stopped) fs.rmSync(scratch, { recursive: true, force: true });
     } catch (error) {
       cleanupError ||= error;

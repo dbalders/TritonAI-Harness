@@ -4,7 +4,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
 const crypto = require("node:crypto");
-const { EventEmitter } = require("node:events");
+const { EventEmitter, once } = require("node:events");
+const net = require("node:net");
 
 const { test } = require("node:test");
 const { createRequire } = require("node:module");
@@ -373,10 +374,12 @@ function bootMocks(
         if (changedRenderer) processes.find((entry) => entry.pid === 300).pid = 301;
       }
     },
-    selectPort: async () => 43123,
     assertAlive: () => {},
     fetchResponse: async (url) => {
-      assert.equal(url, "http://127.0.0.1:43123/.well-known/t3/environment");
+      assert.equal(
+        url,
+        `http://127.0.0.1:${launchOptions.env.T3CODE_PORT}/.well-known/t3/environment`,
+      );
       return { ok: true };
     },
     readProcessSnapshot: () => structuredClone(processes),
@@ -452,6 +455,30 @@ test("boot the isolated package through Chromium without the Electron Node inspe
   assert.equal(result.rendererPid, 300);
   assert.equal(result.backendPid, 200);
   assert.equal(closed, true);
+});
+
+test("an early exit preserves the profile while an untracked backend still listens", async (t) => {
+  const f = fixture(t);
+  const mock = bootMocks(f, { exitEarly: true });
+  const backend = net.createServer();
+  backend.listen(0, "127.0.0.1");
+  await once(backend, "listening");
+  t.after(() => backend.close());
+
+  await assert.rejects(
+    verifyPackagedBoot({
+      appPath: f.app,
+      stageRoot: f.stageRoot,
+      version: f.version,
+      env: f.env,
+      ...mock,
+      selectPort: async () => backend.address().port,
+    }),
+    /exited before Chromium opened/,
+  );
+  assert(fs.existsSync(mock.getState().launchOptions.env.HOME));
+  assert(backend.listening);
+  assert.deepEqual(mock.getState().signaledGroups, []);
 });
 
 for (const [name, options, failure] of [
