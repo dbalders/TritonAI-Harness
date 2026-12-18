@@ -1,7 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { type AuthSessionId, EnvironmentId } from "@t3tools/contracts";
-import { expect, it } from "@effect/vitest";
+import { expect, it, vi } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -17,6 +17,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as ServerConfig from "../config.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 
+import { AuthSessionRepository } from "../persistence/AuthSessions.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as SessionStore from "./SessionStore.ts";
 import * as ServerSecretStore from "./ServerSecretStore.ts";
@@ -223,7 +224,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
     }).pipe(Effect.scoped, Effect.provide(Layer.merge(layerSessionStore(), TestClock.layer()))),
   );
 
-  it.effect("uses a socket renewal accepted while grant admission reads the session", () =>
+  it.effect.each([1, 2])("uses a socket renewal accepted during grant admission read %i", (read) =>
     Effect.gen(function* () {
       const sessions = yield* SessionStore.SessionStore;
       const original = yield* sessions.issue(relaySessionInput);
@@ -231,28 +232,20 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("SessionStore.lay
       const successor = yield* sessions.issue(relaySessionInput);
       yield* TestClock.adjust(Duration.minutes(2));
       const renewals: AuthSessionId[] = [];
-      const sql = yield* SqlClient.SqlClient;
-      const scope = yield* Effect.scope;
-      const admission = yield* Effect.scoped(
-        Effect.gen(function* () {
-          // Hold the only connection until the watcher has extended the socket's chain.
-          yield* sql.reserve;
-          const check = yield* sessions
-            .isSessionActive(original.sessionId, renewals)
-            .pipe(Effect.forkIn(scope, { startImmediately: true }));
-          renewals.push(successor.sessionId);
-          return check;
-        }),
-      );
-      expect(yield* Fiber.join(admission)).toBe(true);
+      const repository = yield* AuthSessionRepository;
+      const getById = repository.getById;
+      let reads = 0;
+      // Advance the watcher's chain after the query starts, before admission sees the row.
+      const onRead = Effect.sync(() => {
+        if (++reads === read) renewals.push(successor.sessionId);
+      });
+      using _lookup = vi
+        .spyOn(repository, "getById")
+        .mockImplementation((input) => getById(input).pipe(Effect.tap(onRead)));
+      expect(yield* sessions.isSessionActive(original.sessionId, renewals)).toBe(true);
       yield* sessions.revoke(original.sessionId);
       expect(yield* sessions.isSessionActive(original.sessionId, renewals)).toBe(false);
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(
-        Layer.mergeAll(layerSessionStore(), SqlitePersistence.layerMemory, TestClock.layer()),
-      ),
-    ),
+    }).pipe(Effect.provide(Layer.merge(layerSessionStore(), TestClock.layer()))),
   );
 
   it.effect("keeps a socket on a session renewed in place until its moved deadline", () =>
