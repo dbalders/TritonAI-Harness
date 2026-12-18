@@ -60,7 +60,6 @@ import {
 import { loadRepoEnv } from "./lib/public-config.ts";
 import { selectDesktopRuntimeExternalDependencies } from "./lib/desktop-external-packages.ts";
 import { resolveCatalogDependencies } from "./lib/resolve-catalog.ts";
-import { prepareWindowsCuaDriver } from "./lib/windows-cua-driver.ts";
 import { resolveTaggedSourceVersion } from "./lib/tagged-source-version.ts";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
@@ -707,7 +706,7 @@ export class ResourceMonitorBuildOutputMissingError extends Schema.TaggedError<R
 export class CuaDriverArtifactError extends Schema.TaggedError<CuaDriverArtifactError>()(
   "CuaDriverArtifactError",
   {
-    operation: Schema.Literals(["download", "checksum", "extract", "prepare"]),
+    operation: Schema.Literals(["download", "checksum", "extract"]),
     platform: BuildPlatform,
     arch: BuildArch,
     expectedSha256: Schema.String,
@@ -1579,7 +1578,7 @@ export const MAC_APPLE_SPEECH_EXTRA_RESOURCES = [
 
 export { extractWindowsCuaDriverArchive };
 
-export const CUA_DRIVER_VERSION = "0.19.3" as const;
+export const CUA_DRIVER_VERSION = "0.76.7" as const;
 
 interface CuaDriverReleaseAsset {
   readonly fileName: string;
@@ -1589,23 +1588,23 @@ interface CuaDriverReleaseAsset {
 const CUA_DRIVER_RELEASE_ASSETS = {
   mac: {
     fileName: `cua-driver-rs-${CUA_DRIVER_VERSION}-darwin-universal-binary.tar.gz`,
-    sha256: "733e28a3782ac8d325f8fce8b5d97486c1054af755b40dfd086151b34c79377e",
+    sha256: "71958881656f428ef9eb868fc7ef5add47199fdfe432fb942b557714dff6a7da",
   },
   "linux-x64": {
     fileName: `cua-driver-rs-${CUA_DRIVER_VERSION}-linux-x86_64-binary.tar.gz`,
-    sha256: "3db9d4257d84bacaf7eb104d225f85613ce67edbb20d6eeb83c1384b6d8a5b10",
+    sha256: "6a6a4a4227b36a8e3e68f1ca7baa3fec38353622ec0d8b8694fbf74a9ef922f8",
   },
   "linux-arm64": {
     fileName: `cua-driver-rs-${CUA_DRIVER_VERSION}-linux-arm64-binary.tar.gz`,
-    sha256: "68c4bc4455250384b6e0fc6ab99ed2be5de8944de4ecea00fc3f4a88d8f4d460",
+    sha256: "f50338aee93549956285210db69fb0b67dc26d95fe919cdb78deef0d2e2435ae",
   },
   "win-x64": {
     fileName: `cua-driver-rs-${CUA_DRIVER_VERSION}-windows-x86_64-binary.zip`,
-    sha256: "51a316b14ec9667c04106d8aff80d696ded427cb64cef48de09095e4709f583d",
+    sha256: "56dd30a79899235662e46a2d4f7f01339921391a97fa405c92775e8c75546824",
   },
   "win-arm64": {
     fileName: `cua-driver-rs-${CUA_DRIVER_VERSION}-windows-arm64-binary.zip`,
-    sha256: "a26b27ae3470f36fa4b12805caae88db510e5cd60e30522bda6b492963727701",
+    sha256: "4f4c10d8b0b7ab237542d306a3e87d86511005f3a1554ebacdfaa9e04d922fb2",
   },
 } as const satisfies Record<string, CuaDriverReleaseAsset>;
 
@@ -3446,33 +3445,28 @@ const stageCuaDriver = Effect.fn("stageCuaDriver")(function* (input: {
     });
   }
 
-  const destinationDirectory = path.join(input.stageResourcesDir, "cua-driver");
-  const destinationPath = path.join(destinationDirectory, executableName);
+  yield* stageExtractedCuaDriver(extractedPath, input.stageResourcesDir, input.platform);
+});
+
+export const stageExtractedCuaDriver = Effect.fn("stageExtractedCuaDriver")(function* (
+  extractedPath: string,
+  stageResourcesDir: string,
+  platform: typeof BuildPlatform.Type,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const destinationDirectory = path.join(stageResourcesDir, "cua-driver");
+  const destinationPath = path.join(destinationDirectory, path.basename(extractedPath));
   yield* fs.remove(destinationDirectory, { recursive: true, force: true }).pipe(Effect.ignore);
   yield* fs.makeDirectory(destinationDirectory, { recursive: true });
-  if (input.platform === "win") {
-    const bytes = yield* fs.readFile(extractedPath);
-    const prepared = yield* Effect.try({
-      try: () => prepareWindowsCuaDriver(bytes, input.arch === "arm64" ? "arm64" : "x64"),
-      catch: (cause) =>
-        new CuaDriverArtifactError({
-          operation: "prepare",
-          platform: input.platform,
-          arch: input.arch,
-          expectedSha256: asset.sha256,
-          actualSha256,
-          cause,
-        }),
-    });
-    yield* fs.writeFile(destinationPath, prepared);
-  } else {
-    yield* fs.copyFile(extractedPath, destinationPath);
-  }
+  // Preserve the upstream Windows signature. The embedded host suppresses
+  // console creation itself when the parent has no console.
+  yield* fs.copyFile(extractedPath, destinationPath);
   yield* fs.copyFile(
     path.join(yield* RepoRoot, "third_party/cua-driver/LICENSE.md"),
     path.join(destinationDirectory, "LICENSE.md"),
   );
-  if (input.platform !== "win") yield* fs.chmod(destinationPath, 0o755);
+  if (platform !== "win") yield* fs.chmod(destinationPath, 0o755);
 });
 
 export const stageBrowserSecret = Effect.fn("stageBrowserSecret")(function* (input: {
