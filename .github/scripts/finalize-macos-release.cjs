@@ -31,6 +31,41 @@ function macReleaseIdentity(version) {
   };
 }
 
+// Squirrel.Mac rejects updates that fail the installed app's designated requirement, so
+// releases accept every team listed here. DTZW32QN7F signed before UC San Diego (G789749RTK).
+// A team must be listed in a shipped release before it signs one.
+const MAC_UPDATE_SIGNING_TEAM_IDS = ["DTZW32QN7F", "G789749RTK"];
+
+function macUpdateRequirement(bundleIdentifier) {
+  if (typeof bundleIdentifier !== "string" || !/^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(bundleIdentifier))
+    throw new Error("The kept macOS stage needs a valid appId for its signing requirement.");
+  const teams = MAC_UPDATE_SIGNING_TEAM_IDS.map((team) => `certificate leaf[subject.OU] = ${team}`);
+  return [
+    `designated => identifier "${bundleIdentifier}"`,
+    "anchor apple generic",
+    // Apple's Developer ID intermediate and leaf markers, as in codesign's default requirement.
+    "certificate 1[field.1.2.840.113635.100.6.2.6]",
+    "certificate leaf[field.1.2.840.113635.100.6.1.13]",
+    teams.length === 1 ? teams[0] : `(${teams.join(" or ")})`,
+  ].join(" and ");
+}
+
+// codesign prints the requirement with `/* exists */` annotations.
+const normalizeRequirement = (text) =>
+  text
+    .replace(/\/\*.*?\*\//g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+function assertListedSigningTeam(identity) {
+  const team = /\(([A-Z0-9]{10})\)$/.exec(identity)?.[1];
+  if (!team || !MAC_UPDATE_SIGNING_TEAM_IDS.includes(team)) {
+    throw new Error(
+      "DEVELOPER_ID_APPLICATION must name a team in MAC_UPDATE_SIGNING_TEAM_IDS. Ship a release that lists a new team before that team signs.",
+    );
+  }
+}
+
 const PROOF_NAME = "tritonai-plugin-composition-mac-arm64.json";
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -137,7 +172,7 @@ function resolvePackagingTools(harnessRoot) {
   };
 }
 
-function verifySignedApp(app, identity, runCommand) {
+function verifySignedApp(app, { identity, requirement }, runCommand) {
   runCommand("codesign", ["--verify", "--deep", "--strict", "--verbose=4", app], {
     label: "Verify candidate app signature",
   });
@@ -149,6 +184,18 @@ function verifySignedApp(app, identity, runCommand) {
   if (!details.split(/\r?\n/).includes(`Authority=Developer ID Application: ${identity}`)) {
     throw new Error(
       "Packaged Harness app was not signed by the pinned Developer ID Application identity.",
+    );
+  }
+  const requirements = runCommand("codesign", ["--display", "--requirements", "-", app], {
+    capture: true,
+    label: "Verify update signing requirement",
+  });
+  const designated = `${requirements.stdout || ""}\n${requirements.stderr || ""}`
+    .split(/\r?\n/)
+    .find((line) => line.startsWith("designated => "));
+  if (!designated || normalizeRequirement(designated) !== normalizeRequirement(requirement)) {
+    throw new Error(
+      "Packaged Harness app does not accept updates from every team in MAC_UPDATE_SIGNING_TEAM_IDS.",
     );
   }
 }
@@ -952,6 +999,7 @@ async function finalizeMacRelease({
     "",
   ).trim();
   if (!identity) throw new Error("DEVELOPER_ID_APPLICATION must pin the signing identity.");
+  assertListedSigningTeam(identity);
   const notary = getNotaryConfig(env, configPath);
   const output = path.resolve(
     outputDir || env.T3CODE_DESKTOP_OUTPUT_DIR || path.join(harnessRoot, "release"),
@@ -986,6 +1034,7 @@ async function finalizeMacRelease({
   ).packageManager;
   if (!/^pnpm@\d+\.\d+\.\d+$/.test(packageManager))
     throw new Error("Expected the pinned Harness pnpm version.");
+  const signer = { identity, requirement: macUpdateRequirement(stageMetadata.build.appId) };
   stageMetadata.build.mac.sign = path.join(harnessRoot, "scripts/sign-macos.ts");
   fs.writeFileSync(
     path.join(stageApp, "package.json"),
@@ -995,6 +1044,8 @@ async function finalizeMacRelease({
     ...env,
     CSC_IDENTITY_AUTO_DISCOVERY: "true",
     CSC_NAME: identity,
+    // scripts/sign-macos.ts applies this to the app bundle.
+    TRITONAI_MAC_DESIGNATED_REQUIREMENT: signer.requirement,
     npm_config_user_agent: packageManager.replace("@", "/"),
   };
   for (const key of [
@@ -1026,7 +1077,7 @@ async function finalizeMacRelease({
     label: "Verify signed Harness update configuration and native binaries",
   });
   const signedApp = path.join(dist, "mac-arm64", `${productName}.app`);
-  verifySignedApp(signedApp, identity, exec);
+  verifySignedApp(signedApp, signer, exec);
   const stagedProof = verifyPluginPayload(
     signedApp,
     composition,
@@ -1049,7 +1100,7 @@ async function finalizeMacRelease({
   );
   await stapleAccepted(signedApp, appReceipt, "Staple accepted signed app", exec, wait);
   await validateAccepted(signedApp, appReceipt, "Validate stapled app notarization", exec, wait);
-  verifySignedApp(signedApp, identity, exec);
+  verifySignedApp(signedApp, signer, exec);
   // Electron Builder's ZIP predates the staple; rebuild it (and its blockmap) from the stapled app.
   fs.rmSync(zip, { force: true });
   await tools.archive("zip", zip, signedApp, {
@@ -1064,7 +1115,7 @@ async function finalizeMacRelease({
     stageRoot,
     exec,
     (app) => {
-      verifySignedApp(app, identity, exec);
+      verifySignedApp(app, signer, exec);
       verifyPluginPayload(app, composition, tools.asar, version, tools.parseImports);
     },
     productName,
@@ -1093,7 +1144,7 @@ async function finalizeMacRelease({
     stageRoot,
     exec,
     async (app) => {
-      verifySignedApp(app, identity, exec);
+      verifySignedApp(app, signer, exec);
       await validateAccepted(app, appReceipt, "Validate stapled app inside final DMG", exec, wait);
       verifyPluginPayload(app, composition, tools.asar, version, tools.parseImports);
       return verifyBoot({
@@ -1114,7 +1165,7 @@ async function finalizeMacRelease({
       label: "Extract final updater ZIP for verification",
     });
     const zipApp = path.join(zipScratch, `${productName}.app`);
-    verifySignedApp(zipApp, identity, exec);
+    verifySignedApp(zipApp, signer, exec);
     await validateAccepted(
       zipApp,
       appReceipt,
@@ -1186,6 +1237,8 @@ async function finalizeMacRelease({
 module.exports = {
   failureExitCode,
   macReleaseIdentity,
+  MAC_UPDATE_SIGNING_TEAM_IDS,
+  macUpdateRequirement,
   findKeptStage,
   getNotaryConfig,
   resolvePackagingTools,
