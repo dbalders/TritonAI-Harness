@@ -258,6 +258,9 @@ function bootMocks(
     version = "0.3.4",
     rendererUrl = "t3code://app/",
     unsafeUserData = false,
+    foreignListener = false,
+    noEndpoint = false,
+    changedRenderer = false,
     hungEvaluation = false,
     hungClose = false,
     stuckBackend = false,
@@ -280,30 +283,16 @@ function bootMocks(
     { pid: 300, ppid: 100, pgid: 100, status: "S", started: "Wed Sep 9 16:00:02 2026" },
     { pid: 900, ppid: 50, pgid: 900, status: "S", started: "Wed Sep 9 16:00:00 2026" },
   ];
-  const page = { url: () => rendererUrl, evaluate: async () => true };
-  const application = {
-    process: () => child,
-    evaluate: async (_callback, argument) => {
+  let stable = false;
+  const page = {
+    url: () => rendererUrl,
+    evaluate: async () => {
       evaluationReceipt.resolve();
-      return hungEvaluation
-        ? new Promise(() => {})
-        : argument
-          ? true
-          : {
-              version,
-              packaged: true,
-              userData: unsafeUserData
-                ? "/Users/live/Library/Application Support/tritonai-harness"
-                : path.join(
-                    launchOptions.env.HOME,
-                    "Library",
-                    "Application Support",
-                    "tritonai-harness",
-                  ),
-              windows: [{ visible: true, rendererPid: 300, url: page.url() }],
-            };
+      return hungEvaluation ? new Promise(() => {}) : { version, ready: true };
     },
-    windows: () => [page],
+  };
+  const browser = {
+    contexts: () => [{ pages: () => [page] }],
     close: async () => {
       closed = true;
       if (closeSignal) signals.emit(closeSignal);
@@ -319,17 +308,50 @@ function bootMocks(
   };
   return {
     evaluationStarted: evaluationReceipt.promise,
-    electron: {
-      launch: async (options) => {
-        launchOptions = options;
-        return application;
+    spawnApp: (executablePath, args, options) => {
+      launchOptions = { executablePath, args, ...options };
+      child.stderr = new EventEmitter();
+      child.kill = () => {};
+      queueMicrotask(() => {
+        if (noEndpoint) return;
+        child.stderr.emit("data", "DevTools listening on ws://127.0.0.1:52345/devtools/browser/ab");
+        child.stderr.emit("data", "cd-1234\n");
+      });
+      return child;
+    },
+    chromium: {
+      connectOverCDP: async (endpoint) => {
+        assert.equal(endpoint, "ws://127.0.0.1:52345/devtools/browser/abcd-1234");
+        return browser;
       },
     },
     runCommand: (command, args) => {
       if (command.endsWith("ditto")) fs.cpSync(args.at(-2), args.at(-1), { recursive: true });
-      return { stdout: command.endsWith("lsof") ? "p200\n" : "100\n" };
+      if (command.endsWith("lsof")) {
+        if (args.includes("-iTCP:52345"))
+          return { stdout: foreignListener ? "p900\n" : "p100\nf12\n" };
+        return { stdout: "p200\n" };
+      }
+      if (args.includes("pid=,command=")) {
+        const profile = path.join(
+          launchOptions.env.HOME,
+          "Library",
+          "Application Support",
+          "tritonai-harness",
+        );
+        fs.mkdirSync(profile, { recursive: true });
+        return {
+          stdout: `  ${stable && changedRenderer ? 301 : 300} Helper --type=renderer --user-data-dir=${unsafeUserData ? f.root : profile} --lang=en-US\n`,
+        };
+      }
+      return { stdout: "100\n" };
     },
-    wait: async () => {},
+    wait: async (ms) => {
+      if (ms === 5000) {
+        stable = true;
+        if (changedRenderer) processes.find((entry) => entry.pid === 300).pid = 301;
+      }
+    },
     selectPort: async () => 43123,
     assertAlive: () => {},
     fetchResponse: async (url) => {
@@ -387,6 +409,56 @@ function bootMocks(
       processes,
     }),
   };
+}
+
+test("boot the isolated package through Chromium without the Electron Node inspector", async (t) => {
+  const f = fixture(t);
+  const mock = bootMocks(f);
+  const result = await verifyPackagedBoot({
+    appPath: f.app,
+    stageRoot: f.stageRoot,
+    version: f.version,
+    env: f.env,
+    ...mock,
+  });
+  const { launchOptions, closed } = mock.getState();
+  assert.equal(launchOptions.detached, true);
+  assert(launchOptions.args.includes("--remote-debugging-port=0"));
+  assert(launchOptions.args.includes("--remote-debugging-address=127.0.0.1"));
+  assert(launchOptions.args.includes("--use-mock-keychain"));
+  assert(!launchOptions.args.some((arg) => arg.startsWith("--inspect")));
+  assert.equal(launchOptions.env.APPLE_API_KEY, undefined);
+  assert.equal(result.rendererPid, 300);
+  assert.equal(result.backendPid, 200);
+  assert.equal(closed, true);
+});
+
+for (const [name, options, failure] of [
+  ["missing Chromium endpoint", { noEndpoint: true }, /Chromium endpoint timed out/],
+  ["another process's endpoint", { foreignListener: true }, /candidate process/],
+  ["a replaced renderer", { changedRenderer: true }, /window disappeared/],
+  ["the wrong app version", { version: "0.3.5" }, /isolated candidate/],
+]) {
+  test(`boot gate rejects ${name} and cleans up the candidate`, async (t) => {
+    const f = fixture(t);
+    const mock = bootMocks(f, options);
+    await assert.rejects(
+      verifyPackagedBoot({
+        appPath: f.app,
+        stageRoot: f.stageRoot,
+        version: f.version,
+        env: f.env,
+        ...mock,
+        launchTimeoutMs: 50,
+      }),
+      failure,
+    );
+    assert(!fs.existsSync(mock.getState().launchOptions.env.HOME));
+    assert.deepEqual(
+      mock.getState().processes.map((p) => p.pid),
+      [900],
+    );
+  });
 }
 
 for (const [version, rendererUrl] of [
@@ -456,7 +528,7 @@ test("forced cleanup repeatedly freezes detached descendants born between discov
       operationTimeoutMs: 10,
       closeTimeoutMs: 10,
     }),
-    /main-process evaluation timed out/,
+    /renderer evaluation timed out/,
   );
   assert.deepEqual(mock.getState().killedGroups, [500, 400, 200, 100]);
   assert.deepEqual(
@@ -534,7 +606,7 @@ test("forced cleanup rejects reused backend PIDs and preserves unrelated process
       operationTimeoutMs: 10,
       closeTimeoutMs: 10,
     }),
-    /main-process evaluation timed out/,
+    /renderer evaluation timed out/,
   );
   assert.deepEqual(mock.getState().killedGroups, [100]);
   assert.deepEqual(
