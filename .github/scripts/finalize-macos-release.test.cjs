@@ -18,6 +18,7 @@ const {
   failureExitCode,
   MAC_UPDATE_SIGNING_TEAM_IDS,
   macUpdateRequirement,
+  resolveLegacyBridgeManifest,
 } = require("./finalize-macos-release.cjs");
 const {
   macReleaseIdentity,
@@ -982,6 +983,46 @@ test("UCSD-signed Stable finalization emits latest-ucsd-mac.yml for the release 
     /^version: 0\.3\.4\b/m,
   );
   assert.equal(fs.readFileSync(path.join(f.release, "latest-mac.yml"), "utf8"), bridgePin);
+});
+
+test("personally-signed Stable finalization also emits the committed bridge pin when present, matching asset verification", async (t) => {
+  const f = fixture(t);
+  const mock = packagingMocks(f);
+  const pinDir = path.join(f.root, ".github", "release");
+  fs.mkdirSync(pinDir, { recursive: true });
+  const bridgePin = [
+    "version: 0.3.3",
+    "files:",
+    "  - url: ../v0.3.3/TritonAI-Harness-0.3.3-arm64.zip",
+    "    sha512: bridgeZipSha512==",
+    "    size: 123456",
+    "path: ../v0.3.3/TritonAI-Harness-0.3.3-arm64.zip",
+    "sha512: bridgeZipSha512==",
+    "releaseName: v0.3.3",
+    "releaseNotes: Bridge update for UC San Diego signing transition.",
+    "",
+  ].join("\n");
+  fs.writeFileSync(path.join(pinDir, "macos-legacy-bridge-manifest.yml"), bridgePin);
+  await finalizeMacRelease({
+    harnessRoot: f.root,
+    stageRoot: f.stageRoot,
+    version: "0.3.4",
+    outputDir: f.release,
+    env: f.env,
+    platform: "darwin",
+    runCommand: mock.command,
+    packagingTools: mock.tools,
+    verifyBoot: async () => ({ healthyForMs: 5000 }),
+  });
+  assert.match(
+    fs.readFileSync(path.join(f.release, "latest-ucsd-mac.yml"), "utf8"),
+    /^version: 0\.3\.4\b/m,
+  );
+  assert.equal(fs.readFileSync(path.join(f.release, "latest-mac.yml"), "utf8"), bridgePin);
+  assert.throws(
+    () => resolveLegacyBridgeManifest(f.root, "0.3.4", "G789749RTK", ["G789749RTK"]),
+    /Remove \.github\/release\/macos-legacy-bridge-manifest\.yml/,
+  );
 });
 
 test("finalization recovers a lost stapling connection on the accepted app and DMG without re-uploading", async (t) => {

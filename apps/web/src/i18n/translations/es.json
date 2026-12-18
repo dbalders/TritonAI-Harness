@@ -13354,5 +13354,12 @@
   "27d76249d09eb69f": "Guía de revisión lista",
   "faa3bb26abb39c93": "Falló la guía de revisión",
   "b7df38b7d8792d78": "Abrir guía",
-  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión"
+  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión",
+  "8167b68bf93f3b81": "Harness no pudo verificar esta actualización, por lo que no se instaló. Haz clic para reinstalar desde el sitio de TritonAI; tus hilos y ajustes se conservan.",
+  "4bd478156b82d478": "No se pudo abrir la página de descargas de TritonAI",
+  "0fee0106ca62ae96": "Reinstalación necesaria",
+  "c1db85b395bcbdcf": "Harness no pudo verificar esta actualización, por lo que no se instaló. Tus hilos y ajustes se conservan.",
+  "c738bf390d7a5062": "Reinstalar Harness",
+  "a25ef497af7e6835": "Reinstalar",
+  "1f4e429b52dc4756": "Harness no pudo verificar esta actualización, por lo que no se instaló. Reinstala desde el sitio de TritonAI; tus hilos y ajustes se conservan."
 }

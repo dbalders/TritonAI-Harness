@@ -172,24 +172,27 @@ describe("SidebarUpdatePill update everything", () => {
 });
 
 describe("SidebarUpdatePill reinstall redirect", () => {
-  it("opens the TritonAI Harness download page when signature verification fails", async () => {
+  it("opens the TritonAI Harness download page even when other provider/machine updates exist", async () => {
     const openExternal = vi.fn(async () => true);
     const previousBridge = window.desktopBridge;
     window.desktopBridge = { openExternal } as unknown as NonNullable<Window["desktopBridge"]>;
     try {
-      setup({
-        ...nightlyUpdate([]),
-        status: "error",
-        channel: "latest",
-        currentVersion: "0.4.4",
-        availableVersion: "0.4.5",
-        downloadedVersion: null,
-        errorContext: "download",
-        canRetry: false,
-        message:
-          "Harness could not verify this update, so it was not installed. Reinstall from the TritonAI site; your threads and settings stay.",
-        reinstallRequired: { version: "0.4.5" },
-      });
+      setup(
+        {
+          ...nightlyUpdate([]),
+          status: "error",
+          channel: "latest",
+          currentVersion: "0.4.4",
+          availableVersion: "0.4.5",
+          downloadedVersion: null,
+          errorContext: "download",
+          canRetry: false,
+          message:
+            "Harness could not verify this update, so it was not installed. Reinstall from the TritonAI site; your threads and settings stay.",
+          reinstallRequired: { version: "0.4.5" },
+        },
+        { hasUpdates: true },
+      );
       await using screen = await render(<SidebarUpdatePill />);
       const button = screen.getByRole("button", { name: /could not verify this update/i });
       await userEvent.click(button);

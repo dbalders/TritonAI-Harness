@@ -204,10 +204,6 @@ async function installLocalUpdate(
 ): Promise<boolean> {
   try {
     const result = await installDesktopUpdate(bridge, expectedVersion);
-    if (!result.accepted) {
-      showDesktopUpdateDownloadedToast(bridge, result.state);
-      return false;
-    }
     if (result.state.reinstallRequired !== undefined) {
       if (reportError === toastUpdateError) {
         showDesktopUpdateReinstallToast(bridge);
@@ -222,6 +218,10 @@ async function installLocalUpdate(
             ),
         );
       }
+      return false;
+    }
+    if (!result.accepted) {
+      showDesktopUpdateDownloadedToast(bridge, result.state);
       return false;
     }
     const actionError = shouldToastDesktopUpdateActionResult(result)
@@ -285,7 +285,7 @@ function SidebarUpdateControl() {
       : null;
   const everything = useUpdateEverything(localUpdateVersion);
   const checkProviderUpdates = useCheckProviderUpdates();
-  const runsEverything = everything.hasUpdates && !isDownloading;
+  const runsEverything = everything.hasUpdates && !isDownloading && action !== "reinstall";
   const run = useUpdateEverythingRun();
   const isRunningEverything = run !== null;
   const showCheckIcon = shouldShowDesktopUpdateCheckIcon({
@@ -432,7 +432,7 @@ function SidebarUpdateControl() {
                 downloadLocalUpdate(bridge, { notifyDownloaded: false, reportError }),
             }
           : {}),
-        ...(bridge && action !== "none"
+        ...(bridge && (action === "download" || action === "install")
           ? { installLocal: (reportError) => installLocalUpdate(bridge, reportError) }
           : {}),
       }),

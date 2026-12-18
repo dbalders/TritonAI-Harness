@@ -13361,5 +13361,12 @@
   "27d76249d09eb69f": "Guia de revisão pronto",
   "faa3bb26abb39c93": "O guia de revisão falhou",
   "b7df38b7d8792d78": "Abrir guia",
-  "9e91e9a77b664e4e": "Não foi possível iniciar um guia de revisão"
+  "9e91e9a77b664e4e": "Não foi possível iniciar um guia de revisão",
+  "8167b68bf93f3b81": "O Harness não conseguiu verificar esta atualização, então ela não foi instalada. Clique para reinstalar pelo site da TritonAI; seus tópicos e configurações serão mantidos.",
+  "4bd478156b82d478": "Não foi possível abrir a página de download da TritonAI",
+  "0fee0106ca62ae96": "Reinstalação necessária",
+  "c1db85b395bcbdcf": "O Harness não conseguiu verificar esta atualização, então ela não foi instalada. Seus tópicos e configurações serão mantidos.",
+  "c738bf390d7a5062": "Reinstalar Harness",
+  "a25ef497af7e6835": "Reinstalar",
+  "1f4e429b52dc4756": "O Harness não conseguiu verificar esta atualização, então ela não foi instalada. Reinstale pelo site da TritonAI; seus tópicos e configurações serão mantidos."
 }

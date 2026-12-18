@@ -152,6 +152,42 @@ function validateLegacyBridgeManifest(raw, currentVersion) {
   return raw;
 }
 
+function resolveLegacyBridgeManifest(
+  harnessRoot,
+  currentVersion,
+  signingTeam,
+  listedTeams = MAC_UPDATE_SIGNING_TEAM_IDS,
+) {
+  const pinPath = path.join(harnessRoot, MAC_LEGACY_BRIDGE_MANIFEST_RELPATH);
+  const pinExists = fs.existsSync(pinPath);
+  const legacyTeamBridged = listedTeams.includes(MAC_LEGACY_SIGNING_TEAM_ID);
+
+  if (!legacyTeamBridged) {
+    if (pinExists) {
+      throw new Error(
+        `Remove ${MAC_LEGACY_BRIDGE_MANIFEST_RELPATH} when ${MAC_LEGACY_SIGNING_TEAM_ID} is no longer listed in MAC_UPDATE_SIGNING_TEAM_IDS.`,
+      );
+    }
+    return null;
+  }
+
+  if (!pinExists) {
+    if (signingTeam !== MAC_LEGACY_SIGNING_TEAM_ID) {
+      throw new Error(
+        `Signing Stable with a new team while ${MAC_LEGACY_SIGNING_TEAM_ID} is bridged requires ${MAC_LEGACY_BRIDGE_MANIFEST_RELPATH}. Commit the shipped personally-signed bridge manifest before flipping Stable signing.`,
+      );
+    }
+    return null;
+  }
+
+  if (!fs.lstatSync(pinPath).isFile()) {
+    throw new Error(`${MAC_LEGACY_BRIDGE_MANIFEST_RELPATH} must be a regular file.`);
+  }
+  // Match verify-desktop-assets.ts: whenever the committed bridge pin is present, emit it to
+  // latest-mac.yml regardless of whether secrets have rotated yet.
+  return validateLegacyBridgeManifest(fs.readFileSync(pinPath, "utf8"), currentVersion);
+}
+
 function readLegacyBridgeManifest(harnessRoot, currentVersion) {
   const pinPath = path.join(harnessRoot, MAC_LEGACY_BRIDGE_MANIFEST_RELPATH);
   if (!fs.existsSync(pinPath) || !fs.lstatSync(pinPath).isFile()) {
@@ -1096,13 +1132,10 @@ async function finalizeMacRelease({
   ).trim();
   if (!identity) throw new Error("DEVELOPER_ID_APPLICATION must pin the signing identity.");
   const signingTeam = assertListedSigningTeam(identity);
-  // Fail before signing/notarizing if a UCSD-signed Stable release lacks the pinned bridge manifest.
-  const legacyBridgeManifest =
-    !nightly &&
-    signingTeam !== MAC_LEGACY_SIGNING_TEAM_ID &&
-    MAC_UPDATE_SIGNING_TEAM_IDS.includes(MAC_LEGACY_SIGNING_TEAM_ID)
-      ? readLegacyBridgeManifest(harnessRoot, version)
-      : null;
+  // Fail before signing/notarizing if the committed bridge pin state disagrees with the release.
+  const legacyBridgeManifest = nightly
+    ? null
+    : resolveLegacyBridgeManifest(harnessRoot, version, signingTeam);
   const notary = getNotaryConfig(env, configPath);
   const output = path.resolve(
     outputDir || env.T3CODE_DESKTOP_OUTPUT_DIR || path.join(harnessRoot, "release"),
@@ -1350,6 +1383,7 @@ module.exports = {
   MAC_UPDATE_SIGNING_TEAM_IDS,
   macUpdateRequirement,
   validateLegacyBridgeManifest,
+  resolveLegacyBridgeManifest,
   readLegacyBridgeManifest,
   findKeptStage,
   getNotaryConfig,
