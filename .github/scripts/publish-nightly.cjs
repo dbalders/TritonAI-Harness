@@ -60,7 +60,7 @@ module.exports = async function publishNightly({ github, context }) {
     draft: true,
     prerelease: true,
     make_latest: "false",
-    body: `This is an opt-in nightly testing prerelease.\n\n${notes.body}\n\n## Platform notes\n\nmacOS: available for Apple Silicon Macs.\nWindows: available for x64 PCs.${windows.signingMode === "unsigned" ? " The Windows installer is unsigned, so Microsoft Defender SmartScreen may show a warning." : ""}\n\nSource commit: ${sha}\nPlugins commit: ${pluginsCommit}`,
+    body: `This is an opt-in nightly testing prerelease.\n\n${notes.body}\n\n## Platform notes\n\nmacOS: available for Apple Silicon Macs.\nWindows: available for x64 PCs.${windows.signingMode === "unsigned" ? " The Windows installer is unsigned, so Microsoft Defender SmartScreen may show a warning." : ""}\nLinux: x64 AppImage and Debian package. Install Codex separately.\n\nSource commit: ${sha}\nPlugins commit: ${pluginsCommit}`,
   });
   const expectedAssets = new Map();
   for (const name of files) {

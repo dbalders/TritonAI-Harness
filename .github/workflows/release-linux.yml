@@ -1,0 +1,84 @@
+name: Package Linux desktop
+on:
+  workflow_call:
+    inputs:
+      ref:
+        required: true
+        type: string
+      version:
+        required: true
+        type: string
+      nightly:
+        required: true
+        type: boolean
+    secrets:
+      plugin_configuration:
+        required: true
+      api_base_url:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      RELEASE_VERSION: ${{ inputs.version }}
+      TRITONAI_PLUGIN_COMPOSITION_SOURCE: ${{ github.workspace }}/.release-input/plugins
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: false
+      - run: vp install --frozen-lockfile --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/scripts...
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+      - name: Install Linux build and launch dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsecret-1-dev pkg-config build-essential imagemagick xvfb dbus-x11 gnome-keyring
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: managed-plugin-composition
+          path: .release-input/plugins
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: managed-plugin-validation-receipt
+          path: .release-input
+      - name: Select the validated Stable plugin configuration
+        if: ${{ !inputs.nightly }}
+        env:
+          SHARED_PLUGIN_CONFIGURATION_JSON: ${{ secrets.plugin_configuration }}
+        run: node .github/scripts/select-stable-plugin-configuration.cjs
+      - run: node scripts/update-release-package-versions.ts "$RELEASE_VERSION"
+      - name: Build Linux x64 desktop packages
+        env:
+          TRITONAI_PLUGIN_CONFIGURATION_JSON: ${{ inputs.nightly && secrets.plugin_configuration || env.TRITONAI_PLUGIN_CONFIGURATION_JSON }}
+          UCSD_AI_BASE_URL: ${{ secrets.api_base_url }}
+          T3CODE_CLERK_PASSKEY_RP_DOMAINS: ${{ vars.CLERK_PASSKEY_RP_DOMAINS }}
+        run: |
+          node scripts/build-desktop-artifact.ts --platform linux --target AppImage --arch x64 \
+            --build-version "$RELEASE_VERSION" --plugin-configuration-prevalidated \
+            --plugin-validation-receipt .release-input/managed-plugin-validation-receipt.json
+      - name: Open both packages and verify the loaded plugins
+        run: node scripts/verify-linux-packages.ts "$RELEASE_VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-linux-x64
+          path: |
+            release/*.AppImage
+            release/*.deb
+            release/*-linux.yml
+            release/tritonai-plugin-composition-linux-x64.json
+          if-no-files-found: error
+          retention-days: 3

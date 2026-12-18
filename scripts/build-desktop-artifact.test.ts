@@ -2114,10 +2114,10 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
 
   // regression: #155 fix(release): require packaged updater config
   it.effect(
-    "fails before macOS and Windows packaging when updater publishing is unconfigured",
+    "fails before macOS, Windows and Linux packaging when updater publishing is unconfigured",
     () =>
       Effect.gen(function* () {
-        for (const platform of ["mac", "win"] as const) {
+        for (const platform of ["mac", "win", "linux"] as const) {
           const error = yield* assertDesktopUpdatePublishConfiguration({
             platform,
             updateChannel: "latest",

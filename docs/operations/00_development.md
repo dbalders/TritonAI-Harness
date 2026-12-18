@@ -91,13 +91,15 @@ Manual dispatch still accepts a package and optional test files for broader inve
 
 ## Desktop artifacts
 
-Unsigned local builds write to `release/`:
+Unsigned local builds write to `release/`. Both Linux examples use `--mock-updates` and write to
+`release-mock/`. The x64 command builds an AppImage and a Debian package. Release jobs use
+`GITHUB_REPOSITORY` for the update feed.
 
 ```sh
 vp run dist:desktop:dmg
-vp run dist:desktop:linux
+vp run dist:desktop:linux --mock-updates
 vp run dist:desktop:win
-# Linux ARM64: vp run dist:desktop:artifact --platform linux --target AppImage --arch arm64
+# Linux ARM64: vp run dist:desktop:artifact --platform linux --target AppImage --arch arm64 --mock-updates
 ```
 
 Run `vp run dist:desktop:artifact --help` for `--arch`, `--signed`, and `--keep-stage`.
@@ -114,7 +116,7 @@ sudo apt-get install build-essential libsecret-1-dev pkg-config imagemagick libg
 sudo dnf install gcc gcc-c++ make libsecret-devel pkgconf-pkg-config ImageMagick gtk3 nss alsa-lib mesa-libgbm
 
 # Arch
-sudo pacman -S base-devel libsecret pkgconf imagemagick gtk3 nss alsa-lib mesa
+sudo pacman -S base-devel libsecret pkgconf imagemagick gtk3 nss alsa-lib mesa libxcrypt-compat
 ```
 
 ### macOS DMG prerequisites

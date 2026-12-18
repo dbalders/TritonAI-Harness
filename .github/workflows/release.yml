@@ -623,6 +623,17 @@ jobs:
           path: release-publish/*
           if-no-files-found: error
 
+  linux:
+    needs: [preflight, validate_managed_plugins]
+    uses: ./.github/workflows/release-linux.yml
+    with:
+      ref: ${{ needs.preflight.outputs.ref }}
+      version: ${{ needs.preflight.outputs.version }}
+      nightly: false
+    secrets:
+      plugin_configuration: ${{ secrets.RELEASE_PLUGIN_CONFIGURATION_JSON }}
+      api_base_url: ${{ secrets.NIGHTLY_UCSD_AI_BASE_URL }}
+
   mac:
     name: Build signed macOS release
     needs:
@@ -750,8 +761,8 @@ jobs:
     outputs:
       source_sha: ${{ steps.verify_release_source.outputs.sha }}
     name: Prepare controlled GitHub Release
-    needs: [preflight, build, mac]
-    if: ${{ !failure() && !cancelled() && needs.preflight.result == 'success' && needs.build.result == 'success' && needs.mac.result == 'success' }}
+    needs: [preflight, build, mac, linux]
+    if: ${{ !failure() && !cancelled() && needs.preflight.result == 'success' && needs.build.result == 'success' && needs.mac.result == 'success' && needs.linux.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -847,6 +858,8 @@ jobs:
             "release-assets/*.dmg"
             "release-assets/*.zip"
             "release-assets/*.exe"
+            "release-assets/*.AppImage"
+            "release-assets/*.deb"
             "release-assets/*.blockmap"
             "release-assets/*.yml"
             "release-assets/tritonai-plugin-composition-*.json"

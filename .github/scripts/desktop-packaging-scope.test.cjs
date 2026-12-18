@@ -15,6 +15,7 @@ test("native packaging runs for transitive inputs and unknown diffs, and skips u
     "pnpm-lock.yaml",
     ".pnpmfile.cjs",
     ".github/workflows/ci.yml",
+    ".github/workflows/release-linux.yml",
     ".github/fixtures/packaging-plugin-configuration.json",
   ]) {
     assert.equal(

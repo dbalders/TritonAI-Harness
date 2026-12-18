@@ -318,7 +318,7 @@ export class PackagedDesktopUpdateConfigMissingError extends Schema.TaggedError<
   "PackagedDesktopUpdateConfigMissingError",
   {
     configPath: Schema.String,
-    platform: Schema.Literals(["mac", "win"]),
+    platform: BuildPlatform,
     arch: BuildArch,
   },
 ) {
@@ -330,7 +330,7 @@ export class PackagedDesktopUpdateConfigMissingError extends Schema.TaggedError<
 export class DesktopUpdatePublishConfigurationMissingError extends Schema.TaggedError<DesktopUpdatePublishConfigurationMissingError>()(
   "DesktopUpdatePublishConfigurationMissingError",
   {
-    platform: Schema.Literals(["mac", "win"]),
+    platform: BuildPlatform,
     updateChannel: Schema.Literals(["latest", "nightly"]),
   },
 ) {
@@ -408,7 +408,6 @@ const ManagedPluginCompositionBuildFailure = Schema.Literals([
   "invalid-composition",
   "invalid-configuration",
   "skip-build",
-  "unsupported-platform",
 ]);
 
 export class ManagedPluginCompositionBuildError extends Schema.TaggedError<ManagedPluginCompositionBuildError>()(
@@ -613,7 +612,7 @@ export class LinuxDesktopBuildPrerequisitesMissingError extends Schema.TaggedErr
         : []),
       "",
       "For other distributions, see docs/operations/00_development.md#linux-appimage-prerequisites.",
-      "Then rerun `vp run dist:desktop:linux`.",
+      "Then rerun your original build command with the same flags.",
     ].join("\n");
   }
 }
@@ -1458,7 +1457,7 @@ export const MAC_FILE_EXCLUSIONS = [
 // Harness-owned Effect peer is linked from app.asar.unpacked because a filesystem symlink cannot
 // traverse Electron's virtual asar filesystem. Keep the full dependency tree available beside
 // Effect so its own runtime imports resolve from that real filesystem location.
-export const MAC_ASAR_UNPACK = ["**/node_modules/**"] as const;
+export const POSIX_ASAR_UNPACK = ["**/node_modules/**"] as const;
 // Linux builds node-pty from source, so every prebuild in the package is for
 // another platform (58 MB of it Windows debug symbols).
 export const LINUX_FILE_EXCLUSIONS = [
@@ -2244,11 +2243,7 @@ export const assertPackagedDesktopUpdateConfig = Effect.fn("assertPackagedDeskto
     readonly productName: string;
     readonly version?: string;
   }) {
-    if (
-      input.platform === "linux" ||
-      (input.version !== undefined && isDesktopPreviewVersion(input.version))
-    )
-      return;
+    if (input.version !== undefined && isDesktopPreviewVersion(input.version)) return;
 
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -3797,11 +3792,7 @@ export const assertDesktopUpdatePublishConfiguration = Effect.fn(
   readonly mockUpdates: boolean;
   readonly version?: string;
 }) {
-  if (
-    input.platform === "linux" ||
-    input.mockUpdates ||
-    (input.version !== undefined && isDesktopPreviewVersion(input.version))
-  )
+  if (input.mockUpdates || (input.version !== undefined && isDesktopPreviewVersion(input.version)))
     return;
   if (yield* resolveGitHubPublishConfig(input.updateChannel)) return;
 
@@ -3940,16 +3931,11 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     directories: {
       buildResources: "apps/desktop/resources",
     },
-    // macOS plugin snapshots link to the unpacked dependency tree. Windows keeps the
+    // macOS and Linux plugin snapshots link to the unpacked dependency tree. Windows keeps the
     // server in its own archive and disables smart unpack to limit loose installer files.
     ...(platform === "win"
       ? { asar: { smartUnpack: false }, asarUnpack: [WINDOWS_NATIVE_ASAR_UNPACK_GLOB] }
-      : {
-          asarUnpack:
-            platform === "mac"
-              ? [...MAC_ASAR_UNPACK]
-              : ["**/node_modules/@transcribe-cpp/**/*.{dylib,so,so.*}"],
-        }),
+      : { asarUnpack: [...POSIX_ASAR_UNPACK] }),
     extraResources: [
       ...DESKTOP_EXTRA_RESOURCES,
       ...(platform === "linux" ? LINUX_CAPTURE_EXTRA_RESOURCES : []),
@@ -4073,7 +4059,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       icon: "icons",
       category: "Development",
       synopsis: "Desktop GUI for coding agents",
-      maintainer: "T3 Tools <hello@t3.codes>",
+      maintainer: "UC San Diego <dbalders@users.noreply.github.com>",
       protocols: [
         {
           name: TRITONAI_APP_BASE_NAME,
@@ -4100,8 +4086,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     buildConfig.deb = {
       // FPM runs outside the staged app directory, so source paths must be absolute.
       fpm: [
-        `${path.join(repoRoot, "apps/desktop/resources/linux/com.t3tools.t3code.metainfo.xml")}=/usr/share/metainfo/com.t3tools.t3code.metainfo.xml`,
-        `${path.join(repoRoot, "LICENSE")}=/usr/share/doc/t3code/copyright`,
+        `${path.join(repoRoot, "LICENSE")}=/usr/share/doc/${resolveTritonAiDesktopIdentity(version).packageName}/copyright`,
       ],
       // Debian 13 and Ubuntu 24.04 use 64-bit-time names; retain old-name fallbacks.
       depends: [
@@ -5088,12 +5073,6 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
       cause: "Managed production plugins cannot be composed with --skip-build.",
     });
   }
-  if (configuredPluginSource && options.platform !== "mac" && options.platform !== "win") {
-    return yield* new ManagedPluginCompositionBuildError({
-      failure: "unsupported-platform",
-      cause: `Managed production plugins are unsupported for ${options.platform}.`,
-    });
-  }
   const pluginSnapshotRoot = path.join(stageRoot, "plugin-composition-input");
   const pluginBuildInput: {
     readonly composition: ManagedPluginComposition;
@@ -5738,16 +5717,16 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     });
   }
 
-  const proofPlatform =
-    options.platform === "mac" || options.platform === "win" ? options.platform : null;
-  const compositionOutputPath = proofPlatform
-    ? path.join(options.outputDir, managedPluginProofFileName(proofPlatform, options.arch))
-    : null;
-  const compositionInputPath = proofPlatform
-    ? path.join(options.outputDir, managedPluginProofInputFileName(proofPlatform, options.arch))
-    : null;
-  if (compositionOutputPath) yield* fs.remove(compositionOutputPath, { force: true });
-  if (compositionInputPath) yield* fs.remove(compositionInputPath, { force: true });
+  const compositionOutputPath = path.join(
+    options.outputDir,
+    managedPluginProofFileName(options.platform, options.arch),
+  );
+  const compositionInputPath = path.join(
+    options.outputDir,
+    managedPluginProofInputFileName(options.platform, options.arch),
+  );
+  yield* fs.remove(compositionOutputPath, { force: true });
+  yield* fs.remove(compositionInputPath, { force: true });
 
   const copiedArtifacts = yield* copyDesktopBuildArtifacts(
     stageDistDir,
@@ -5807,9 +5786,6 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
   }
 
   if (pluginComposition) {
-    if (!compositionInputPath) {
-      throw new Error("Managed plugin composition has no supported platform proof target.");
-    }
     const compositionJson = yield* encodeJsonString(pluginComposition);
     yield* fs.writeFileString(compositionInputPath, `${compositionJson}\n`);
   }

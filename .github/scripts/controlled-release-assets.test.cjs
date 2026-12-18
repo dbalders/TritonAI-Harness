@@ -90,11 +90,12 @@ function fixture(t) {
   const version = "0.3.4";
   const mac = `TritonAI-Harness-${version}-arm64`,
     win = `TritonAI-Harness-${version}-x64`;
+  const linux = [`TritonAI-Harness-${version}-amd64.deb`, "TritonAI-Harness-x86_64.AppImage"];
   const artifacts = {};
-  for (const name of [`${mac}.zip`, `${mac}.dmg`, `${win}.exe`]) {
+  for (const name of [`${mac}.zip`, `${mac}.dmg`, `${win}.exe`, ...linux]) {
     const bytes = Buffer.from(name);
     fs.writeFileSync(path.join(root, name), bytes);
-    fs.writeFileSync(path.join(root, `${name}.blockmap`), "blockmap");
+    if (!linux.includes(name)) fs.writeFileSync(path.join(root, `${name}.blockmap`), "blockmap");
     artifacts[name] = {
       fileName: name,
       size: bytes.length,
@@ -104,6 +105,7 @@ function fixture(t) {
   const save = (name, value) => fs.writeFileSync(path.join(root, name), JSON.stringify(value));
   for (const [name, names] of [
     ["latest-mac.yml", [`${mac}.zip`, `${mac}.dmg`]],
+    ["latest-linux.yml", linux],
     ["latest.yml", [`${win}.exe`]],
   ])
     save(name, {
@@ -113,6 +115,10 @@ function fixture(t) {
       sha512: artifacts[names[0]].sha512,
     });
   const composition = { kind: "tritonai-harness-plugin-composition", packages: [{ id: "github" }] };
+  save("tritonai-plugin-composition-linux-x64.json", {
+    ...composition,
+    artifacts: linux.map((name) => artifacts[name]),
+  });
   for (const [platform, name] of [
     ["mac-arm64", `${mac}.dmg`],
     ["win-x64", `${win}.exe`],
@@ -125,33 +131,55 @@ function fixture(t) {
 }
 
 // regression: #236 fix(desktop): harden macOS updates and release validation
-test("accepts complete Stable assets but blocks a corrupt updater ZIP", (t) => {
+test("accepts complete Stable assets but blocks a corrupt updater ZIP", async (t) => {
   const f = fixture(t);
-  assert.equal(verifyControlledReleaseAssets(f.root, f.version), path.join(f.root, `${f.mac}.zip`));
+  assert.equal(
+    await verifyControlledReleaseAssets(f.root, f.version),
+    path.join(f.root, `${f.mac}.zip`),
+  );
   fs.appendFileSync(path.join(f.root, `${f.mac}.zip`), "corrupt");
-  assert.throws(() => verifyControlledReleaseAssets(f.root, f.version), /size differs/);
+  await assert.rejects(() => verifyControlledReleaseAssets(f.root, f.version), /size differs/);
 });
 // regression: #236 fix(desktop): harden macOS updates and release validation
-test("blocks missing platform assets", (t) => {
+test("blocks corrupt or missing platform assets", async (t) => {
   const f = fixture(t);
+  const image = path.join(f.root, "TritonAI-Harness-x86_64.AppImage");
+  const bytes = fs.readFileSync(image);
+  fs.writeFileSync(image, Buffer.alloc(bytes.length));
+  await assert.rejects(() => verifyControlledReleaseAssets(f.root, f.version), /checksum differs/);
+  fs.writeFileSync(image, bytes);
   fs.unlinkSync(path.join(f.root, `${f.win}.exe`));
-  assert.throws(() => verifyControlledReleaseAssets(f.root, f.version));
+  await assert.rejects(() => verifyControlledReleaseAssets(f.root, f.version));
 });
+test(
+  "rejects a symlink in place of a release file",
+  { skip: os.platform() === "win32" },
+  async (t) => {
+    const f = fixture(t);
+    const name = path.join(f.root, `${f.mac}.zip.blockmap`);
+    fs.unlinkSync(name);
+    fs.symlinkSync(`${f.mac}.dmg.blockmap`, name);
+    await assert.rejects(verifyControlledReleaseAssets(f.root, f.version), /regular release asset/);
+  },
+);
 for (const staleAsset of [
   "nightly-mac.yml",
   "TritonAI-Harness-0.3.3-x64.exe",
   "unexpected-build-output.json",
 ]) {
-  test(`blocks an additional draft asset: ${staleAsset}`, (t) => {
+  test(`blocks an additional draft asset: ${staleAsset}`, async (t) => {
     const f = fixture(t);
     fs.writeFileSync(path.join(f.root, staleAsset), "stale draft content");
-    assert.throws(() => verifyControlledReleaseAssets(f.root, f.version), /exact expected set/);
+    await assert.rejects(
+      () => verifyControlledReleaseAssets(f.root, f.version),
+      /exact expected set/,
+    );
   });
 }
 // regression: #236 fix(desktop): harden macOS updates and release validation
-test("blocks a feed pointing at another version or the Nightly track", (t) => {
+test("blocks a feed pointing at another version or the Nightly track", async (t) => {
   const f = fixture(t);
-  assert.throws(
+  await assert.rejects(
     () => verifyControlledReleaseAssets(f.root, "0.3.4-nightly.20260916.1"),
     /Nightly releases/,
   );
@@ -159,7 +187,7 @@ test("blocks a feed pointing at another version or the Nightly track", (t) => {
   const manifest = JSON.parse(fs.readFileSync(file));
   manifest.version = "0.3.3";
   f.save("latest-mac.yml", manifest);
-  assert.throws(() => verifyControlledReleaseAssets(f.root, f.version), /wrong version/);
+  await assert.rejects(() => verifyControlledReleaseAssets(f.root, f.version), /wrong version/);
 });
 
 // regression: #260 fix(release): leave controlled builds as drafts by default

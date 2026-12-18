@@ -17,9 +17,13 @@
 - `vp run dist:desktop:artifact -- --platform <mac|linux|win> --target <target> --arch <arch>` — Builds a desktop artifact for a specific platform/target/arch.
 - `vp run dist:desktop:dmg` — Builds a shareable macOS `.dmg` into `./release`.
 - `vp run dist:desktop:dmg:x64` — Builds an Intel macOS `.dmg`.
-- `vp run dist:desktop:linux` — Builds a Linux AppImage into `./release`.
+- `vp run dist:desktop:linux --mock-updates` — Builds an x64 AppImage and Debian package in
+  `./release-mock/` for local testing. For Stable or Nightly builds, omit `--mock-updates` and set
+  `T3CODE_DESKTOP_UPDATE_REPOSITORY=owner/repo` or `GITHUB_REPOSITORY` to configure the update feed.
+  Those builds default to `./release/`.
 - `vp run dist:desktop:win` — Builds a Windows NSIS installer into `./release`.
-- `vp run dist:desktop:plugins:finalize -- --platform <mac|win> --arch <arch> --artifact <path> --output-dir release` — Binds a staged managed-plugin composition to final signed artifact bytes.
+- `vp run dist:desktop:plugins:finalize -- --platform <mac|win|linux> --arch <arch> --artifact <path> --output-dir release` — Binds a staged managed-plugin composition to the final packages.
+  For Linux x64, pass the `.deb` path and keep the matching AppImage beside it. The proof covers both files.
 - `node scripts/validate-managed-plugin-configuration.ts --receipt <path>` — Executes pinned provider
   configuration validation and writes a receipt binding the composition and exact configuration.
   Release automation runs this only in its dedicated credential-free job. The internal
