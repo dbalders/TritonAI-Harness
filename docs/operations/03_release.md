@@ -77,7 +77,7 @@ The workflow runs for:
 - a manual dispatch with an explicit version.
 
 It requires a controlled GitHub release for the exact tag to exist as an unpublished draft. The
-draft remains unpublished after all automated Harness checks, Mac and Windows packaging, signing
+draft remains unpublished after all automated Harness checks, desktop packaging, signing
 verification, composition, and asset validation succeed. Tag pushes always leave a draft. Manual
 runs default to `publish=false`; only an explicit `publish=true` publishes after validation.
 
@@ -109,6 +109,10 @@ version and produces stable app identity and update manifests. Stable reads the
 `NIGHTLY_PLUGIN_CONFIGURATION_JSON`. Each configuration's keys must exactly match its own
 reviewed catalog, so changing the stable composition does not replace nightly's configuration. The
 separate `nightly.yml` workflow cannot publish a stable release or update stable version metadata.
+
+GitHub Actions retains the Linux build for three days. If it expires before the Stable draft
+has all its assets, rerun the build and verification jobs from the same tagged commit. Retest
+the complete draft before publishing. Packages already attached to the draft remain available.
 
 ## Packaging invariants
 
