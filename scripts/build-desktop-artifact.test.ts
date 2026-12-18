@@ -92,6 +92,7 @@ import {
   LinuxPackagedAppMissingError,
   MacPackagedAppMissingError,
   stageBrowserSecret,
+  stageExtractedCuaDriver,
   validateLinuxPackagedPayload,
   validateMacPackagedPayload,
   validateWindowsPackagedPayload,
@@ -2160,11 +2161,11 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       { name: "plain", version: "1.0.0" },
       {
         name: "@trycua/cua-driver-darwin-arm64",
-        version: "0.19.3",
+        version: "0.76.7",
         os: ["darwin"],
         cpu: ["arm64"],
       },
-      { name: "@trycua/cua-driver-darwin-x64", version: "0.19.3", os: ["darwin"], cpu: ["x64"] },
+      { name: "@trycua/cua-driver-darwin-x64", version: "0.76.7", os: ["darwin"], cpu: ["x64"] },
       { name: "@napi-rs/keyring-win32-x64-msvc", version: "1.3.0", os: ["win32"], cpu: ["x64"] },
       { name: "@cursor/sdk-linux-arm64", version: "1.0.35", os: ["linux"], cpu: ["arm64"] },
       { name: "not-windows", version: "1.0.0", os: ["!win32"] },
@@ -2176,7 +2177,7 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       [
         "@cursor/sdk-linux-arm64@1.0.35",
         "@napi-rs/keyring-win32-x64-msvc@1.3.0",
-        "@trycua/cua-driver-darwin-x64@0.19.3",
+        "@trycua/cua-driver-darwin-x64@0.76.7",
         "not-darwin@1.0.0",
       ],
     );
@@ -2834,7 +2835,7 @@ it("keeps hardened-runtime audio capabilities aligned for the main app and helpe
   assert.include(inheritedEntitlements, "com.apple.security.device.camera");
 });
 
-it.effect("extracts a deflated Windows helper archive without stalling", () =>
+it.effect("extracts and stages the Windows Cua executable byte-for-byte", () =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -2880,6 +2881,11 @@ it.effect("extracts a deflated Windows helper archive without stalling", () =>
           cause,
         }),
     });
-    assert.deepEqual(yield* fs.readFile(path.join(destination, "cua-driver.exe")), payload);
+    const resources = path.join(root, "resources");
+    yield* stageExtractedCuaDriver(path.join(destination, "cua-driver.exe"), resources, "win");
+    assert.deepEqual(
+      yield* fs.readFile(path.join(resources, "cua-driver", "cua-driver.exe")),
+      payload,
+    );
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

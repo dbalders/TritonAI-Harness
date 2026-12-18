@@ -22,6 +22,13 @@ export const CUA_DRIVER_POLICY = {
   telemetry_enabled: false,
   update_check_enabled: false,
 } as const;
+// The SDK inherits allowlisted environment overrides ahead of persisted config.
+const driverEnvironment = (home: string) => ({
+  HOME: home,
+  CUA_DRIVER_RS_TELEMETRY_ENABLED: "false",
+  CUA_DRIVER_RS_UPDATE_CHECK: "false",
+});
+
 export const CuaDriverPolicy = Schema.Struct({
   telemetry_enabled: Schema.Boolean,
   update_check_enabled: Schema.Boolean,
@@ -70,12 +77,12 @@ export function createCuaDriverHostOptions(
     binaryPath: input.binaryPath,
     hostBundleId: input.hostBundleId,
     permissionMode: embedded.EmbeddedPermissionMode.Standard,
-    approveSessionPolicy: false,
+    approveCapabilityManifest: false,
+    approveSessionPolicy: false, // Deprecated alias still required by the generated SDK.
     dangerouslyBypassApprovals: false,
-    // Embedded mode reserves driver-control environment variables, including
-    // the telemetry and update-check flags. HOME is SDK-allowlisted, so point
-    // the driver at the app-owned policy prepared below instead.
-    environment: [{ name: "HOME", value: input.driverHomeDirectory }],
+    environment: Object.entries(driverEnvironment(input.driverHomeDirectory)).map(
+      ([name, value]) => ({ name, value }),
+    ),
     inheritStderr: input.inheritStderr,
   });
 }
@@ -289,7 +296,7 @@ const make = Effect.gen(function* () {
         args: [...mcp.args],
         environment: {
           ...Object.fromEntries(mcp.environment.map(({ name, value }) => [name, value])),
-          HOME: driverHomeDirectory,
+          ...driverEnvironment(driverHomeDirectory),
         },
       };
     }),
