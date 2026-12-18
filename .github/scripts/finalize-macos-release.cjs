@@ -10,7 +10,7 @@ const path = require("node:path");
 const os = require("node:os");
 const crypto = require("node:crypto");
 const { createRequire } = require("node:module");
-const { spawnSync } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 const { isDeepStrictEqual } = require("node:util");
 const net = require("node:net");
 const { verifyPluginArchive } = require("./managed-plugins/verify-plugin-archive.cjs");
@@ -133,7 +133,7 @@ function resolvePackagingTools(harnessRoot) {
     buildBlockMap: libraryRequire("./out/targets/blockmap/blockmap.js").buildBlockMap,
     // The same 7za archiver Electron Builder used for the original updater ZIP.
     archive: libraryRequire("./out/targets/archive.js").archive,
-    electron: desktopRequire("playwright-core")._electron,
+    chromium: desktopRequire("playwright-core").chromium,
   };
 }
 
@@ -406,11 +406,11 @@ function ownsProcess(pid, ancestor, runCommand) {
   return false;
 }
 
-function availablePort() {
+function availablePort(requestedPort = 0) {
   return new Promise((resolve, reject) => {
     const server = net.createServer();
     server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
+    server.listen(requestedPort, "127.0.0.1", () => {
       const port = server.address().port;
       server.close((error) => (error ? reject(error) : resolve(port)));
     });
@@ -568,7 +568,106 @@ function trackBootProcesses(child, readSnapshot, signalGroup, receipt, freezeTim
   return tracker;
 }
 
-async function closeBootApplication(application, tracker, milliseconds) {
+function listenerPids(port, runCommand) {
+  const output = runCommand("/usr/sbin/lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-Fp"], {
+    capture: true,
+    timeout: 2000,
+    label: "Verify candidate listener",
+  }).stdout;
+  return [...new Set([...output.matchAll(/^p(\d+)$/gm)].map((match) => Number(match[1])))];
+}
+
+// Packaged Electron disables the Node inspector. Only attach to the loopback
+// Chromium endpoint announced by this launch, after checking its listener.
+async function bootEndpoint(child, runCommand, timeout) {
+  const endpoint = Promise.withResolvers();
+  let pending = "";
+  const onData = (chunk) => {
+    pending += chunk.toString();
+    const match =
+      /^DevTools listening on (ws:\/\/127\.0\.0\.1:(\d+)\/devtools\/browser\/[\da-f-]+)\r?\n/m.exec(
+        pending,
+      );
+    if (match) endpoint.resolve({ url: match[1], port: match[2] });
+    pending = pending.slice(-512);
+  };
+  const failed = () =>
+    endpoint.reject(new Error("Packaged Harness exited before Chromium opened."));
+  child.stderr.on("data", onData);
+  child.once("exit", failed);
+  child.once("error", failed);
+  try {
+    const { url, port } = await bounded(endpoint.promise, timeout, "Chromium endpoint");
+    const owners = listenerPids(port, runCommand);
+    if (owners.length !== 1 || owners[0] !== child.pid)
+      throw new Error("Chromium listener does not belong to the candidate process.");
+    return url;
+  } finally {
+    child.stderr.off("data", onData);
+    child.off("exit", failed);
+    child.off("error", failed);
+  }
+}
+
+// During splash handoff more than one renderer can exist. Only accept a
+// single owned renderer and its actual Electron profile, not the switch
+// passed to the parent (Harness can override that path on startup).
+function bootRendererPid(owned, parentPid, home, runCommand) {
+  const children = owned.filter((p) => p.ppid === parentPid).map((p) => p.pid);
+  if (!children.length) return;
+  const output = runCommand("/bin/ps", ["-ww", "-p", children.join(","), "-o", "pid=,command="], {
+    capture: true,
+    timeout: 2000,
+    label: "Verify candidate renderer and profile",
+  }).stdout;
+  const renderers = output.split("\n").filter((line) => line.includes(" --type=renderer "));
+  if (renderers.length !== 1) return;
+  const pid = Number(renderers[0].trim().split(/\s/, 1)[0]);
+  const profile = / --user-data-dir=(.+?)(?= --|$)/.exec(renderers[0])?.[1];
+  if (
+    !children.includes(pid) ||
+    !profile ||
+    !fs.realpathSync(profile).startsWith(fs.realpathSync(home) + path.sep)
+  )
+    throw new Error("Packaged Harness did not use the isolated candidate profile.");
+  return pid;
+}
+
+// Harness disables background throttling, so a hidden BrowserWindow can
+// report a visible document. Ask WindowServer about this process only.
+// This uses window metadata, without screen capture or UI automation.
+function visibleWindowId(pid, runCommand) {
+  const script = `function run([pid]) {
+    ObjC.import("CoreGraphics");
+    const windows = $.CGWindowListCopyWindowInfo(
+      $.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, $.kCGNullWindowID);
+    return JSON.stringify(ObjC.deepUnwrap(ObjC.castRefToObject(windows))
+      .filter(w => w.kCGWindowOwnerPID === Number(pid) && w.kCGWindowLayer === 0 &&
+        w.kCGWindowIsOnscreen && w.kCGWindowAlpha > 0 &&
+        w.kCGWindowBounds.Width > 0 && w.kCGWindowBounds.Height > 0)
+      .map(w => w.kCGWindowNumber));
+  }`;
+  const windows = JSON.parse(
+    runCommand("/usr/bin/osascript", ["-l", "JavaScript", "-e", script, String(pid)], {
+      capture: true,
+      timeout: 5000,
+      label: "Verify on-screen candidate window",
+    }).stdout,
+  );
+  return windows.length === 1 && windows[0];
+}
+
+async function readWindow(page) {
+  return page.evaluate(async () => ({
+    ready:
+      document.visibilityState === "visible" &&
+      document.readyState === "complete" &&
+      Boolean(document.body?.innerText.trim()),
+    version: (await window.desktopBridge.getUpdateState()).currentVersion,
+  }));
+}
+
+async function closeBootApplication(child, browser, tracker, milliseconds) {
   let ownershipError;
   try {
     tracker.capture();
@@ -576,7 +675,11 @@ async function closeBootApplication(application, tracker, milliseconds) {
     ownershipError = error;
   }
   try {
-    await bounded(application.close(), milliseconds, "Packaged Harness shutdown");
+    if (browser) await bounded(browser.close(), milliseconds, "Packaged Harness shutdown");
+    if (child.exitCode === null && child.signalCode === null) {
+      const exited = new Promise((resolve) => child.once("exit", resolve));
+      if (child.kill("SIGTERM")) await bounded(exited, milliseconds, "Packaged Harness exit");
+    }
   } finally {
     tracker.forceStop();
     await tracker.waitForExit(milliseconds);
@@ -588,7 +691,9 @@ async function verifyPackagedBoot({
   appPath,
   stageRoot,
   version,
-  electron,
+  chromium,
+  spawnApp = spawn,
+  launchTimeoutMs = 60_000,
   env,
   runCommand = run,
   wait = sleep,
@@ -610,7 +715,8 @@ async function verifyPackagedBoot({
   const bootLog = `${scratch}.log`;
   const pluginReportPath = path.join(scratch, "managed-plugins.json");
   fs.mkdirSync(home);
-  let application;
+  let backendPort;
+  let browser;
   let child;
   let processes;
   let bootError;
@@ -643,29 +749,32 @@ async function verifyPackagedBoot({
   const interrupt = () => onInterruption("SIGINT");
   const terminate = () => onInterruption("SIGTERM");
   try {
-    const backendPort = await selectPort();
+    backendPort = await selectPort();
     runCommand("/usr/bin/ditto", ["--noextattr", "--noqtn", appPath, installedApp], {
       label: "Install exact candidate in isolated boot directory",
     });
-    application = await electron.launch({
-      executablePath: path.join(installedApp, "Contents", "MacOS", productName),
-      env: {
-        ...isolatedBootEnvironment(home, env),
-        T3CODE_PORT: String(backendPort),
-        TRITONAI_PLUGIN_BOOT_REPORT_PATH: pluginReportPath,
-      },
-      cwd: home,
-      timeout: 60_000,
-      // executablePath skips Playwright's Electron loader, including its normal
-      // mock-keychain switch. This credential-free fixture must not initialize
-      // or prompt for a login keychain in the disposable HOME.
-      args: [
+    regularFile(path.join(installedApp, "Contents", "Resources", "app.asar"));
+    fs.writeFileSync(bootLog, "", { flag: "wx", mode: 0o600 });
+    child = spawnApp(
+      path.join(installedApp, "Contents", "MacOS", productName),
+      [
+        "--remote-debugging-port=0",
         "--remote-debugging-address=127.0.0.1",
         "--use-mock-keychain",
         `--user-data-dir=${path.join(home, "Library", "Application Support", "tritonai-harness")}`,
       ],
-    });
-    child = application.process();
+      {
+        env: {
+          ...isolatedBootEnvironment(home, env),
+          T3CODE_PORT: String(backendPort),
+          TRITONAI_PLUGIN_BOOT_REPORT_PATH: pluginReportPath,
+        },
+        cwd: home,
+        detached: true,
+        stdio: ["ignore", "pipe", "pipe"],
+      },
+    );
+    if (!child.pid) await new Promise((_, reject) => child.once("error", reject));
     processes = trackBootProcesses(
       child,
       readProcessSnapshot,
@@ -673,7 +782,6 @@ async function verifyPackagedBoot({
       `${scratch}.processes.json`,
     );
     processes.capture();
-    fs.writeFileSync(bootLog, "", { flag: "wx", mode: 0o600 });
     child.stdout?.on("data", captureOutput);
     child.stderr?.on("data", captureOutput);
     signals.on("SIGINT", interrupt);
@@ -681,50 +789,30 @@ async function verifyPackagedBoot({
     process.stdout.write(
       `[harness-mac] Isolated packaged boot process ${child.pid}; log ${bootLog}\n`,
     );
+    const endpoint = await bootEndpoint(child, runCommand, launchTimeoutMs);
+    browser = await chromium.connectOverCDP(endpoint, { timeout: operationTimeoutMs });
     const deadline = Date.now() + 60_000;
     let result;
+    let page;
+    let windowId;
     while (Date.now() < deadline) {
       if (interruption) throw interruption;
-      processes.capture();
-      const state = await bounded(
-        application.evaluate(({ app, BrowserWindow }) => ({
-          version: app.getVersion(),
-          packaged: app.isPackaged,
-          userData: app.getPath("userData"),
-          windows: BrowserWindow.getAllWindows()
-            .filter((window) => !window.isDestroyed())
-            .map((window) => ({
-              visible: window.isVisible(),
-              url: window.webContents.getURL(),
-              rendererPid: window.webContents.getOSProcessId(),
-            })),
-        })),
-        operationTimeoutMs,
-        "Packaged Harness main-process evaluation",
-      );
-      if (
-        state.version !== version ||
-        !state.packaged ||
-        !state.userData.startsWith(`${home}${path.sep}`)
-      )
-        throw new Error(
-          "Packaged Harness boot did not use the isolated candidate version/user-data directory.",
+      const owned = processes.capture();
+      page = browser
+        .contexts()
+        .flatMap((context) => context.pages())
+        .find((p) => p.url().startsWith(rendererUrl));
+      if (page) {
+        const state = await bounded(
+          readWindow(page),
+          operationTimeoutMs,
+          "Packaged Harness renderer evaluation",
         );
-      const window = state.windows.find(
-        (entry) => entry.visible && entry.url.startsWith(rendererUrl) && entry.rendererPid > 0,
-      );
-      if (window) {
-        const page = application.windows().find((entry) => entry.url() === window.url);
-        if (
-          page &&
-          (await bounded(
-            page.evaluate(
-              () => document.readyState === "complete" && Boolean(document.body?.innerText.trim()),
-            ),
-            operationTimeoutMs,
-            "Packaged Harness renderer evaluation",
-          ))
-        ) {
+        if (state.version !== version)
+          throw new Error("Packaged Harness did not use the isolated candidate version.");
+        const rendererPid = state.ready && bootRendererPid(owned, child.pid, home, runCommand);
+        windowId = rendererPid && visibleWindowId(child.pid, runCommand);
+        if (windowId) {
           // Harness serves the client through its channel-specific protocol and exposes
           // this unauthenticated readiness descriptor on its separate backend.
           const response = await fetchResponse(
@@ -734,28 +822,20 @@ async function verifyPackagedBoot({
           if (!response.ok)
             throw new Error("Packaged Harness backend did not return a healthy renderer response.");
           await response.body?.cancel();
-          const listeners = runCommand(
-            "/usr/sbin/lsof",
-            ["-nP", `-iTCP:${backendPort}`, "-sTCP:LISTEN", "-Fp"],
-            { capture: true, label: "Verify live candidate backend process" },
-          ).stdout;
-          const backendPids = [
-            ...new Set([...listeners.matchAll(/^p(\d+)$/gm)].map((match) => Number(match[1]))),
-          ];
-          const backendPid = backendPids.find(
+          const backendPid = listenerPids(backendPort, runCommand).find(
             (pid) => pid !== child.pid && ownsProcess(pid, child.pid, runCommand),
           );
           if (!backendPid)
             throw new Error(
               "Candidate backend listener is not a child of the packaged Harness process.",
             );
-          assertAlive(window.rendererPid);
+          assertAlive(rendererPid);
           result = {
             version,
             packaged: true,
             visibleWindow: true,
             rendererReady: true,
-            rendererPid: window.rendererPid,
+            rendererPid,
             backendPid,
             backendPort,
             isolatedUserData: true,
@@ -772,21 +852,18 @@ async function verifyPackagedBoot({
     await wait(5000);
     assertAlive(result.rendererPid);
     assertAlive(result.backendPid);
-    const stillVisible = await bounded(
-      application.evaluate(
-        ({ BrowserWindow }, rendererPid) =>
-          BrowserWindow.getAllWindows().some(
-            (window) =>
-              !window.isDestroyed() &&
-              window.isVisible() &&
-              window.webContents.getOSProcessId() === rendererPid,
-          ),
-        result.rendererPid,
-      ),
+    const stable = await bounded(
+      readWindow(page),
       operationTimeoutMs,
       "Packaged Harness window stability evaluation",
     );
-    if (!stillVisible)
+    if (
+      !stable.ready ||
+      visibleWindowId(child.pid, runCommand) !== windowId ||
+      stable.version !== version ||
+      !page.url().startsWith(rendererUrl) ||
+      bootRendererPid(processes.capture(), child.pid, home, runCommand) !== result.rendererPid
+    )
       throw new Error("Packaged Harness window disappeared during the boot stability check.");
     if (interruption) throw interruption;
     let pluginIds = [];
@@ -820,8 +897,7 @@ async function verifyPackagedBoot({
     bootError = error;
   } finally {
     try {
-      if (application && processes)
-        await closeBootApplication(application, processes, closeTimeoutMs);
+      if (processes) await closeBootApplication(child, browser, processes, closeTimeoutMs);
     } catch (error) {
       cleanupError = error;
     }
@@ -830,8 +906,16 @@ async function verifyPackagedBoot({
       signals.off("SIGTERM", terminate);
       child?.stdout?.off("data", captureOutput);
       child?.stderr?.off("data", captureOutput);
-      // Preserve the owned installation if termination itself failed.
-      if (!child || processes?.stopped) fs.rmSync(scratch, { recursive: true, force: true });
+      // A backend can outlive an early launcher exit before we record its PID.
+      // Require the loopback port to be free, without signaling an unknown owner.
+      if (processes?.stopped) {
+        await availablePort(backendPort).catch((cause) => {
+          throw new Error("Could not confirm backend shutdown. Retained the boot fixture.", {
+            cause,
+          });
+        });
+      }
+      if (!child?.pid || processes?.stopped) fs.rmSync(scratch, { recursive: true, force: true });
     } catch (error) {
       cleanupError ||= error;
     }
@@ -1016,7 +1100,7 @@ async function finalizeMacRelease({
         appPath: app,
         stageRoot,
         version,
-        electron: tools.electron,
+        chromium: tools.chromium,
         expectedPluginIds: composition.packages.map(({ id }) => id),
         env,
         runCommand: exec,
