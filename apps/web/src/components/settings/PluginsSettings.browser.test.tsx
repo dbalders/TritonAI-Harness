@@ -112,11 +112,12 @@ function setup(integration: IntegrationSummary) {
   );
   return {
     list,
-    enable: command("setIntegrationEnabled"),
+    setEnabled: command("setIntegrationEnabled"),
     capability: command("setIntegrationCapabilityEnabled"),
     connect: command("connectIntegration"),
     poll: command("pollIntegration"),
     disconnect: command("disconnectIntegration"),
+    switchEnvironment: command("setIntegrationServiceEnvironment"),
   };
 }
 
@@ -124,7 +125,7 @@ describe("PluginsSettingsPanel", () => {
   it("turns an off plugin on, starts sign-in, and opens the code page with one press", async () => {
     const off = microsoft({ enabled: false, connectionState: "not_connected", accountLabel: null });
     const commands = setup(off);
-    commands.enable.mockImplementation(async () => {
+    commands.setEnabled.mockImplementation(async () => {
       const on = success({ integrations: [{ ...off, enabled: true }] });
       commands.list.mockResolvedValue(on);
       return on;
@@ -147,7 +148,7 @@ describe("PluginsSettingsPanel", () => {
     await userEvent.click(screen.getByRole("button", { name: "Connect: Microsoft 365" }));
 
     await expect.element(screen.getByText("ABCD-1234")).toBeVisible();
-    expect(commands.enable).toHaveBeenCalledWith({
+    expect(commands.setEnabled).toHaveBeenCalledWith({
       environmentId: "local",
       input: { id: "microsoft-365", enabled: true },
     });
@@ -186,7 +187,7 @@ describe("PluginsSettingsPanel", () => {
     expect(commands.poll).toHaveBeenCalledTimes(1);
     expect(screen.container.textContent).toContain("person@ucsd.edu");
     expect(screen.container.textContent).not.toContain("Microsoft 365 is connected.");
-    expect(screen.getByRole("alert").query()).not.toBeNull();
+    expect(screen.getByRole("alert").element().textContent).toContain("The sign-in expired.");
   });
 
   it("refreshes reauthorized access without inferring approval from an existing account", async () => {
@@ -201,7 +202,10 @@ describe("PluginsSettingsPanel", () => {
         intervalSeconds: 1,
       }),
     );
-    commands.poll.mockRejectedValue({ _tag: "IntegrationOperationError", code: "invalid_input" });
+    commands.poll.mockRejectedValueOnce(new Error("Socket closed.")).mockRejectedValueOnce({
+      _tag: "IntegrationOperationError",
+      code: "invalid_input",
+    });
     await using screen = await render(<PluginsSettingsPanel />);
     await userEvent.click(screen.getByRole("button", { name: /^Access & sign-in/ }));
     const button = screen.getByRole("button", { name: "Sign in again" }).element();
@@ -220,9 +224,65 @@ describe("PluginsSettingsPanel", () => {
       success({ integrations: [microsoft({ accountLabel: "updated@example.org" })] }),
     );
     await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    expect(commands.poll).toHaveBeenCalledTimes(2);
     expect(screen.container.textContent).toContain("updated@example.org");
     expect(screen.container.textContent).not.toContain("Microsoft 365 is connected.");
-    expect(screen.getByRole("alert").query()).not.toBeNull();
+    expect(screen.getByRole("alert").element().textContent).toBe(
+      "This sign-in could not be confirmed. Check the connected account and access before trying again.",
+    );
+  });
+
+  it.each([
+    ["disconnect", "button", "Disconnect Microsoft 365 Prod"],
+    ["setEnabled", "switch", "Microsoft 365 enabled"],
+    ["switchEnvironment", "button", "Dev (Test)"],
+  ] as const)("clears an interrupted poll error after %s succeeds", async (command, role, name) => {
+    const integration = microsoft({
+      serviceEnvironments: [
+        { id: "prod", displayName: "Prod", description: "Production", selected: true },
+        { id: "dev", displayName: "Dev", description: "Test", selected: false },
+      ],
+    });
+    const commands = setup(integration);
+    commands.connect.mockResolvedValue(
+      success({
+        kind: "authorization_url",
+        flowId: "hosted.interrupted",
+        authorizationUrl: "https://broker.example/verify",
+        message: "Sign in.",
+        expiresAt: "2099-01-01T00:00:00Z",
+        intervalSeconds: 1,
+      }),
+    );
+    const poll = Promise.withResolvers<unknown>();
+    const mutation = Promise.withResolvers<unknown>();
+    commands.poll.mockReturnValue(poll.promise);
+    commands[command].mockReturnValue(mutation.promise);
+    await using screen = await render(<PluginsSettingsPanel />);
+    await userEvent.click(screen.getByRole("button", { name: /^Access & sign-in/ }));
+    const signIn = screen.getByRole("button", { name: "Sign in again" }).element();
+    using _clock = fakeTimers();
+    await act(async () => (signIn as HTMLElement).click());
+    await act(async () => vi.advanceTimersByTimeAsync(1_000));
+    expect(commands.poll).toHaveBeenCalledTimes(1);
+    const action = screen.getByRole(role, { name }).element();
+    await act(async () => (action as HTMLElement).click());
+    expect(commands[command]).toHaveBeenCalledTimes(1);
+
+    // The registry interrupts the broker poll before the queued mutation can finish.
+    await act(async () =>
+      poll.resolve(
+        success({ state: "expired", integration, message: "Sign-in is no longer active." }),
+      ),
+    );
+    const updated =
+      command === "setEnabled"
+        ? microsoft({ enabled: false })
+        : microsoft({ connectionState: "not_connected", accountLabel: null });
+    await act(async () => mutation.resolve(success({ integrations: [updated] })));
+    expect(screen.getByRole("alert").query()).toBeNull();
+    expect(screen.getByRole("button", { name: "Cancel" }).query()).toBeNull();
   });
 
   it("keeps one hosted redemption in flight across renders", async () => {

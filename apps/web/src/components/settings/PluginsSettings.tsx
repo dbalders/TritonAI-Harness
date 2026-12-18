@@ -71,6 +71,17 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "The plugin operation failed.";
 }
 
+function isInactiveSignInError(cause: unknown): boolean {
+  return (
+    typeof cause === "object" &&
+    cause !== null &&
+    "_tag" in cause &&
+    cause._tag === "IntegrationOperationError" &&
+    "code" in cause &&
+    cause.code === "invalid_input"
+  );
+}
+
 /** Names the selected environment in sign-in prompts, such as "n8n Dev". */
 function connectionTargetName(integration: IntegrationSummary): string {
   const environment = selectedServiceEnvironment(integration);
@@ -918,6 +929,11 @@ function EnvironmentPluginsSettingsPanel({
     if (!activeFlowsRef.current.get(id)?.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX))
       clearFlow(id);
   };
+  const clearInvalidatedSignIn = (id: string) => {
+    clearFlow(id);
+    // The interrupted poll can report expiry while the server finishes the change.
+    setError(id, null);
+  };
   const cancelFlow = (id: string) => {
     const flow = flows.get(id);
     if (flow?.kind === "authorization_url" && flow.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX)) {
@@ -978,7 +994,7 @@ function EnvironmentPluginsSettingsPanel({
       );
     };
     if (!live()) return;
-    const reconcile = async (message: string) => {
+    const reconcile = async (message: string, cause?: unknown) => {
       const generation = dataGenerationRef.current;
       const refreshed = await refreshHostedIntegration(flow, async () =>
         unwrap(
@@ -986,13 +1002,19 @@ function EnvironmentPluginsSettingsPanel({
         ).integrations.find((row) => row.id === id),
       );
       if (!live()) return;
-      if (refreshed && generation === dataGenerationRef.current) {
+      const updated = generation === dataGenerationRef.current ? refreshed : undefined;
+      if (updated) {
         applyData((current) => ({
-          integrations: current.integrations.map((row) => (row.id === id ? refreshed : row)),
+          integrations: current.integrations.map((row) => (row.id === id ? updated : row)),
         }));
         notifyConnectionsChanged();
       }
-      setError(id, message);
+      setError(
+        id,
+        updated?.connectionState === "connected" && isInactiveSignInError(cause)
+          ? "This sign-in could not be confirmed. Check the connected account and access before trying again."
+          : message,
+      );
       clearFlow(id);
     };
     if (flow.cancelRequested) {
@@ -1006,14 +1028,7 @@ function EnvironmentPluginsSettingsPanel({
       } catch (cause) {
         if (!live()) return;
         // A lost acknowledgement or a completed sign-in can leave no active flow to cancel.
-        const inactive =
-          typeof cause === "object" &&
-          cause !== null &&
-          "_tag" in cause &&
-          cause._tag === "IntegrationOperationError" &&
-          "code" in cause &&
-          cause.code === "invalid_input";
-        if (!inactive && integrationFlowIsActive(flow, pollClock())) {
+        if (!isInactiveSignInError(cause) && integrationFlowIsActive(flow, pollClock())) {
           setError(id, "Could not confirm cancellation. Retrying…");
           setFlows((current) =>
             updateIntegrationFlowIfCurrent(current, id, flow.flowId, {
@@ -1025,8 +1040,7 @@ function EnvironmentPluginsSettingsPanel({
         }
       }
       if (!live()) return;
-      clearFlow(id);
-      setError(id, null);
+      clearInvalidatedSignIn(id);
       await load();
       return;
     }
@@ -1080,7 +1094,7 @@ function EnvironmentPluginsSettingsPanel({
           updateIntegrationFlowIfCurrent(current, id, flow.flowId, scheduleIntegrationFlow(flow)),
         );
       } else {
-        await reconcile(errorMessage(cause));
+        await reconcile(errorMessage(cause), cause);
       }
     }
   };
@@ -1198,7 +1212,7 @@ function EnvironmentPluginsSettingsPanel({
             })),
       );
       if (!stillMounted()) return;
-      if (!enabled) clearFlow(integration.id);
+      if (!enabled) clearInvalidatedSignIn(integration.id);
       applyData(result);
       notifyConnectionsChanged();
       const updated = result.integrations.find(({ id }) => id === integration.id);
@@ -1224,7 +1238,7 @@ function EnvironmentPluginsSettingsPanel({
         }),
       );
       if (!stillMounted()) return;
-      clearFlow(integration.id);
+      clearInvalidatedSignIn(integration.id);
       applyData(result);
       notifyConnectionsChanged();
     });
@@ -1282,7 +1296,7 @@ function EnvironmentPluginsSettingsPanel({
           }),
         );
         if (!stillMounted()) return;
-        clearFlow(integration.id);
+        clearInvalidatedSignIn(integration.id);
         applyData(result);
         notifyConnectionsChanged();
       } catch (cause) {
