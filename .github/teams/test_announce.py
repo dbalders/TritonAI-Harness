@@ -214,6 +214,18 @@ class Tests(unittest.TestCase):
         self.assertIsNone(announce.parse_summary_bullets("- See https://example.com/foo"))
         self.assertIsNone(announce.parse_summary_bullets("No bullets at all"))
         self.assertIsNone(announce.parse_summary_bullets("\n".join(f"- Item {i}" for i in range(7))))
+        self.assertEqual(
+            announce.parse_chat_completion(
+                {"choices": [{"finish_reason": "stop", "message": {"content": "- Added Linux support."}}]}
+            ),
+            ["• Added Linux support."],
+        )
+        self.assertIsNone(
+            announce.parse_chat_completion(
+                {"choices": [{"finish_reason": "length", "message": {"content": "- Cut off..."}}]}
+            )
+        )
+        self.assertIsNone(announce.parse_chat_completion({"choices": [{"message": {"content": "- Missing reason"}}]}))
 
     def test_empty_body_fallback(self):
         msg = announce.payload(dict(self.stable, body=""))

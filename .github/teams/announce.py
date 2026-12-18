@@ -160,6 +160,19 @@ def parse_summary_bullets(text):
     return bullets
 
 
+def parse_chat_completion(data):
+    choices = data.get("choices") if isinstance(data, dict) else None
+    if not isinstance(choices, list) or not choices:
+        return None
+    choice = choices[0]
+    if not isinstance(choice, dict) or choice.get("finish_reason") != "stop":
+        return None
+    message = choice.get("message")
+    if not isinstance(message, dict):
+        return None
+    return parse_summary_bullets(message.get("content"))
+
+
 def summarize_with_tritonai(tag, label, summary_inputs):
     api_key = os.environ.get("TRITONAI_API_KEY", "").strip()
     if not api_key or not summary_inputs:
@@ -173,7 +186,7 @@ def summarize_with_tritonai(tag, label, summary_inputs):
     body = {
         "model": model,
         "temperature": 0.2,
-        "max_tokens": 450,
+        "max_tokens": 1000,
         "messages": [
             {"role": "system", "content": SUMMARY_PROMPT},
             {
@@ -193,8 +206,7 @@ def summarize_with_tritonai(tag, label, summary_inputs):
     try:
         with build_opener(NoRedirect).open(req, timeout=25) as reply:
             data = json.loads(reply.read().decode())
-        content = data["choices"][0]["message"]["content"]
-        return parse_summary_bullets(content)
+        return parse_chat_completion(data)
     except Exception:  # noqa: BLE001 - summary is best-effort; never fail or leak secrets.
         print(
             "Warning: Teams release summary unavailable; using cleaned release notes.",
