@@ -910,6 +910,7 @@ jobs:
             release/*.zip
             release/*.blockmap
             release/latest-mac.yml
+            release/latest-ucsd-mac.yml
             release/tritonai-plugin-composition-mac-arm64.json
           if-no-files-found: error
           retention-days: 14

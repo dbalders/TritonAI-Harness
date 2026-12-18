@@ -18,6 +18,7 @@ const {
   failureExitCode,
   MAC_UPDATE_SIGNING_TEAM_IDS,
   macUpdateRequirement,
+  resolveLegacyBridgeManifest,
 } = require("./finalize-macos-release.cjs");
 const {
   macReleaseIdentity,
@@ -906,8 +907,121 @@ test("full finalization binds metadata after stapling, verifies payload and boot
     "signed, DMG, and ZIP apps must all validate",
   );
   assert.match(
-    fs.readFileSync(path.join(f.release, "latest-mac.yml"), "utf8"),
+    fs.readFileSync(path.join(f.release, "latest-ucsd-mac.yml"), "utf8"),
     new RegExp(`size: ${"zip-from-app-stapled".length}`),
+  );
+  assert.equal(
+    fs.readFileSync(path.join(f.release, "latest-mac.yml"), "utf8"),
+    fs.readFileSync(path.join(f.release, "latest-ucsd-mac.yml"), "utf8"),
+  );
+});
+
+test("UCSD-signed Stable finalization refuses to sign without a committed legacy bridge pin", async (t) => {
+  const f = fixture(t);
+  const mock = packagingMocks(f);
+  await assert.rejects(
+    finalizeMacRelease({
+      harnessRoot: f.root,
+      stageRoot: f.stageRoot,
+      version: "0.3.4",
+      outputDir: f.release,
+      env: {
+        ...f.env,
+        DEVELOPER_ID_APPLICATION: "Developer ID Application: University of California (G789749RTK)",
+      },
+      platform: "darwin",
+      packagingTools: mock.tools,
+      runCommand: mock.command,
+    }),
+    /macos-legacy-bridge-manifest\.yml/,
+  );
+  assert(!mock.calls.some((call) => call.program === "vp"));
+});
+
+test("UCSD-signed Stable finalization emits latest-ucsd-mac.yml for the release and pins latest-mac.yml to the bridge", async (t) => {
+  const f = fixture(t);
+  const ucsdIdentity = "University of California (G789749RTK)";
+  const env = {
+    ...f.env,
+    DEVELOPER_ID_APPLICATION: `Developer ID Application: ${ucsdIdentity}`,
+  };
+  const mock = packagingMocks({ ...f, env });
+  const pinDir = path.join(f.root, ".github", "release");
+  fs.mkdirSync(pinDir, { recursive: true });
+  const bridgePin = [
+    "version: 0.3.3",
+    "files:",
+    "  - url: ../v0.3.3/TritonAI-Harness-0.3.3-arm64.zip",
+    "    sha512: bridgeZipSha512==",
+    "    size: 123456",
+    "path: ../v0.3.3/TritonAI-Harness-0.3.3-arm64.zip",
+    "sha512: bridgeZipSha512==",
+    "releaseName: v0.3.3",
+    "releaseNotes: Bridge update for UC San Diego signing transition.",
+    "releaseDate: '2026-12-18T00:00:00.000Z'",
+    "",
+  ].join("\n");
+  fs.writeFileSync(path.join(pinDir, "macos-legacy-bridge-manifest.yml"), bridgePin);
+  await finalizeMacRelease({
+    harnessRoot: f.root,
+    stageRoot: f.stageRoot,
+    version: "0.3.4",
+    outputDir: f.release,
+    env,
+    platform: "darwin",
+    runCommand: (program, args, options) => {
+      if (program === "codesign" && args[0] === "--display" && args[1] === "--verbose=4") {
+        return { stdout: `Authority=Developer ID Application: ${ucsdIdentity}\n` };
+      }
+      return mock.command(program, args, options);
+    },
+    packagingTools: mock.tools,
+    verifyBoot: async () => ({ healthyForMs: 5000 }),
+  });
+  assert.match(
+    fs.readFileSync(path.join(f.release, "latest-ucsd-mac.yml"), "utf8"),
+    /^version: 0\.3\.4\b/m,
+  );
+  assert.equal(fs.readFileSync(path.join(f.release, "latest-mac.yml"), "utf8"), bridgePin);
+});
+
+test("personally-signed Stable finalization also emits the committed bridge pin when present, matching asset verification", async (t) => {
+  const f = fixture(t);
+  const mock = packagingMocks(f);
+  const pinDir = path.join(f.root, ".github", "release");
+  fs.mkdirSync(pinDir, { recursive: true });
+  const bridgePin = [
+    "version: 0.3.3",
+    "files:",
+    "  - url: ../v0.3.3/TritonAI-Harness-0.3.3-arm64.zip",
+    "    sha512: bridgeZipSha512==",
+    "    size: 123456",
+    "path: ../v0.3.3/TritonAI-Harness-0.3.3-arm64.zip",
+    "sha512: bridgeZipSha512==",
+    "releaseName: v0.3.3",
+    "releaseNotes: Bridge update for UC San Diego signing transition.",
+    "",
+  ].join("\n");
+  fs.writeFileSync(path.join(pinDir, "macos-legacy-bridge-manifest.yml"), bridgePin);
+  await finalizeMacRelease({
+    harnessRoot: f.root,
+    stageRoot: f.stageRoot,
+    version: "0.3.4",
+    outputDir: f.release,
+    env: f.env,
+    platform: "darwin",
+    runCommand: mock.command,
+    packagingTools: mock.tools,
+    verifyBoot: async () => ({ healthyForMs: 5000 }),
+  });
+  assert.match(
+    fs.readFileSync(path.join(f.release, "latest-ucsd-mac.yml"), "utf8"),
+    /^version: 0\.3\.4\b/m,
+  );
+  assert.equal(fs.readFileSync(path.join(f.release, "latest-mac.yml"), "utf8"), bridgePin);
+  assert.throws(
+    () => resolveLegacyBridgeManifest(f.root, "0.3.4", "G789749RTK", ["G789749RTK"]),
+    /Remove \.github\/release\/macos-legacy-bridge-manifest\.yml/,
   );
 });
 
@@ -1387,6 +1501,7 @@ test("nightly finalization preserves product identity and writes only the nightl
     /0\.3\.4-nightly\.20260912\.42/,
   );
   assert.equal(fs.existsSync(path.join(f.release, "latest-mac.yml")), false);
+  assert.equal(fs.existsSync(path.join(f.release, "latest-ucsd-mac.yml")), false);
   assert(mock.calls.some((c) => c.args.includes("TritonAI Harness (Nightly)")));
   for (const invalid of ["0.3.4-nightly", "0.3.4-nightly.20260912", "0.3.4-rc.1"])
     assert.throws(() => macReleaseIdentity(invalid), /release version/);

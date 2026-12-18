@@ -79,6 +79,7 @@ For now, use GLM 5.3 Flash as the review model if your Codex config exposes it. 
 Installer and updater changes should consume GitHub Release assets from `UCSD/TritonAI-Harness` only after the Harness repo publishes compatible Electron assets:
 
 - `latest-mac.yml`
+- `latest-ucsd-mac.yml`
 - `latest.yml`
 - macOS `.dmg`
 - Windows `.exe`

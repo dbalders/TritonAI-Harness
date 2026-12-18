@@ -19,14 +19,43 @@ const failureExitCode = (error) =>
 const { measureSync } = require("./release-timing.cjs");
 
 const APP_NAME = "TritonAI Harness";
+const MAC_LEGACY_SIGNING_TEAM_ID = "DTZW32QN7F";
+const MAC_STABLE_LEGACY_UPDATER_FILE = "latest-mac.yml";
+const MAC_STABLE_UCSD_UPDATER_FILE = "latest-ucsd-mac.yml";
+const MAC_LEGACY_BRIDGE_MANIFEST_RELPATH = path.join(
+  ".github",
+  "release",
+  "macos-legacy-bridge-manifest.yml",
+);
+
+function parseStableSemver(version) {
+  const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(version);
+  if (!match) return null;
+  return [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+function compareStableSemver(left, right) {
+  for (let index = 0; index < 3; index += 1) {
+    if (left[index] !== right[index]) return left[index] - right[index];
+  }
+  return 0;
+}
+
+function parseYamlDocument(raw) {
+  const { parse } = createRequire(path.resolve(__dirname, "../../scripts/package.json"))("yaml");
+  return parse(raw);
+}
+
 function macReleaseIdentity(version) {
   const core = "(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)";
   const nightly = new RegExp(`^${core}-nightly\\.\\d{8}\\.[1-9]\\d*$`).test(version);
   if (!nightly && !new RegExp(`^${core}$`).test(version))
     throw new Error("A stable or dated nightly release version is required.");
   return {
+    nightly,
     productName: nightly ? `${APP_NAME} (Nightly)` : APP_NAME,
-    updaterFile: nightly ? "nightly-mac.yml" : "latest-mac.yml",
+    updaterFile: nightly ? "nightly-mac.yml" : MAC_STABLE_UCSD_UPDATER_FILE,
+    legacyUpdaterFile: nightly ? null : MAC_STABLE_LEGACY_UPDATER_FILE,
     rendererUrl: nightly ? "tritonai-harness-nightly://app/" : "t3code://app/",
   };
 }
@@ -34,7 +63,7 @@ function macReleaseIdentity(version) {
 // Squirrel.Mac rejects updates that fail the installed app's designated requirement, so
 // releases accept every team listed here. DTZW32QN7F signed before UC San Diego (G789749RTK).
 // A team must be listed in a shipped release before it signs one.
-const MAC_UPDATE_SIGNING_TEAM_IDS = ["DTZW32QN7F", "G789749RTK"];
+const MAC_UPDATE_SIGNING_TEAM_IDS = [MAC_LEGACY_SIGNING_TEAM_ID, "G789749RTK"];
 
 function macUpdateRequirement(bundleIdentifier) {
   if (typeof bundleIdentifier !== "string" || !/^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(bundleIdentifier))
@@ -64,6 +93,99 @@ function assertListedSigningTeam(identity) {
       "DEVELOPER_ID_APPLICATION must name a team in MAC_UPDATE_SIGNING_TEAM_IDS. Ship a release that lists a new team before that team signs.",
     );
   }
+  return team;
+}
+
+function validateLegacyBridgeManifest(raw, currentVersion) {
+  let manifest;
+  try {
+    manifest = parseYamlDocument(raw);
+  } catch {
+    throw new Error(`Invalid YAML in ${MAC_LEGACY_BRIDGE_MANIFEST_RELPATH}.`);
+  }
+  if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
+    throw new Error(`${MAC_LEGACY_BRIDGE_MANIFEST_RELPATH} must define a YAML mapping.`);
+  }
+  const pinSemver =
+    typeof manifest.version === "string" ? parseStableSemver(manifest.version) : null;
+  const currentSemver = parseStableSemver(currentVersion);
+  if (!pinSemver || !currentSemver || compareStableSemver(pinSemver, currentSemver) >= 0) {
+    throw new Error(
+      `${MAC_LEGACY_BRIDGE_MANIFEST_RELPATH} must pin a stable bridge version older than ${currentVersion}.`,
+    );
+  }
+  const expectedZip = `../v${manifest.version}/TritonAI-Harness-${manifest.version}-arm64.zip`;
+  const expectedDmg = `../v${manifest.version}/TritonAI-Harness-${manifest.version}-arm64.dmg`;
+  if (!Array.isArray(manifest.files) || manifest.files.length === 0) {
+    throw new Error(`${MAC_LEGACY_BRIDGE_MANIFEST_RELPATH} must list the bridge release files.`);
+  }
+  const allowedUrls = new Set([expectedZip, expectedDmg]);
+  let zipEntry = null;
+  for (const entry of manifest.files) {
+    if (
+      !entry ||
+      typeof entry !== "object" ||
+      typeof entry.url !== "string" ||
+      !allowedUrls.has(entry.url) ||
+      typeof entry.sha512 !== "string" ||
+      entry.sha512.trim().length === 0 ||
+      typeof entry.size !== "number" ||
+      !Number.isInteger(entry.size) ||
+      entry.size <= 0
+    ) {
+      throw new Error(
+        `${MAC_LEGACY_BRIDGE_MANIFEST_RELPATH} contains an invalid bridge artifact entry.`,
+      );
+    }
+    if (entry.url === expectedZip) zipEntry = entry;
+  }
+  if (!zipEntry || manifest.path !== expectedZip || manifest.sha512 !== zipEntry.sha512) {
+    throw new Error(
+      `${MAC_LEGACY_BRIDGE_MANIFEST_RELPATH} must point path and sha512 to ${expectedZip}.`,
+    );
+  }
+  if (manifest.releaseName !== `v${manifest.version}`) {
+    throw new Error(
+      `${MAC_LEGACY_BRIDGE_MANIFEST_RELPATH} must set releaseName to v${manifest.version}.`,
+    );
+  }
+  return raw;
+}
+
+function resolveLegacyBridgeManifest(
+  harnessRoot,
+  currentVersion,
+  signingTeam,
+  listedTeams = MAC_UPDATE_SIGNING_TEAM_IDS,
+) {
+  const pinPath = path.join(harnessRoot, MAC_LEGACY_BRIDGE_MANIFEST_RELPATH);
+  const pinExists = fs.existsSync(pinPath);
+  const legacyTeamBridged = listedTeams.includes(MAC_LEGACY_SIGNING_TEAM_ID);
+
+  if (!legacyTeamBridged) {
+    if (pinExists) {
+      throw new Error(
+        `Remove ${MAC_LEGACY_BRIDGE_MANIFEST_RELPATH} when ${MAC_LEGACY_SIGNING_TEAM_ID} is no longer listed in MAC_UPDATE_SIGNING_TEAM_IDS.`,
+      );
+    }
+    return null;
+  }
+
+  if (!pinExists) {
+    if (signingTeam !== MAC_LEGACY_SIGNING_TEAM_ID) {
+      throw new Error(
+        `Signing Stable with a new team while ${MAC_LEGACY_SIGNING_TEAM_ID} is bridged requires ${MAC_LEGACY_BRIDGE_MANIFEST_RELPATH}. Commit the shipped personally-signed bridge manifest before flipping Stable signing.`,
+      );
+    }
+    return null;
+  }
+
+  if (!fs.lstatSync(pinPath).isFile()) {
+    throw new Error(`${MAC_LEGACY_BRIDGE_MANIFEST_RELPATH} must be a regular file.`);
+  }
+  // Match verify-desktop-assets.ts: whenever the committed bridge pin is present, emit it to
+  // latest-mac.yml regardless of whether secrets have rotated yet.
+  return validateLegacyBridgeManifest(fs.readFileSync(pinPath, "utf8"), currentVersion);
 }
 
 const PROOF_NAME = "tritonai-plugin-composition-mac-arm64.json";
@@ -990,7 +1112,7 @@ async function finalizeMacRelease({
   wait = sleep,
 }) {
   if (platform !== "darwin") throw new Error("Harness macOS finalization must run on macOS.");
-  const { productName, updaterFile } = macReleaseIdentity(version);
+  const { nightly, productName, updaterFile, legacyUpdaterFile } = macReleaseIdentity(version);
   harnessRoot = fs.realpathSync(harnessRoot);
   stageRoot = fs.realpathSync(stageRoot);
   const stageApp = findKeptStage(stageRoot, version);
@@ -999,7 +1121,11 @@ async function finalizeMacRelease({
     "",
   ).trim();
   if (!identity) throw new Error("DEVELOPER_ID_APPLICATION must pin the signing identity.");
-  assertListedSigningTeam(identity);
+  const signingTeam = assertListedSigningTeam(identity);
+  // Fail before signing/notarizing if the committed bridge pin state disagrees with the release.
+  const legacyBridgeManifest = nightly
+    ? null
+    : resolveLegacyBridgeManifest(harnessRoot, version, signingTeam);
   const notary = getNotaryConfig(env, configPath);
   const output = path.resolve(
     outputDir || env.T3CODE_DESKTOP_OUTPUT_DIR || path.join(harnessRoot, "release"),
@@ -1214,6 +1340,9 @@ async function finalizeMacRelease({
   }
   regularFile(`${dmg}.blockmap`);
   fs.writeFileSync(path.join(output, updaterFile), latest);
+  if (legacyUpdaterFile !== null) {
+    fs.writeFileSync(path.join(output, legacyUpdaterFile), legacyBridgeManifest ?? latest);
+  }
   const report = {
     schemaVersion: 1,
     version,
@@ -1237,8 +1366,14 @@ async function finalizeMacRelease({
 module.exports = {
   failureExitCode,
   macReleaseIdentity,
+  MAC_LEGACY_SIGNING_TEAM_ID,
+  MAC_STABLE_LEGACY_UPDATER_FILE,
+  MAC_STABLE_UCSD_UPDATER_FILE,
+  MAC_LEGACY_BRIDGE_MANIFEST_RELPATH,
   MAC_UPDATE_SIGNING_TEAM_IDS,
   macUpdateRequirement,
+  validateLegacyBridgeManifest,
+  resolveLegacyBridgeManifest,
   findKeptStage,
   getNotaryConfig,
   resolvePackagingTools,

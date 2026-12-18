@@ -10,7 +10,9 @@ import { msg } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
 import { channelSwitchLabel } from "./sidebar/updateEverything.logic";
 
-export type DesktopUpdateButtonAction = "download" | "install" | "none";
+export type DesktopUpdateButtonAction = "download" | "install" | "reinstall" | "none";
+
+export const HARNESS_REINSTALL_URL = "https://tritonai.ucsd.edu/developer-apis/start.html#harness";
 
 const DEFAULT_DESKTOP_RELEASE_REPOSITORY = "UCSD/TritonAI-Harness";
 const GITHUB_REPOSITORY_SEGMENT = /^[A-Za-z0-9._-]+$/u;
@@ -54,6 +56,9 @@ export function getDesktopUpdateReleaseHistoryUrl(
 export function resolveDesktopUpdateButtonAction(
   state: DesktopUpdateState,
 ): DesktopUpdateButtonAction {
+  if (state.reinstallRequired !== undefined) {
+    return "reinstall";
+  }
   if (
     state.downloadedVersion &&
     (state.status === "downloaded" ||
@@ -115,6 +120,13 @@ export function getDesktopUpdateButtonTooltip(
   state: DesktopUpdateState,
   resolve: MessageResolver = m,
 ): string {
+  if (state.reinstallRequired !== undefined) {
+    return resolve(
+      msg(
+        "Harness could not verify this update, so it was not installed. Click to reinstall from the TritonAI site; your threads and settings stay.",
+      ),
+    );
+  }
   if (
     state.notAppliedVersion !== undefined &&
     (state.status === "available" || state.status === "downloaded") &&

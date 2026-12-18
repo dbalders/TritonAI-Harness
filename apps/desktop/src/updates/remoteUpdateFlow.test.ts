@@ -181,4 +181,23 @@ describe("nextRemoteDesktopUpdateStep", () => {
       reason: "The desktop app update failed.",
     });
   });
+
+  it("treats reinstall-required signature rejections as terminal without checking or retrying", () => {
+    const reason =
+      "Harness could not verify this update, so it was not installed. Reinstall from the TritonAI site; your threads and settings stay.";
+    const rejected = makeState({
+      status: "error",
+      availableVersion: "0.4.5",
+      downloadedVersion: null,
+      errorContext: "download",
+      canRetry: false,
+      message: reason,
+      reinstallRequired: { version: "0.4.5" },
+    });
+    assert.deepEqual(nextRemoteDesktopUpdateStep(rejected, NO_ATTEMPTS, null), {
+      action: "done",
+      outcome: "failed",
+      reason,
+    });
+  });
 });

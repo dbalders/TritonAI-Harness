@@ -105,6 +105,7 @@ function fixture(t) {
   const save = (name, value) => fs.writeFileSync(path.join(root, name), JSON.stringify(value));
   for (const [name, names] of [
     ["latest-mac.yml", [`${mac}.zip`, `${mac}.dmg`]],
+    ["latest-ucsd-mac.yml", [`${mac}.zip`, `${mac}.dmg`]],
     ["latest-linux.yml", linux],
     ["latest.yml", [`${win}.exe`]],
   ])
@@ -127,18 +128,29 @@ function fixture(t) {
       ...composition,
       artifacts: [artifacts[name]],
     });
-  return { root, version, mac, win, save };
+  const unpinnedOptions = {
+    legacyBridgeManifestPath: path.join(
+      path.dirname(root),
+      `${path.basename(root)}-no-bridge-pin.yml`,
+    ),
+  };
+  return {
+    root,
+    version,
+    mac,
+    win,
+    save,
+    verify: (targetVersion = version, options = unpinnedOptions) =>
+      verifyControlledReleaseAssets(root, targetVersion, options),
+  };
 }
 
 // regression: #236 fix(desktop): harden macOS updates and release validation
 test("accepts complete Stable assets but blocks a corrupt updater ZIP", async (t) => {
   const f = fixture(t);
-  assert.equal(
-    await verifyControlledReleaseAssets(f.root, f.version),
-    path.join(f.root, `${f.mac}.zip`),
-  );
+  assert.equal(await f.verify(), path.join(f.root, `${f.mac}.zip`));
   fs.appendFileSync(path.join(f.root, `${f.mac}.zip`), "corrupt");
-  await assert.rejects(() => verifyControlledReleaseAssets(f.root, f.version), /size differs/);
+  await assert.rejects(() => f.verify(), /size differs/);
 });
 // regression: #236 fix(desktop): harden macOS updates and release validation
 test("blocks corrupt or missing platform assets", async (t) => {
@@ -146,10 +158,10 @@ test("blocks corrupt or missing platform assets", async (t) => {
   const image = path.join(f.root, "TritonAI-Harness-x86_64.AppImage");
   const bytes = fs.readFileSync(image);
   fs.writeFileSync(image, Buffer.alloc(bytes.length));
-  await assert.rejects(() => verifyControlledReleaseAssets(f.root, f.version), /checksum differs/);
+  await assert.rejects(() => f.verify(), /checksum differs/);
   fs.writeFileSync(image, bytes);
   fs.unlinkSync(path.join(f.root, `${f.win}.exe`));
-  await assert.rejects(() => verifyControlledReleaseAssets(f.root, f.version));
+  await assert.rejects(() => f.verify());
 });
 test(
   "rejects a symlink in place of a release file",
@@ -159,7 +171,7 @@ test(
     const name = path.join(f.root, `${f.mac}.zip.blockmap`);
     fs.unlinkSync(name);
     fs.symlinkSync(`${f.mac}.dmg.blockmap`, name);
-    await assert.rejects(verifyControlledReleaseAssets(f.root, f.version), /regular release asset/);
+    await assert.rejects(f.verify(), /regular release asset/);
   },
 );
 for (const staleAsset of [
@@ -170,24 +182,54 @@ for (const staleAsset of [
   test(`blocks an additional draft asset: ${staleAsset}`, async (t) => {
     const f = fixture(t);
     fs.writeFileSync(path.join(f.root, staleAsset), "stale draft content");
-    await assert.rejects(
-      () => verifyControlledReleaseAssets(f.root, f.version),
-      /exact expected set/,
-    );
+    await assert.rejects(() => f.verify(), /exact expected set/);
   });
 }
 // regression: #236 fix(desktop): harden macOS updates and release validation
 test("blocks a feed pointing at another version or the Nightly track", async (t) => {
   const f = fixture(t);
-  await assert.rejects(
-    () => verifyControlledReleaseAssets(f.root, "0.3.4-nightly.20260916.1"),
-    /Nightly releases/,
-  );
+  await assert.rejects(() => f.verify("0.3.4-nightly.20260916.1"), /Nightly releases/);
   const file = path.join(f.root, "latest-mac.yml");
   const manifest = JSON.parse(fs.readFileSync(file));
   manifest.version = "0.3.3";
   f.save("latest-mac.yml", manifest);
-  await assert.rejects(() => verifyControlledReleaseAssets(f.root, f.version), /wrong version/);
+  await assert.rejects(() => f.verify(), /wrong version/);
+});
+
+test("accepts a pinned legacy bridge latest-mac.yml when it matches the committed pin byte-for-byte", async (t) => {
+  const f = fixture(t);
+  const pinContents = [
+    "version: 0.3.3",
+    "files:",
+    "  - url: ../v0.3.3/TritonAI-Harness-0.3.3-arm64.zip",
+    "    sha512: bridgeZipSha512==",
+    "    size: 123456",
+    "path: ../v0.3.3/TritonAI-Harness-0.3.3-arm64.zip",
+    "sha512: bridgeZipSha512==",
+    "releaseName: v0.3.3",
+    "releaseNotes: Bridge update for UC San Diego signing transition.",
+    "",
+  ].join("\n");
+  // Keep the pin outside the verified release asset directory.
+  const pinRoot = fs.mkdtempSync(path.join(os.tmpdir(), "bridge-pin-"));
+  t.after(() => fs.rmSync(pinRoot, { recursive: true, force: true }));
+  const committedPin = path.join(pinRoot, "macos-legacy-bridge-manifest.yml");
+  fs.writeFileSync(committedPin, pinContents);
+  fs.writeFileSync(path.join(f.root, "latest-mac.yml"), pinContents);
+  assert.equal(
+    await verifyControlledReleaseAssets(f.root, f.version, {
+      legacyBridgeManifestPath: committedPin,
+    }),
+    path.join(f.root, `${f.mac}.zip`),
+  );
+  fs.writeFileSync(path.join(f.root, "latest-mac.yml"), `${pinContents}\n`);
+  await assert.rejects(
+    () =>
+      verifyControlledReleaseAssets(f.root, f.version, {
+        legacyBridgeManifestPath: committedPin,
+      }),
+    /byte-for-byte/,
+  );
 });
 
 // regression: #260 fix(release): leave controlled builds as drafts by default

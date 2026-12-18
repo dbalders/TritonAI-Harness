@@ -52,6 +52,15 @@ export function nextRemoteDesktopUpdateStep(
       reason: `Update ${state.notAppliedVersion} did not apply on this machine. Retry it from the desktop app there.`,
     };
   }
+  if (state.reinstallRequired !== undefined) {
+    return {
+      action: "done",
+      outcome: "failed",
+      reason:
+        state.message ??
+        "Harness could not verify this update, so it was not installed. Reinstall from the TritonAI site; your threads and settings stay.",
+    };
+  }
   // Match install admission, including retained downloads after unrelated background or earlier install errors.
   if (isInstallableDesktopUpdateState(state)) {
     return { action: "install" };

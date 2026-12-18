@@ -13367,5 +13367,12 @@
   "27d76249d09eb69f": "Granskningsguiden är klar",
   "faa3bb26abb39c93": "Granskningsguiden misslyckades",
   "b7df38b7d8792d78": "Öppna guiden",
-  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide"
+  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide",
+  "8167b68bf93f3b81": "Harness kunde inte verifiera den här uppdateringen, så den installerades inte. Klicka för att installera om från TritonAI-webbplatsen; dina trådar och inställningar finns kvar.",
+  "4bd478156b82d478": "Kunde inte öppna TritonAI:s nedladdningssida",
+  "0fee0106ca62ae96": "Ominstallation krävs",
+  "c1db85b395bcbdcf": "Harness kunde inte verifiera den här uppdateringen, så den installerades inte. Dina trådar och inställningar finns kvar.",
+  "c738bf390d7a5062": "Installera om Harness",
+  "a25ef497af7e6835": "Installera om",
+  "1f4e429b52dc4756": "Harness kunde inte verifiera den här uppdateringen, så den installerades inte. Installera om från TritonAI-webbplatsen; dina trådar och inställningar finns kvar."
 }
