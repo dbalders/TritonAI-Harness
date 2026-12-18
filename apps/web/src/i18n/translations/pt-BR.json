@@ -9487,7 +9487,10 @@
   "9268a10862868fe5": "Repetir a pré-visualização da animação do painel",
   "5e18f0df7636f315": "Clipboard API is unavailable while copying the device code.",
   "8c9399ee0458153d": "Failed to copy the device code to the clipboard.",
+  "75295f7becda3d86": "Não foi possível confirmar o cancelamento. Tentando novamente…",
   "cad31f48dba52439": "Não foi possível confirmar o cancelamento. Verifique a conta conectada e as permissões de acesso antes de tentar novamente.",
+  "7f44357df6c48770": "Cancelando o login…",
+  "0838429cb8f0c5f1": "Abrir a página de login",
   "1c16849175c9fdd3": "Enviar {signal}",
   "3e2c2cacab23110c": [
     "Enviar ",

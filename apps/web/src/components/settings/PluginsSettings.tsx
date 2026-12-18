@@ -20,7 +20,7 @@ import {
   UnplugIcon,
   WrenchIcon,
 } from "lucide-react";
-import { msg } from "gt-react";
+import { msg, T } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { m } from "../../i18n/messages";
 import { ensureLocalApi } from "../../localApi";
@@ -342,7 +342,7 @@ function SignInPanel({
       if (flow.cancelRequested) {
         return (
           <p className="mt-3 text-xs text-muted-foreground" role="status">
-            Cancelling sign-in…
+            <T>Cancelling sign-in…</T>
           </p>
         );
       }
@@ -360,7 +360,7 @@ function SignInPanel({
             variant="outline"
             render={<a href={flow.authorizationUrl} target="_blank" rel="noreferrer" />}
           >
-            <ExternalLinkIcon /> Open the sign-in page
+            <ExternalLinkIcon /> <T>Open the sign-in page</T>
           </Button>
           {waiting}
         </div>
@@ -1027,7 +1027,7 @@ function EnvironmentPluginsSettingsPanel({
         if (!live()) return;
         // A lost acknowledgement or a completed sign-in can leave no active flow to cancel.
         if (!isInactiveSignInError(cause) && integrationFlowIsActive(flow, pollClock())) {
-          setError(id, "Could not confirm cancellation. Retrying…");
+          setError(id, m(msg("Could not confirm cancellation. Retrying…")));
           setFlows((current) =>
             updateIntegrationFlowIfCurrent(current, id, flow.flowId, {
               ...scheduleIntegrationFlow(withIntegrationPollDelay(flow, 5)),

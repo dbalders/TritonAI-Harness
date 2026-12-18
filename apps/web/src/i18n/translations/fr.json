@@ -9485,7 +9485,10 @@
   "9268a10862868fe5": "Rejouer l’aperçu de l’animation du panneau",
   "5e18f0df7636f315": "Clipboard API is unavailable while copying the device code.",
   "8c9399ee0458153d": "Failed to copy the device code to the clipboard.",
+  "75295f7becda3d86": "Impossible de confirmer l’annulation. Nouvelle tentative…",
   "cad31f48dba52439": "Impossible de confirmer l’annulation. Vérifiez le compte connecté et les droits d’accès avant de réessayer.",
+  "7f44357df6c48770": "Annulation de la connexion…",
+  "0838429cb8f0c5f1": "Ouvrir la page de connexion",
   "1c16849175c9fdd3": "Envoyer {signal}",
   "3e2c2cacab23110c": [
     "Envoyer ",

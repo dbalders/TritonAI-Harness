@@ -1,9 +1,12 @@
 import type { IntegrationSummary } from "@t3tools/contracts";
+import { getTranslationsSnapshot, GTProvider } from "gt-react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import { act, fakeTimers, render } from "../../../test/render";
+import { initializeI18n } from "../../i18n/initializeI18n";
+import { getActiveLocale, setActiveLocale } from "../../i18n/messages";
 import { PluginsSettingsPanel } from "./PluginsSettings";
 
 const mocks = vi.hoisted(() => ({
@@ -449,17 +452,32 @@ describe("PluginsSettingsPanel", () => {
     commands.poll
       .mockRejectedValueOnce(new Error("Socket closed."))
       .mockResolvedValue(success({ state: "expired" }));
-    await using screen = await render(<PluginsSettingsPanel />);
+    const previousLocale = getActiveLocale();
+    initializeI18n(() => {});
+    onTestFinished(() => {
+      initializeI18n(() => {});
+      setActiveLocale(previousLocale);
+    });
+    const translations = await getTranslationsSnapshot("es");
+    setActiveLocale("es");
+    await using screen = await render(
+      <GTProvider locale="es" translations={translations}>
+        <PluginsSettingsPanel />
+      </GTProvider>,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Connect: Microsoft 365" }));
     await expect.element(screen.getByRole("button", { name: "Cancel" })).toBeVisible();
+    await expect.element(screen.getByText("Abrir la página de inicio de sesión")).toBeVisible();
     expect(mocks.openExternal).toHaveBeenCalledWith(authorizationUrl);
     const cancel = screen.getByRole("button", { name: "Cancel" }).element();
     if (!(cancel instanceof HTMLButtonElement)) throw new Error("Expected a Cancel button.");
     using _clock = fakeTimers();
     await act(async () => cancel.click());
     await act(async () => vi.advanceTimersByTimeAsync(0));
-    expect(screen.getByRole("alert").query()).not.toBeNull();
-    expect(screen.container.textContent).toContain("Cancelling sign-in");
+    expect(screen.getByRole("alert").element().textContent).toContain(
+      "No se pudo confirmar la cancelación. Reintentando…",
+    );
+    expect(screen.container.textContent).toContain("Cancelando el inicio de sesión…");
     await act(async () => vi.advanceTimersByTimeAsync(5_000));
     const request = {
       environmentId: "local",

@@ -9485,7 +9485,10 @@
   "9268a10862868fe5": "Vorschau der Panel-Animation erneut abspielen",
   "5e18f0df7636f315": "Clipboard API is unavailable while copying the device code.",
   "8c9399ee0458153d": "Failed to copy the device code to the clipboard.",
+  "75295f7becda3d86": "Der Abbruch konnte nicht bestätigt werden. Neuer Versuch…",
   "cad31f48dba52439": "Der Abbruch konnte nicht bestätigt werden. Prüfe das verbundene Konto und die Zugriffsrechte, bevor du es erneut versuchst.",
+  "7f44357df6c48770": "Anmeldung wird abgebrochen…",
+  "0838429cb8f0c5f1": "Anmeldeseite öffnen",
   "1c16849175c9fdd3": "{signal} senden",
   "3e2c2cacab23110c": [
     {
