@@ -14,7 +14,11 @@ const { initSync, parse } = createRequire(
 )("es-module-lexer");
 initSync();
 const parseImports = (source) => parse(source)[0];
-const { failureExitCode } = require("./finalize-macos-release.cjs");
+const {
+  failureExitCode,
+  MAC_UPDATE_SIGNING_TEAM_IDS,
+  macUpdateRequirement,
+} = require("./finalize-macos-release.cjs");
 const {
   macReleaseIdentity,
   findKeptStage,
@@ -49,7 +53,7 @@ function fixture(t, version = "0.3.4") {
     JSON.stringify({
       version,
       t3codeCommitHash: "b".repeat(12),
-      build: { productName, mac: { target: ["zip"] } },
+      build: { appId: "edu.ucsd.tritonai.harness", productName, mac: { target: ["zip"] } },
     }),
   );
   const composition = {
@@ -110,7 +114,7 @@ function fixture(t, version = "0.3.4") {
   const key = path.join(root, "AuthKey.p8");
   fs.writeFileSync(key, "test-key");
   const env = {
-    DEVELOPER_ID_APPLICATION: "Developer ID Application: Fixture (TEAM)",
+    DEVELOPER_ID_APPLICATION: "Developer ID Application: Fixture (DTZW32QN7F)",
     APPLE_API_KEY: key,
     APPLE_API_KEY_ID: "KEY",
     APPLE_API_ISSUER: "ISSUER",
@@ -706,14 +710,30 @@ test("boot gate fails closed if Electron resolves the live user-data directory",
   assert.equal(mock.getState().closed, true);
 });
 
+// codesign's rendering of the release requirement, checked on macOS 27 (2026-12-18).
+const DECOMPILED_REQUIREMENT =
+  'designated => identifier "edu.ucsd.tritonai.harness" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and (certificate leaf[subject.OU] = DTZW32QN7F or certificate leaf[subject.OU] = G789749RTK)';
+
+test("release requirement lets installs accept updates from the personal and UC San Diego teams", () => {
+  assert.deepEqual(MAC_UPDATE_SIGNING_TEAM_IDS, ["DTZW32QN7F", "G789749RTK"]);
+  assert.equal(
+    macUpdateRequirement("edu.ucsd.tritonai.harness"),
+    DECOMPILED_REQUIREMENT.replaceAll(" /* exists */", ""),
+  );
+  assert.throws(() => macUpdateRequirement(undefined), /valid appId/);
+  assert.throws(() => macUpdateRequirement('x" or anchor trusted'), /valid appId/);
+});
+
 function packagingMocks(f, status = "Accepted") {
   const calls = [];
   const signedApp = path.join(f.stageApp, "dist", "mac-arm64", `${f.productName}.app`);
   const command = (program, args, options = {}) => {
     calls.push({ program, args, options });
     if (program === "git") return { stdout: "b".repeat(40) };
+    if (program === "codesign" && args[0] === "--display" && args[1] === "--requirements")
+      return { stdout: `${DECOMPILED_REQUIREMENT}\n` };
     if (program === "codesign" && args[0] === "--display")
-      return { stderr: "Authority=Developer ID Application: Fixture (TEAM)\n" };
+      return { stderr: "Authority=Developer ID Application: Fixture (DTZW32QN7F)\n" };
     if (program === "vp") {
       fs.cpSync(f.app, signedApp, { recursive: true });
       fs.writeFileSync(
@@ -819,7 +839,17 @@ test("full finalization binds metadata after stapling, verifies payload and boot
     new RegExp(`size: ${"dmg-stapled".length}`),
   );
   const signing = mock.calls.find((call) => call.program === "vp");
-  assert.equal(signing.options.env.CSC_NAME, "Fixture (TEAM)");
+  assert.equal(signing.options.env.CSC_NAME, "Fixture (DTZW32QN7F)");
+  assert.equal(
+    signing.options.env.TRITONAI_MAC_DESIGNATED_REQUIREMENT,
+    macUpdateRequirement("edu.ucsd.tritonai.harness"),
+  );
+  assert.equal(
+    mock.calls.filter((call) => call.program === "codesign" && call.args[1] === "--requirements")
+      .length,
+    mock.calls.filter((call) => call.program === "codesign" && call.args[0] === "--verify").length,
+    "every verified app must carry the update signing requirement",
+  );
   assert.equal(signing.options.env.npm_config_user_agent, "pnpm/11.10.0");
   assert.equal(
     JSON.parse(fs.readFileSync(path.join(f.stageApp, "package.json"))).build.mac.sign,
@@ -1277,6 +1307,51 @@ test("signed payload validation failure stops before ZIP copying, notarization, 
   assert(!mock.calls.some((call) => call.args[0] === "notarytool"));
   assert(!fs.existsSync(path.join(f.release, "TritonAI-Harness-0.3.4-arm64.zip")));
   assert(!fs.existsSync(path.join(f.release, "harness-mac-verification.json")));
+});
+
+test("finalization refuses a signing team that installs would not accept before signing", async (t) => {
+  const f = fixture(t),
+    mock = packagingMocks(f);
+  await assert.rejects(
+    finalizeMacRelease({
+      harnessRoot: f.root,
+      stageRoot: f.stageRoot,
+      version: "0.3.4",
+      outputDir: f.release,
+      env: { ...f.env, DEVELOPER_ID_APPLICATION: "Developer ID Application: Other (ABCDE12345)" },
+      platform: "darwin",
+      packagingTools: mock.tools,
+      runCommand: mock.command,
+    }),
+    /MAC_UPDATE_SIGNING_TEAM_IDS/,
+  );
+  assert(!mock.calls.some((call) => call.program === "vp"));
+});
+
+test("a signed app without the update requirement stops before notarization", async (t) => {
+  const f = fixture(t),
+    mock = packagingMocks(f);
+  await assert.rejects(
+    finalizeMacRelease({
+      harnessRoot: f.root,
+      stageRoot: f.stageRoot,
+      version: "0.3.4",
+      outputDir: f.release,
+      env: f.env,
+      platform: "darwin",
+      packagingTools: mock.tools,
+      runCommand: (program, args, options) => {
+        if (program === "codesign" && args[1] === "--requirements")
+          return {
+            stdout:
+              'designated => identifier "edu.ucsd.tritonai.harness" and anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] /* exists */ and certificate leaf[field.1.2.840.113635.100.6.1.13] /* exists */ and certificate leaf[subject.OU] = DTZW32QN7F\n',
+          };
+        return mock.command(program, args, options);
+      },
+    }),
+    /does not accept updates from every team/,
+  );
+  assert(!mock.calls.some((call) => call.program === "xcrun" && call.args[0] === "notarytool"));
 });
 
 test("nightly finalization preserves product identity and writes only the nightly updater", async (t) => {
