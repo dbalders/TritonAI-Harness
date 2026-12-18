@@ -17,9 +17,31 @@ from zoneinfo import ZoneInfo
 BRANCH = "teams-release-state"
 VERSION = r"v\d+\.\d+\.\d+"
 REPO = r"https://github\.com/[\w.-]+/TritonAI-Harness"
+DEFAULT_TRITONAI_BASE_URL = "https://tritonai-api.ucsd.edu/v1"
+DEFAULT_SUMMARY_MODEL = "api-default"
+PR_BULLET = re.compile(r"^[-*]\s+(.+?)\s+by\s+@[^\s]+\s+in\s+(" + REPO + r"/pull/(\d+))$")
+INTERNAL_PREFIX = re.compile(
+    r"^(?:ci|docs|test|tests|build|style|refactor|revert)(?:\([^)]*\))?!?\s*:\s*",
+    re.IGNORECASE,
+)
+CHORE_PREFIX = re.compile(r"^chore(?:\(([^)]*)\))?!?\s*:\s*", re.IGNORECASE)
+USER_CHORE_SCOPES = frozenset({"plugins", "upstream", "sync", "provider"})
+USER_PREFIX = re.compile(r"^(?:feat|fix|perf)(?:\(([^)]*)\))?!?\s*:\s*", re.IGNORECASE)
+INTERNAL_SCOPES = frozenset({"ci", "test", "tests", "lint", "deps"})
 PR_LINK = re.compile(r" · \[#(\d+)\]\((" + REPO + r"/pull/\1)\)$")
 BOLD_TEXT = re.compile(r"\*\*([^*\n]+)\*\*")
 PACIFIC = ZoneInfo("America/Los_Angeles")
+SUMMARY_PROMPT = (
+    "Rewrite these TritonAI Harness release changes into 2 to 5 short, user-facing, "
+    "feature-based bullet points for a Microsoft Teams announcement. "
+    "Output ONLY markdown bullets starting with '- '. "
+    "Group related items by user-facing feature, platform support, or fix. "
+    "Omit author handles, PR numbers, commit prefixes, internal CI/build checks, "
+    "and repository maintenance details. "
+    "Include platform notes (such as Linux packages) when relevant. "
+    "Never invent changes not present in the input. "
+    "If no user-facing changes remain, output only: - Maintenance and build reliability updates."
+)
 
 
 def kind(r):
@@ -33,8 +55,49 @@ def kind(r):
     return None
 
 
-def descriptions(body):
+def capitalize_sentence(text):
+    first_word = text.split(None, 1)[0] if text else ""
+    if any(c.isupper() for c in first_word):
+        return text
+    if text and text[0].islower():
+        return text[0].upper() + text[1:]
+    return text
+
+
+def sanitize_text(text):
+    text = re.sub(r"<[^>]*>", "", text).replace("`", "")
+    text = re.sub(r"!?\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    return text.strip()
+
+
+def clean_pr_title(title):
+    cleaned = sanitize_text(title)
+    if not cleaned or INTERNAL_PREFIX.match(cleaned):
+        return None
+    chore_match = CHORE_PREFIX.match(cleaned)
+    if chore_match:
+        raw_scope = (chore_match.group(1) or "").strip().lower()
+        scopes = [s for s in re.split(r"[,/\s]+", raw_scope) if s]
+        if not scopes or not any(s in USER_CHORE_SCOPES for s in scopes):
+            return None
+        cleaned = cleaned[chore_match.end() :].strip()
+    else:
+        user_match = USER_PREFIX.match(cleaned)
+        if user_match:
+            raw_scope = (user_match.group(1) or "").strip().lower()
+            scopes = [s for s in re.split(r"[,/\s]+", raw_scope) if s]
+            if scopes and all(s in INTERNAL_SCOPES for s in scopes):
+                return None
+            cleaned = cleaned[user_match.end() :].strip()
+    return capitalize_sentence(cleaned) if cleaned else None
+
+
+def parse_body(body):
     text = re.sub(r"<details\b.*?</details>", "", body or "", flags=re.IGNORECASE | re.DOTALL)
+    items = []
+    summary_inputs = []
+    saw_pr = False
+    kept_pr = False
     for raw in text.splitlines():
         line = raw.strip()
         if not line or re.match(
@@ -49,13 +112,95 @@ def descriptions(body):
             continue
         if line.startswith(("macOS: available", "Windows: available")):
             continue
-        line = re.sub(r"<[^>]*>", "", line).replace("`", "")
-        line = re.sub(r"!?\[([^\]]+)\]\([^)]+\)", r"\1", line)
+        pr_match = PR_BULLET.match(line)
+        if pr_match:
+            saw_pr = True
+            pr_title, pr_url, pr_num = pr_match.groups()
+            cleaned = clean_pr_title(pr_title)
+            if cleaned:
+                kept_pr = True
+                items.append(f"• {cleaned} · [#{pr_num}]({pr_url})")
+                summary_inputs.append(f"- {sanitize_text(pr_title)}")
+            continue
+        line = sanitize_text(line)
         line = re.sub(r"^[-*]\s+", "• ", line)
         line = re.sub(r"^#+\s+(.+)", r"**\1**", line)
         line = re.sub(r" in (" + REPO + r"/pull/(\d+))$", r" · [#\2](\1)", line)
         if line.strip():
-            yield line
+            items.append(line)
+            summary_inputs.append(line)
+    if saw_pr and not kept_pr:
+        items.insert(0, "• Maintenance and build reliability updates.")
+    return items, summary_inputs, saw_pr and kept_pr
+
+
+def descriptions(body):
+    items, _, _ = parse_body(body)
+    yield from items
+
+
+def parse_summary_bullets(text):
+    if not isinstance(text, str) or not text.strip():
+        return None
+    cleaned = re.sub(r"<think\b.*?</think>", "", text, flags=re.IGNORECASE | re.DOTALL)
+    bullets = []
+    for raw in cleaned.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        match = re.match(r"^(?:[-*•])\s+(.+)$", line)
+        if not match:
+            continue
+        item = sanitize_text(match.group(1))
+        if not item or len(item) > 300 or "@" in item or re.search(r"https?://", item, re.IGNORECASE):
+            return None
+        bullets.append(f"• {item}")
+    if not (1 <= len(bullets) <= 6):
+        return None
+    return bullets
+
+
+def summarize_with_tritonai(tag, label, summary_inputs):
+    api_key = os.environ.get("TRITONAI_API_KEY", "").strip()
+    if not api_key or not summary_inputs:
+        return None
+    base = (os.environ.get("TRITONAI_API_BASE_URL", "").strip() or DEFAULT_TRITONAI_BASE_URL).rstrip("/")
+    parsed = urlsplit(base)
+    if parsed.scheme != "https" or not parsed.hostname:
+        return None
+    endpoint = base + ("/chat/completions" if base.endswith("/v1") else "/v1/chat/completions")
+    model = os.environ.get("TEAMS_SUMMARY_MODEL", "").strip() or DEFAULT_SUMMARY_MODEL
+    body = {
+        "model": model,
+        "temperature": 0.2,
+        "max_tokens": 450,
+        "messages": [
+            {"role": "system", "content": SUMMARY_PROMPT},
+            {
+                "role": "user",
+                "content": f"Release: [{label}] TritonAI Harness {tag}\n\nChanges:\n" + "\n".join(summary_inputs),
+            },
+        ],
+    }
+    req = Request(
+        endpoint,
+        data=json.dumps(body).encode(),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+        },
+    )
+    try:
+        with build_opener(NoRedirect).open(req, timeout=25) as reply:
+            data = json.loads(reply.read().decode())
+        content = data["choices"][0]["message"]["content"]
+        return parse_summary_bullets(content)
+    except Exception:  # noqa: BLE001 - summary is best-effort; never fail or leak secrets.
+        print(
+            "Warning: Teams release summary unavailable; using cleaned release notes.",
+            file=sys.stderr,
+        )
+        return None
 
 
 def inline_html(text):
@@ -91,7 +236,7 @@ def render_html(title, subtitle, url, items):
     return "".join(parts)
 
 
-def payload(r):
+def payload(r, summarize=None):
     label = kind(r)
     tag = r["tag_name"]
     url = r["html_url"]
@@ -135,8 +280,12 @@ def payload(r):
             ],
         }
 
+    parsed_items, summary_inputs, should_summarize = parse_body(r.get("body"))
+    source_items = None
+    if should_summarize and summarize is not None:
+        source_items = summarize(tag, label, summary_inputs)
     items = []
-    for line in descriptions(r.get("body")):
+    for line in source_items or parsed_items:
         items.append(line)
         if len(json.dumps(build(items)).encode()) > 22000 or len(items) > 52:
             items.pop()
@@ -158,8 +307,12 @@ def github(path, update=None):
     if update:
         cmd.extend(["--method", "PUT", "--input", "-"])
         data = json.dumps(update)
-    # Keep the Teams credential out of child processes.
-    env = {k: v for k, v in os.environ.items() if k != "TEAMS_WEBHOOK"}
+    # Keep webhook and model credentials out of child processes.
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k not in {"TEAMS_WEBHOOK", "TRITONAI_API_KEY", "TRITONAI_API_BASE_URL"}
+    }
     return json.loads(subprocess.check_output(cmd, text=True, input=data, env=env))
 
 
@@ -196,7 +349,7 @@ def post(msg):
         return reply.status
 
 
-def announce(releases, ledger, save, send, preview):
+def announce(releases, ledger, save, send, preview, summarize=None):
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", ledger["since"]):
         raise ValueError("Invalid delivery start date")
     posts = ledger["posts"]
@@ -206,7 +359,7 @@ def announce(releases, ledger, save, send, preview):
             continue
         if tag in posts or any(p["id"] == r["id"] for p in posts.values()):
             continue
-        card = payload(r)
+        card = payload(r, summarize=None if preview else summarize)
         if preview:
             print("Would announce", tag)
             continue
@@ -241,7 +394,15 @@ def main():
         raise ValueError("Invalid Teams webhook")
     ledger, save = load_ledger()
     releases = github("releases?per_page=100")
-    announce(releases, ledger, save, post, os.environ.get("PREVIEW") != "false")
+    preview = os.environ.get("PREVIEW") != "false"
+    announce(
+        releases,
+        ledger,
+        save,
+        post,
+        preview,
+        summarize=None if preview else summarize_with_tritonai,
+    )
 
 
 if __name__ == "__main__":

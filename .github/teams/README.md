@@ -18,6 +18,16 @@ it to `@{triggerBody()?['html']}` (leave **Subject** blank, since `html`
 includes the linked title). Existing Adaptive Card webhook workflows continue
 to work via `attachments`.
 
+Auto-generated PR bullet lists (such as Nightly releases) drop internal
+`ci`/`docs`/`test`/`build`/`style`/`refactor`/`revert` PRs (and non-user `chore`
+PRs, while keeping `chore(plugins/upstream/sync/provider)`) and strip
+`by @author` attributions and commit prefixes. When **TRITONAI_API_KEY** is
+present, those auto-generated notes are further condensed into 2–5 feature-based
+bullets using the TritonAI gateway (`api-default` by default, or
+**TEAMS_SUMMARY_MODEL**), automatically falling back to the cleaned bullet list
+on any error. Hand-written release notes (such as Stable releases) are kept as
+written.
+
 The separate **teams-release-state** branch contains only public delivery metadata
 in posts.json. Preserve its UTC start time and the previous release IDs and tags.
 The sender records a claim before posting. If the outcome is ambiguous the job
