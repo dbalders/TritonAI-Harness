@@ -327,7 +327,7 @@ does not prove the complete download, quit, replacement, and relaunch sequence.
 
 ### First hosted proof
 
-[Run 34678772820](https://github.com/dbalders/TritonAI-Harness/actions/runs/34678772820) proved the
+[Run 34678772820](https://github.com/UCSD/TritonAI-Harness/actions/runs/34678772820) proved the
 unsigned Mac ARM64 package on a standard hosted runner: approximately 5m09s total, including a
 3m28s artifact build. This is not a signed/full-release benchmark. Initial checkout failed due
 to an unmapped vendored gitlink; the root `.gitmodules` mapping fixes credential cleanup without
@@ -376,7 +376,7 @@ again into an empty directory, compare the recorded test hashes, and run
 Then publish the stable release:
 
 ```sh
-gh release edit v0.3.4 --repo dbalders/TritonAI-Harness --draft=false --prerelease=false --latest
+gh release edit v0.3.4 --repo UCSD/TritonAI-Harness --draft=false --prerelease=false --latest
 ```
 
 Manual promotion does not execute this workflow's version-finalization or Discord jobs. Reconcile

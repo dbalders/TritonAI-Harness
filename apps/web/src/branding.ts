@@ -33,6 +33,5 @@ export const APP_DISPLAY_NAME =
   formatAppDisplayName({ baseName: APP_BASE_NAME, stageLabel: APP_STAGE_LABEL });
 export const APP_VERSION = import.meta.env.APP_VERSION || "0.0.0";
 // The Installer sets up the desktop app with the managed runtime; see docs/user/install.md.
-export const DESKTOP_DOWNLOAD_URL =
-  "https://github.com/dbalders/TritonAI-Installer/releases/latest";
+export const DESKTOP_DOWNLOAD_URL = "https://github.com/UCSD/TritonAI-Installer/releases/latest";
 export const MOBILE_APP_URL = "https://testflight.apple.com/join/7fUqZU3C";

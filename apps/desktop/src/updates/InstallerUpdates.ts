@@ -30,9 +30,9 @@ const INSTALLER_VERSION_MARKER_RELATIVE_PATH = [
 // The Installer repository is moving from dbalders to the UCSD organization. GitHub
 // redirects the old API path after the transfer, so the check follows that redirect, trusts
 // only a final response from https://api.github.com, and accepts assets under either owner.
-const INSTALLER_RELEASE_OWNERS = ["dbalders", "UCSD"] as const;
+const INSTALLER_RELEASE_OWNERS = ["UCSD", "dbalders"] as const;
 const GITHUB_API_ORIGIN = "https://api.github.com";
-const GITHUB_RELEASE_URL = `${GITHUB_API_ORIGIN}/repos/dbalders/TritonAI-Installer/releases/latest`;
+const GITHUB_RELEASE_URL = `${GITHUB_API_ORIGIN}/repos/UCSD/TritonAI-Installer/releases/latest`;
 const GITHUB_DOWNLOAD_PATH_PREFIXES = INSTALLER_RELEASE_OWNERS.map(
   (owner) => `/${owner}/TritonAI-Installer/releases/download/`,
 );

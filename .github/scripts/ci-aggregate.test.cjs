@@ -47,11 +47,18 @@ for (const result of ["failure", "cancelled", "skipped"]) {
   });
 }
 
+test("check requires every other CI job", () => {
+  const allOtherJobs = Object.keys(workflow.jobs)
+    .filter((id) => id !== "check")
+    .sort();
+  assert.deepEqual([...workflow.jobs.check.needs].sort(), allOtherJobs);
+});
+
 test(
   "requires native packaging unless a successful scope job explicitly excludes it",
   posix,
   () => {
-    for (const id of ["packaging_wsl", "desktop_packaging"]) {
+    for (const id of ["packaging_wsl", "desktop_packaging", "desktop_packaging_win"]) {
       for (const result of ["failure", "cancelled", "skipped"]) {
         const needs = results();
         needs[id].result = result;
@@ -61,6 +68,7 @@ test(
     const needs = results();
     needs.packaging_wsl.result = "skipped";
     needs.desktop_packaging.result = "skipped";
+    needs.desktop_packaging_win.result = "skipped";
     for (const changed of ["true", "", undefined]) {
       needs.desktop_packaging_scope.outputs.changed = changed;
       assert.notEqual(check(needs).status, 0);

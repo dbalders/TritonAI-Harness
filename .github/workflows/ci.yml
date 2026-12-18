@@ -643,8 +643,8 @@ jobs:
 
   desktop_packaging:
     name: Package ${{ matrix.label }}
-    needs: [desktop_packaging_scope, packaging_wsl]
-    if: ${{ !cancelled() && needs.desktop_packaging_scope.outputs.changed != 'false' && needs.packaging_wsl.result == 'success' }}
+    needs: [desktop_packaging_scope]
+    if: ${{ !cancelled() && needs.desktop_packaging_scope.outputs.changed != 'false' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -661,11 +661,6 @@ jobs:
             runner: ubuntu-24.04
             platform: linux
             target: AppImage
-            arch: x64
-          - label: Windows installer
-            runner: windows-2025
-            platform: win
-            target: nsis
             arch: x64
     env:
       PACKAGING_VERSION: 0.0.0-nightly.20000101.1
@@ -687,22 +682,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libsecret-1-dev pkg-config build-essential imagemagick xvfb dbus-x11 gnome-keyring
       - *packaging_plugins
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: matrix.platform == 'win'
-        with:
-          name: packaging-check-wsl-runtime
-          path: wsl-runtime
       - name: Build unsigned candidate with Nightly payload validators
         shell: bash
         run: |
           set -euo pipefail
-          args=(--platform "${{ matrix.platform }}" --target "${{ matrix.target }}" --arch "${{ matrix.arch }}"
-            --build-version "$PACKAGING_VERSION" --verbose --plugin-configuration-prevalidated
-            --plugin-validation-receipt "$GITHUB_WORKSPACE/.release-input/managed-plugin-validation-receipt.json")
-          if [[ "${{ matrix.platform }}" == "win" ]]; then
-            args+=(--wsl-runtime "$GITHUB_WORKSPACE/wsl-runtime/t3-$PACKAGING_VERSION-linux-x64.tar.gz")
-          fi
-          vp run dist:desktop:artifact "${args[@]}"
+          vp run dist:desktop:artifact \
+            --platform "${{ matrix.platform }}" --target "${{ matrix.target }}" --arch "${{ matrix.arch }}" \
+            --build-version "$PACKAGING_VERSION" --verbose --plugin-configuration-prevalidated \
+            --plugin-validation-receipt "$GITHUB_WORKSPACE/.release-input/managed-plugin-validation-receipt.json"
       - name: Open both Linux packages and verify the loaded plugins
         if: matrix.platform == 'linux'
         run: node scripts/verify-linux-packages.ts "$PACKAGING_VERSION"
@@ -710,8 +697,42 @@ jobs:
         if: matrix.platform == 'mac'
         shell: bash
         run: node scripts/verify-macos-update-zip.cjs "release/TritonAI-Harness-$PACKAGING_VERSION-arm64.zip"
+
+  desktop_packaging_win:
+    name: Package Windows installer
+    needs: [desktop_packaging_scope, packaging_wsl]
+    if: ${{ !cancelled() && needs.desktop_packaging_scope.outputs.changed != 'false' && needs.packaging_wsl.result == 'success' }}
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      PACKAGING_VERSION: 0.0.0-nightly.20000101.1
+      TRITONAI_PLUGIN_COMPOSITION_SOURCE: ${{ github.workspace }}/.release-input/plugins
+    steps:
+      - *packaging_checkout
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: false
+          run-install: false
+      - name: Install frozen desktop dependencies
+        run: vp install --frozen-lockfile --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/scripts...
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+      - *packaging_plugins
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packaging-check-wsl-runtime
+          path: wsl-runtime
+      - name: Build unsigned candidate with Nightly payload validators
+        shell: bash
+        run: |
+          set -euo pipefail
+          vp run dist:desktop:artifact \
+            --platform win --target nsis --arch x64 \
+            --build-version "$PACKAGING_VERSION" --verbose --plugin-configuration-prevalidated \
+            --plugin-validation-receipt "$GITHUB_WORKSPACE/.release-input/managed-plugin-validation-receipt.json" \
+            --wsl-runtime "$GITHUB_WORKSPACE/wsl-runtime/t3-$PACKAGING_VERSION-linux-x64.tar.gz"
       - name: Install, upgrade, and boot the Windows candidate
-        if: matrix.platform == 'win'
         shell: pwsh
         run: |
           $installer = (Resolve-Path "release/TritonAI-Harness-$env:PACKAGING_VERSION-x64.exe").Path
@@ -735,6 +756,7 @@ jobs:
         desktop_packaging_scope,
         packaging_wsl,
         desktop_packaging,
+        desktop_packaging_win,
       ]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -750,7 +772,7 @@ jobs:
               and .value.result == "skipped"
               and $needs.mobile_native_changes.result == "success"
               and $needs.mobile_native_changes.outputs.changed == "false")
-            or ((.key == "packaging_wsl" or .key == "desktop_packaging")
+            or ((.key == "packaging_wsl" or .key == "desktop_packaging" or .key == "desktop_packaging_win")
               and .value.result == "skipped"
               and $needs.desktop_packaging_scope.result == "success"
               and $needs.desktop_packaging_scope.outputs.changed == "false"))' > /dev/null

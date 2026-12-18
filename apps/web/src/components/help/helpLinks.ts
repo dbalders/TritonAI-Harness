@@ -16,7 +16,7 @@ export const HELP_SETTINGS_LINKS = [
 const SEARCH_ITEMS: readonly SettingsSearchItem[] = SETTINGS_SEARCH_ITEMS;
 const SETTINGS_DESTINATIONS = new Set(Object.keys(SETTINGS_SECTION_LABELS) as SettingsPath[]);
 
-export const HELP_ISSUE_TRACKER_URL = "https://github.com/dbalders/TritonAI-Harness/issues/new";
+export const HELP_ISSUE_TRACKER_URL = "https://github.com/UCSD/TritonAI-Harness/issues/new";
 
 /** Model text cannot turn arbitrary destinations, query payloads, or host files into links. */
 export function resolveHelpLink(href: string | undefined) {

@@ -5443,7 +5443,7 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     description: "TritonAI Harness desktop build",
     license: "MIT",
     // Required by the .deb control file.
-    homepage: "https://github.com/dbalders/TritonAI-Harness",
+    homepage: "https://github.com/UCSD/TritonAI-Harness",
     author: "UC San Diego",
     main: "apps/desktop/dist-electron/boot.cjs",
     build: yield* createBuildConfig(

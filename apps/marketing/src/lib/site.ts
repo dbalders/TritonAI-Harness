@@ -1,4 +1,4 @@
-export const GITHUB_REPOSITORY_URL = "https://github.com/dbalders/TritonAI-Harness";
+export const GITHUB_REPOSITORY_URL = "https://github.com/UCSD/TritonAI-Harness";
 
 export const IOS_APP_STORE_URL =
   "https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824";

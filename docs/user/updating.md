@@ -29,7 +29,7 @@ If the desktop app's server keeps failing at startup, TritonAI Harness shows a w
 that it could not start instead of opening the app. If a newer version is available, choose
 **Update** to install it. If not, the window points to the last version that started on your
 computer. Use **Copy details** to include the error in a bug report. Rerun the
-[TritonAI Installer](https://github.com/dbalders/TritonAI-Installer/releases/latest) to repair
+[TritonAI Installer](https://github.com/UCSD/TritonAI-Installer/releases/latest) to repair
 the installation.
 
 ## Continue threads after restarts

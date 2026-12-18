@@ -12,7 +12,7 @@ curl -fsSL https://vite.plus | bash
 On Windows, clone with long paths enabled so `.repos/` checks out cleanly:
 
 ```powershell
-git clone -c core.longpaths=true https://github.com/dbalders/TritonAI-Harness.git
+git clone -c core.longpaths=true https://github.com/UCSD/TritonAI-Harness.git
 ```
 
 From the repository root:
