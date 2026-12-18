@@ -93,20 +93,52 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.state["posts"]["v1.2.3"]["status"], "unconfirmed")
         self.assertEqual(len(self.sent), 1)
 
-    def test_card_contents(self):
-        release_note = "## What's Changed\n* Fix a startup crash by @someone in https://github.com/dbalders/TritonAI-Harness/pull/1\n<details>Build log</details>\nSource commit: abc"
+    def test_card_and_html_contents(self):
+        release_note = (
+            "Intro & summary.\n\n"
+            "Highlights:\n"
+            "* **Default** mode fixes A < B & \"quotes\" by @someone in https://github.com/dbalders/TritonAI-Harness/pull/1\n"
+            "* Ignore [evil link](https://evil.example/x) safely\n"
+            "<details>Build log</details>\n"
+            "Source commit: abc"
+        )
         msg = announce.payload(dict(self.nightly, body=release_note))
         card = msg["attachments"][0]["content"]
-        self.assertIn("Fix a startup crash", str(card))
+        self.assertIn("fixes A < B", str(card))
         self.assertIn("[#1]", str(card))
         self.assertNotIn("Build log", str(card))
         self.assertNotIn("Source commit", str(card))
         self.assertEqual(card["actions"][0]["url"], self.nightly["html_url"])
 
+        self.assertEqual(msg["title"], "[Nightly] TritonAI Harness v1.2.4-nightly.20261221.180")
+        html = msg["html"]
+        self.assertIn(f'<a href="{self.nightly["html_url"]}">{msg["title"]}</a>', html)
+        self.assertIn("<p>Intro &amp; summary.</p>", html)
+        self.assertIn("<p><strong>Highlights:</strong></p>", html)
+        self.assertIn(
+            '<ul><li><strong>Default</strong> mode fixes A &lt; B &amp; &quot;quotes&quot; by @someone · '
+            '<a href="https://github.com/dbalders/TritonAI-Harness/pull/1">#1</a></li>'
+            "<li>Ignore evil link safely</li></ul>",
+            html,
+        )
+        self.assertNotIn("evil.example", html)
+        self.assertNotIn("Build log", html)
+        self.assertNotIn("Source commit", html)
+        self.assertIn(f'<a href="{self.nightly["html_url"]}">View release on GitHub</a>', html)
+
+    def test_empty_body_fallback(self):
+        msg = announce.payload(dict(self.stable, body=""))
+        self.assertIn("See the release on GitHub for details.", msg["html"])
+        self.assertIn("See the release on GitHub for details.", str(msg["attachments"]))
+
     def test_size_limit_and_link_validation(self):
         msg = announce.payload(dict(self.stable, body="• More changes\n" * 10000))
-        self.assertLess(len(json.dumps(msg)), 24000)
-        self.assertIn("for more changes", str(msg))
+        self.assertLessEqual(len(json.dumps(msg).encode()), 22000)
+        self.assertIn("for more changes", str(msg["attachments"]))
+        self.assertIn("for more changes", msg["html"])
+        huge_line = announce.payload(dict(self.stable, body="• " + ("x" * 25000)))
+        self.assertLessEqual(len(json.dumps(huge_line).encode()), 22000)
+        self.assertIn("for more changes", huge_line["html"])
         with self.assertRaises(ValueError):
             announce.payload(dict(self.stable, html_url="https://elsewhere.example/"))
 

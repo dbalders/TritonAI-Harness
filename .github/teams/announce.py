@@ -2,6 +2,7 @@
 
 import base64
 import datetime as dt
+from html import escape
 import json
 import os
 import re
@@ -16,6 +17,8 @@ from zoneinfo import ZoneInfo
 BRANCH = "teams-release-state"
 VERSION = r"v\d+\.\d+\.\d+"
 REPO = r"https://github\.com/[\w.-]+/TritonAI-Harness"
+PR_LINK = re.compile(r" · \[#(\d+)\]\((" + REPO + r"/pull/\1)\)$")
+BOLD_TEXT = re.compile(r"\*\*([^*\n]+)\*\*")
 PACIFIC = ZoneInfo("America/Los_Angeles")
 
 
@@ -55,6 +58,39 @@ def descriptions(body):
             yield line
 
 
+def inline_html(text):
+    escaped = escape(text, quote=True)
+    escaped = BOLD_TEXT.sub(r"<strong>\1</strong>", escaped)
+    return PR_LINK.sub(r' · <a href="\2">#\1</a>', escaped)
+
+
+def render_html(title, subtitle, url, items):
+    safe_url = escape(url, quote=True)
+    parts = [
+        f'<p><strong><a href="{safe_url}">{escape(title)}</a></strong><br>{escape(subtitle)}</p>',
+        "<p><strong>What’s changed</strong></p>",
+    ]
+    bullets = []
+
+    def flush():
+        if bullets:
+            parts.append("<ul>" + "".join(bullets) + "</ul>")
+            bullets.clear()
+
+    for line in items:
+        if line.startswith("• "):
+            bullets.append(f"<li>{inline_html(line[2:])}</li>")
+        else:
+            flush()
+            if line == "Highlights:":
+                parts.append("<p><strong>Highlights:</strong></p>")
+            else:
+                parts.append(f"<p>{inline_html(line)}</p>")
+    flush()
+    parts.append(f'<p><a href="{safe_url}">View release on GitHub</a></p>')
+    return "".join(parts)
+
+
 def payload(r):
     label = kind(r)
     tag = r["tag_name"]
@@ -64,47 +100,51 @@ def payload(r):
     published = dt.datetime.fromisoformat(r["published_at"].replace("Z", "+00:00"))
     date = published.astimezone(PACIFIC).strftime("%b %-d, %Y")
     title = f"[{label}] TritonAI Harness {tag}"
+    subtitle = f"Released {date} · {'Opt-in testing build' if label == 'Nightly' else 'Stable release'}"
 
     def block(text, **style):
         return dict(type="TextBlock", text=text, wrap=True, **style)
 
-    lines = [
-        block(title, weight="Bolder", size="Medium", color="Accent" if label == "Nightly" else "Good"),
-        block(
-            f"Released {date} · {'Opt-in testing build' if label == 'Nightly' else 'Stable release'}",
-            spacing="Small",
-            isSubtle=True,
-            size="Small",
-        ),
-        block("What’s changed", weight="Bolder", separator=True, spacing="Medium"),
-    ]
-    card = {
-        "type": "AdaptiveCard",
-        "version": "1.2",
-        "body": lines,
-        "actions": [{"type": "Action.OpenUrl", "title": "View release on GitHub", "url": url}],
-    }
-    msg = {
-        "type": "message",
-        "attachments": [
-            {
-                "contentType": "application/vnd.microsoft.card.adaptive",
-                "contentUrl": None,
-                "content": card,
-            }
-        ],
-    }
+    def build(entries):
+        effective = entries or ["See the release on GitHub for details."]
+        lines = [
+            block(title, weight="Bolder", size="Medium", color="Accent" if label == "Nightly" else "Good"),
+            block(subtitle, spacing="Small", isSubtle=True, size="Small"),
+            block("What’s changed", weight="Bolder", separator=True, spacing="Medium"),
+            *(
+                block(line, spacing="Small", **({"weight": "Bolder"} if line == "Highlights:" else {}))
+                for line in effective
+            ),
+        ]
+        card = {
+            "type": "AdaptiveCard",
+            "version": "1.2",
+            "body": lines,
+            "actions": [{"type": "Action.OpenUrl", "title": "View release on GitHub", "url": url}],
+        }
+        return {
+            "type": "message",
+            "title": title,
+            "html": render_html(title, subtitle, url, effective),
+            "attachments": [
+                {
+                    "contentType": "application/vnd.microsoft.card.adaptive",
+                    "contentUrl": None,
+                    "content": card,
+                }
+            ],
+        }
+
+    items = []
     for line in descriptions(r.get("body")):
-        lines.append(
-            block(line, spacing="Small", **({"weight": "Bolder"} if line == "Highlights:" else {}))
-        )
-        if len(json.dumps(msg).encode()) > 22000 or len(lines) > 55:
-            lines.pop()
-            lines.append(block("See the full release on GitHub for more changes."))
+        items.append(line)
+        if len(json.dumps(build(items)).encode()) > 22000 or len(items) > 52:
+            items.pop()
+            items.append("See the full release on GitHub for more changes.")
+            while len(items) > 1 and len(json.dumps(build(items)).encode()) > 22000:
+                items.pop(-2)
             break
-    if len(lines) == 3:
-        lines.append(block("See the release on GitHub for details."))
-    return msg
+    return build(items)
 
 
 class NoRedirect(HTTPRedirectHandler):
