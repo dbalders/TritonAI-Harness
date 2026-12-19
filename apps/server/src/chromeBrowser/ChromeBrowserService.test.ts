@@ -209,9 +209,11 @@ it.effect(
           yield* service.cleanupThread(THREAD_ID);
         }).pipe(Effect.provide(layer));
 
-        assert.equal(bridge.received[0]?.operation, "session.start");
-        assert.deepEqual(bridge.received[0]?.args, { name: "Check orders" });
-        assert.equal(bridge.received[1]?.operation, "tabs.open");
+        const starts = bridge.received.filter((entry) => entry.operation === "session.start");
+        assert.equal(starts.length, 2);
+        assert.deepEqual(starts[0]?.args, { name: "Check orders" });
+        assert.notEqual(starts[0]?.sessionId, starts[1]?.sessionId);
+        assert.isTrue(bridge.received.some((entry) => entry.operation === "tabs.open"));
         assert.isFalse(bridge.received.some((entry) => entry.operation === "tabs.list"));
         assert.equal(bridge.received.at(-1)?.operation, "session.end");
       } finally {

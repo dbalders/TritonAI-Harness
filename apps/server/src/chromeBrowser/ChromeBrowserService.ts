@@ -38,6 +38,10 @@ function threadSessionPrefix(threadId: ThreadId): string {
   return `t3-${digest}`;
 }
 
+function createThreadSessionId(threadId: ThreadId): string {
+  return `${threadSessionPrefix(threadId)}-${NodeCrypto.randomUUID().slice(0, 8)}`;
+}
+
 function matchesThreadSession(sessionId: string, threadId: ThreadId): boolean {
   const prefix = threadSessionPrefix(threadId);
   return sessionId === prefix || sessionId.startsWith(`${prefix}-`);
@@ -274,13 +278,25 @@ const make = Effect.gen(function* () {
       const existing = sessions.get(threadId);
       if (existing) return [existing, sessions] as const;
       const created: ThreadChromeSession = {
-        sessionId: threadSessionPrefix(threadId),
+        sessionId: createThreadSessionId(threadId),
         started: false,
         stopped: false,
       };
       const next = new Map(sessions);
       next.set(threadId, created);
       return [created, next] as const;
+    });
+
+  const setActiveSession = (threadId: ThreadId, sessionId: string) =>
+    Ref.modify(sessionsRef, (sessions) => {
+      const active: ThreadChromeSession = {
+        sessionId,
+        started: true,
+        stopped: false,
+      };
+      const next = new Map(sessions);
+      next.set(threadId, active);
+      return [active, next] as const;
     });
 
   const resetSession = (threadId: ThreadId) =>
@@ -338,16 +354,36 @@ const make = Effect.gen(function* () {
       const existing = sessions.get(threadId);
       if (!existing?.stopped) return sessions;
       const next = new Map(sessions);
-      // Use a fresh suffix under the deterministic thread prefix so it never collides with
-      // a tombstoned stopped session ID in Chrome while remaining discoverable on restart cleanup.
-      next.set(threadId, {
-        sessionId: `${threadSessionPrefix(threadId)}-${NodeCrypto.randomUUID().slice(0, 8)}`,
-        started: false,
-        stopped: false,
-      });
+      next.delete(threadId);
       return next;
     });
   });
+
+  const findActiveThreadSessionIds = Effect.fn("ChromeBrowserService.findActiveThreadSessionIds")(
+    function* (connection: BridgeConnection, threadId: ThreadId) {
+      const listed = yield* runCommand(
+        connection,
+        "harness-server-inspect",
+        "session.list",
+        {},
+        5_000,
+      ).pipe(Effect.orElseSucceed(() => null));
+      if (!Array.isArray(listed)) return [] as ReadonlyArray<string>;
+      const ids: string[] = [];
+      for (const entry of listed) {
+        if (
+          isRecord(entry) &&
+          entry.ended !== true &&
+          entry.stopped !== true &&
+          typeof entry.sessionId === "string" &&
+          matchesThreadSession(entry.sessionId, threadId)
+        ) {
+          ids.push(entry.sessionId);
+        }
+      }
+      return ids;
+    },
+  );
 
   const ensureSessionStarted = Effect.fn("ChromeBrowserService.ensureSessionStarted")(function* (
     connection: BridgeConnection,
@@ -362,6 +398,12 @@ const make = Effect.gen(function* () {
       });
     }
     if (session.started) return session;
+    // Reattach to an existing active Chrome session for this thread if the server restarted mid-task.
+    const existingActiveIds = yield* findActiveThreadSessionIds(connection, threadId);
+    const existingActiveId = existingActiveIds[0];
+    if (existingActiveId !== undefined) {
+      return yield* setActiveSession(threadId, existingActiveId);
+    }
     const taskName = (threadTitle?.trim() || "Harness task").slice(0, 80);
     yield* runCommand(
       connection,
@@ -581,31 +623,6 @@ const make = Effect.gen(function* () {
       },
     } satisfies ChromeBrowserScreenshotResult;
   });
-
-  const findActiveThreadSessionIds = Effect.fn("ChromeBrowserService.findActiveThreadSessionIds")(
-    function* (connection: BridgeConnection, threadId: ThreadId) {
-      const listed = yield* runCommand(
-        connection,
-        threadSessionPrefix(threadId),
-        "session.list",
-        {},
-        5_000,
-      ).pipe(Effect.orElseSucceed(() => null));
-      if (!Array.isArray(listed)) return [] as ReadonlyArray<string>;
-      const ids: string[] = [];
-      for (const entry of listed) {
-        if (
-          isRecord(entry) &&
-          entry.ended !== true &&
-          typeof entry.sessionId === "string" &&
-          matchesThreadSession(entry.sessionId, threadId)
-        ) {
-          ids.push(entry.sessionId);
-        }
-      }
-      return ids;
-    },
-  );
 
   const finishThread: ChromeBrowserService["Service"]["finishThread"] = Effect.fn(
     "ChromeBrowserService.finishThread",

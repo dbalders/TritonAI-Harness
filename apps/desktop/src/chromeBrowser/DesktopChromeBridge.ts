@@ -374,6 +374,8 @@ export async function startChromeBridgeServer(
     if (
       command.operation !== "session.end" &&
       command.operation !== "session.stop" &&
+      command.operation !== "session.list" &&
+      command.operation !== "status" &&
       stoppedSessions.has(command.sessionId)
     ) {
       return Promise.reject(
