@@ -13463,5 +13463,12 @@
   "27d76249d09eb69f": "Review guide ready",
   "faa3bb26abb39c93": "Review guide failed",
   "b7df38b7d8792d78": "Open guide",
-  "9e91e9a77b664e4e": "Could not start a review guide"
+  "9e91e9a77b664e4e": "Could not start a review guide",
+  "8167b68bf93f3b81": "Harness could not verify this update, so it was not installed. Click to reinstall from the TritonAI site; your threads and settings stay.",
+  "4bd478156b82d478": "Unable to open the TritonAI download page",
+  "0fee0106ca62ae96": "Reinstall required",
+  "c1db85b395bcbdcf": "Harness could not verify this update, so it was not installed. Your threads and settings stay.",
+  "c738bf390d7a5062": "Reinstall Harness",
+  "a25ef497af7e6835": "Reinstall",
+  "1f4e429b52dc4756": "Harness could not verify this update, so it was not installed. Reinstall from the TritonAI site; your threads and settings stay."
 }

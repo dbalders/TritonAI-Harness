@@ -3,6 +3,7 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 
 import * as Integrations from "../integrations/IntegrationRegistry.ts";
@@ -78,6 +79,58 @@ export function deferredPluginTool(
   return { namespace, deferLoading: true };
 }
 
+const SCHEMA_MAP_KEYWORDS = new Set(["$defs", "definitions", "patternProperties", "properties"]);
+const SCHEMA_LIST_KEYWORDS = new Set(["allOf", "anyOf", "oneOf"]);
+const SCHEMA_VALUE_KEYWORDS = new Set(["additionalProperties", "items"]);
+
+const codexSubschema = (schema: unknown): unknown =>
+  Predicate.isObject(schema) ? codexPluginInputSchema(schema) : schema;
+
+/**
+ * Codex's tool schema has no `patternProperties` and drops it, so an object that names its keys
+ * only by pattern reached the model as one that allows no keys. Advertise those values under
+ * `additionalProperties`, which Codex keeps. Each call still decodes the plugin's exact schema.
+ */
+function codexPluginInputSchema(
+  schema: Readonly<Record<string, unknown>>,
+): Readonly<Record<string, unknown>> {
+  const lowered = Object.fromEntries(
+    Object.entries(schema).map(([keyword, value]) => [
+      keyword,
+      SCHEMA_MAP_KEYWORDS.has(keyword) && Predicate.isObject(value)
+        ? Object.fromEntries(
+            Object.entries(value).map(([name, child]) => [name, codexSubschema(child)]),
+          )
+        : SCHEMA_LIST_KEYWORDS.has(keyword) && Array.isArray(value)
+          ? value.map(codexSubschema)
+          : SCHEMA_VALUE_KEYWORDS.has(keyword)
+            ? codexSubschema(value)
+            : value,
+    ]),
+  );
+  const { patternProperties, additionalProperties, ...rest } = lowered;
+  // Only a closed object loses its keys; any other still accepts them once Codex drops the patterns.
+  if (!Predicate.isObject(patternProperties) || additionalProperties !== false) return lowered;
+  const allowed = Object.entries(patternProperties).filter(([, value]) => value !== false);
+  if (allowed.length === 0) return lowered;
+  const values = allowed.map(([, value]) => value);
+  const named = Predicate.isObject(rest.properties) && Object.keys(rest.properties).length > 0;
+  const patterns = allowed.map(([pattern]) => `\`${pattern}\``).join(" or ");
+  const keys = `${named ? "Other keys" : "Keys"} must match ${patterns}.`;
+  return {
+    ...rest,
+    description:
+      typeof rest.description === "string" && rest.description.trim()
+        ? `${rest.description} ${keys}`
+        : keys,
+    additionalProperties: values.includes(true)
+      ? true
+      : values.length === 1
+        ? values[0]
+        : { anyOf: values },
+  };
+}
+
 /** A native thread's disclosed catalog; each invocation still checks the live grant. */
 export const makeCodexFlatToolCatalog = Effect.fn("makeCodexFlatToolCatalog")(function* (input: {
   readonly threadId: ThreadId;
@@ -131,7 +184,7 @@ export const makeCodexFlatToolCatalog = Effect.fn("makeCodexFlatToolCatalog")(fu
               canonicalName: definition.name,
               name: dynamicName,
               description: `${definition.description} Integration plugin tool: ${definition.name}.`,
-              inputSchema: integrationToolJsonSchema(definition),
+              inputSchema: codexPluginInputSchema(integrationToolJsonSchema(definition)),
               requiresApproval: registry.toolRequiresApprovalSync?.(definition.name) ?? false,
               ...deferredPluginTool(definition.name, input.deferPluginTools === true),
             },

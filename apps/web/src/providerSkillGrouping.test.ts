@@ -34,7 +34,7 @@ function entry(
     description: `${name} description`,
     section,
     revision: "a".repeat(40),
-    sourceUrl: `https://github.com/dbalders/UCSD-Skills-Library/tree/${"a".repeat(40)}/${name}`,
+    sourceUrl: `https://github.com/UCSD/UCSD-Skills-Library/tree/${"a".repeat(40)}/${name}`,
   };
 }
 

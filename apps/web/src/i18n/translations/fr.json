@@ -13452,5 +13452,12 @@
   "27d76249d09eb69f": "Guide de revue prêt",
   "faa3bb26abb39c93": "Échec du guide de revue",
   "b7df38b7d8792d78": "Ouvrir le guide",
-  "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue"
+  "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue",
+  "8167b68bf93f3b81": "Harness n'a pas pu vérifier cette mise à jour, elle n'a donc pas été installée. Cliquez pour réinstaller depuis le site TritonAI ; vos fils et paramètres sont conservés.",
+  "4bd478156b82d478": "Impossible d'ouvrir la page de téléchargement TritonAI",
+  "0fee0106ca62ae96": "Réinstallation requise",
+  "c1db85b395bcbdcf": "Harness n'a pas pu vérifier cette mise à jour, elle n'a donc pas été installée. Vos fils et paramètres sont conservés.",
+  "c738bf390d7a5062": "Réinstaller Harness",
+  "a25ef497af7e6835": "Réinstaller",
+  "1f4e429b52dc4756": "Harness n'a pas pu vérifier cette mise à jour, elle n'a donc pas été installée. Réinstallez depuis le site TritonAI ; vos fils et paramètres sont conservés."
 }

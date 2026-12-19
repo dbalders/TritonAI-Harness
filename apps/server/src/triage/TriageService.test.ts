@@ -108,8 +108,8 @@ it.effect("sessions started during a clone share it, and a release tag is looked
     yield* Queue.take(fetches);
 
     assert.deepEqual(sourceRepositories, [
-      "https://github.com/dbalders/TritonAI-Harness",
-      "https://github.com/dbalders/TritonAI-Harness",
+      "https://github.com/UCSD/TritonAI-Harness",
+      "https://github.com/UCSD/TritonAI-Harness",
     ]);
 
     assert.deepEqual(

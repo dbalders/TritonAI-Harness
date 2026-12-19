@@ -6,6 +6,7 @@ import {
   getDesktopUpdateReleaseHistoryUrl,
   getDesktopUpdateActionError,
   getDesktopUpdateReleaseUrl,
+  HARNESS_REINSTALL_URL,
   installDesktopUpdate,
   resolveDesktopUpdateButtonAction,
 } from "./desktopUpdate.logic";
@@ -148,6 +149,23 @@ describe("desktop update button state", () => {
     };
     expect(resolveDesktopUpdateButtonAction(state)).toBe("none");
   });
+
+  it("returns reinstall with honest verification guidance when signature verification failed", () => {
+    const state: DesktopUpdateState = {
+      ...baseState,
+      status: "error",
+      availableVersion: "0.4.5",
+      downloadedVersion: null,
+      errorContext: "download",
+      canRetry: false,
+      reinstallRequired: { version: "0.4.5" },
+    };
+    expect(resolveDesktopUpdateButtonAction(state)).toBe("reinstall");
+    expect(getDesktopUpdateButtonTooltip(state)).toContain("could not verify this update");
+    expect(HARNESS_REINSTALL_URL).toBe(
+      "https://tritonai.ucsd.edu/developer-apis/start.html#harness",
+    );
+  });
 });
 
 describe("desktop update UI helpers", () => {
@@ -159,10 +177,10 @@ describe("desktop update UI helpers", () => {
     "owner/repo?tab=notes",
   ])("falls back to Harness for an invalid configured repository: %s", (repository) => {
     expect(getDesktopUpdateReleaseHistoryUrl(repository)).toBe(
-      "https://github.com/dbalders/TritonAI-Harness/releases",
+      "https://github.com/UCSD/TritonAI-Harness/releases",
     );
     expect(getDesktopUpdateReleaseUrl("1.2.3", repository)).toBe(
-      "https://github.com/dbalders/TritonAI-Harness/releases/tag/v1.2.3",
+      "https://github.com/UCSD/TritonAI-Harness/releases/tag/v1.2.3",
     );
   });
 });

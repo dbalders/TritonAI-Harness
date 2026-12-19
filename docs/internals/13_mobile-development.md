@@ -221,7 +221,7 @@ Configure Xcode Cloud once from the shared `TritonAIHarnessPreview` scheme in
 
 - Use the UCSD team (`G789749RTK`) and existing Preview app (`6813180967`,
   `edu.ucsd.tritonai.harness.preview`).
-- Connect `dbalders/TritonAI-Harness` and set the branch-change start condition
+- Connect `UCSD/TritonAI-Harness` and set the branch-change start condition
   to `mobile-nightly` only.
 - Archive for iOS distribution, then add the TestFlight post-action and the
   intended tester group. Xcode Cloud manages the distribution signing keys.

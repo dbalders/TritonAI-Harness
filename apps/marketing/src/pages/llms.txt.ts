@@ -10,7 +10,7 @@ Harness uses a managed Codex runtime connected to TritonAI.
 
 - [Source](${GITHUB_REPOSITORY_URL})
 - [Harness releases](${GITHUB_REPOSITORY_URL}/releases)
-- [TritonAI Installer](https://github.com/dbalders/TritonAI-Installer/releases/latest)
+- [TritonAI Installer](https://github.com/UCSD/TritonAI-Installer/releases/latest)
 - [Product usage data](${GITHUB_REPOSITORY_URL}/blob/main/docs/user/telemetry.md)
 
 T3 Code's npm package, mobile store apps, t3.codes and app.t3.codes are upstream properties.

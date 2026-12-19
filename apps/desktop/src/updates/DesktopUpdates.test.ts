@@ -1118,7 +1118,7 @@ describe("DesktopUpdates", () => {
             assert.isTrue(isDesktopUpdateSetChannelError(error));
             yield* updates.check("manual");
             assert.deepEqual(harness.channelChecks().at(-1), {
-              channel,
+              channel: channel === "latest" ? "latest-ucsd" : channel,
               allowPrerelease: channel === "nightly",
               // An older build can lack this one's migrations; only a guarded track switch may.
               allowDowngrade: false,
@@ -1505,4 +1505,99 @@ describe("DesktopUpdates under a managed policy", () => {
       }),
     ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
   });
+
+  it.effect(
+    "maps macOS Stable updates to the latest-ucsd feed without changing Nightly or Windows",
+    () => {
+      const macStable = makeHarness({ platform: "darwin", appVersion: "0.4.4" });
+      const macNightly = makeHarness({
+        platform: "darwin",
+        appVersion: "0.4.4-nightly.20261218.1",
+      });
+      const winStable = makeHarness({ platform: "win32", appVersion: "0.4.4" });
+
+      return Effect.gen(function* () {
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const updates = yield* DesktopUpdates.DesktopUpdates;
+            yield* updates.configure;
+            yield* updates.check("manual");
+            assert.equal((yield* updates.getState).channel, "latest");
+            assert.equal(macStable.channelChecks().at(-1)?.channel, "latest-ucsd");
+          }),
+        ).pipe(Effect.provide(Layer.merge(TestClock.layer(), macStable.layer)));
+
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const updates = yield* DesktopUpdates.DesktopUpdates;
+            yield* updates.configure;
+            yield* updates.check("manual");
+            assert.equal((yield* updates.getState).channel, "nightly");
+            assert.equal(macNightly.channelChecks().at(-1)?.channel, "nightly");
+          }),
+        ).pipe(Effect.provide(Layer.merge(TestClock.layer(), macNightly.layer)));
+
+        yield* Effect.scoped(
+          Effect.gen(function* () {
+            const updates = yield* DesktopUpdates.DesktopUpdates;
+            yield* updates.configure;
+            yield* updates.check("manual");
+            assert.equal((yield* updates.getState).channel, "latest");
+            assert.equal(winStable.channelChecks().at(-1)?.channel, "latest");
+          }),
+        ).pipe(Effect.provide(Layer.merge(TestClock.layer(), winStable.layer)));
+      });
+    },
+  );
+
+  it.effect(
+    "marks a code-signature rejection as reinstall-required and disables install-on-quit",
+    () => {
+      const harness = makeHarness({
+        platform: "darwin",
+        appVersion: "0.4.4",
+        downloadUpdate: Effect.fail(
+          new ElectronUpdater.ElectronUpdaterDownloadUpdateError({
+            channel: "latest-ucsd",
+            cause: new Error(
+              "Code signature at URL file:///tmp/TritonAI%20Harness.app did not pass validation: code failed to satisfy specified code requirement(s)",
+            ),
+          }),
+        ),
+      });
+
+      return Effect.scoped(
+        Effect.gen(function* () {
+          const updates = yield* DesktopUpdates.DesktopUpdates;
+          yield* updates.configure;
+          harness.emit("update-available", { version: "0.4.5" });
+          yield* flushCallbacks;
+
+          const result = yield* updates.download;
+          assert.isTrue(result.accepted);
+          assert.isFalse(result.completed);
+
+          const state = yield* updates.getState;
+          assert.equal(state.status, "error");
+          assert.isNull(state.downloadedVersion);
+          assert.isFalse(state.canRetry);
+          assert.deepEqual(state.reinstallRequired, { version: "0.4.5" });
+          assert.equal(harness.nativeUpdaterEvents().at(-1), false);
+
+          // Re-reporting the same rejected version keeps reinstallRequired instead of re-offering.
+          harness.emit("update-available", { version: "0.4.5" });
+          yield* flushCallbacks;
+          assert.deepEqual((yield* updates.getState).reinstallRequired, { version: "0.4.5" });
+
+          // A different release clears the reinstall block.
+          harness.emit("update-available", { version: "0.4.6" });
+          yield* flushCallbacks;
+          const next = yield* updates.getState;
+          assert.equal(next.status, "available");
+          assert.equal(next.availableVersion, "0.4.6");
+          assert.isUndefined(next.reinstallRequired);
+        }),
+      ).pipe(Effect.provide(Layer.merge(TestClock.layer(), harness.layer)));
+    },
+  );
 });

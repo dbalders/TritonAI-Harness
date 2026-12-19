@@ -12,7 +12,27 @@ import { gateDynamicToolCall } from "./CodexDynamicTools.ts";
 import { deferredPluginTool, makeCodexFlatToolCatalog } from "./CodexFlatTools.ts";
 import { makePluginToolBrowser } from "./CodexPluginToolDiscovery.ts";
 
-const plugins = vi.hoisted(() => ({ draftsEnabled: false }));
+const plugins = vi.hoisted(() => ({
+  draftsEnabled: false,
+  jiraCreateSchema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["summary"],
+    properties: {
+      summary: { type: "string" },
+      customFields: {
+        type: "object",
+        description: "Exact customfield_N IDs.",
+        additionalProperties: false,
+        patternProperties: {
+          "^customfield_[1-9][0-9]{0,9}$": { type: "string" },
+          "^customfield_0": false,
+        },
+      },
+      row: { type: "object", patternProperties: { "^[a-z]+$": { type: "number" } } },
+    },
+  },
+}));
 
 vi.mock("../integrations/IntegrationRegistry.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../integrations/IntegrationRegistry.ts")>()),
@@ -24,6 +44,15 @@ vi.mock("../integrations/IntegrationRegistry.ts", async (importOriginal) => ({
         description: "Create one unsent reply draft.",
         input: Schema.Struct({ messageId: Schema.String, body: Schema.String }),
         readOnly: false,
+        openWorld: true,
+      },
+      {
+        name: "jira.changes.prepare_create_issue",
+        description: "Preview a new issue.",
+        input: Schema.Any.check(
+          Schema.makeFilter(() => true, { toJsonSchema: () => plugins.jiraCreateSchema }),
+        ),
+        readOnly: true,
         openWorld: true,
       },
     ],
@@ -127,19 +156,30 @@ describe("deferred plugin catalog", () => {
   const threadId = ThreadId.make("deferred-write-thread");
   const instanceId = ProviderInstanceId.make("codex");
 
+  const catalogLayer = Layer.mergeAll(
+    McpProviderSessions.layer,
+    NodeServices.layer,
+    ServerConfig.layerTest(process.cwd(), { prefix: "codex-flat-tools-test-" }).pipe(
+      Layer.provide(NodeServices.layer),
+    ),
+  );
+  const startSession = Effect.gen(function* () {
+    const sessions = yield* McpProviderSessions.McpProviderSessions;
+    yield* sessions.set({
+      environmentId: EnvironmentId.make("environment:deferred-write"),
+      threadId,
+      providerSessionId: "mcp:deferred-write",
+      providerInstanceId: instanceId,
+      endpoint: "http://127.0.0.1:3773/mcp",
+      authorizationHeader: "Bearer thread-credential",
+      browserToolsAvailable: false,
+      capabilities: new Set(["integrations.invoke"]),
+    });
+  });
+
   it.effect("keeps a disabled write in the thread so enabling it later works", () =>
     Effect.gen(function* () {
-      const sessions = yield* McpProviderSessions.McpProviderSessions;
-      yield* sessions.set({
-        environmentId: EnvironmentId.make("environment:deferred-write"),
-        threadId,
-        providerSessionId: "mcp:deferred-write",
-        providerInstanceId: instanceId,
-        endpoint: "http://127.0.0.1:3773/mcp",
-        authorizationHeader: "Bearer thread-credential",
-        browserToolsAvailable: false,
-        capabilities: new Set(["integrations.invoke"]),
-      });
+      yield* startSession;
       plugins.draftsEnabled = false;
       const catalog = yield* makeCodexFlatToolCatalog({
         threadId,
@@ -158,16 +198,27 @@ describe("deferred plugin catalog", () => {
       plugins.draftsEnabled = true;
       const admitted = yield* gateDynamicToolCall({ options: catalog.options, payload });
       assert.isTrue(admitted.allowed);
-    }).pipe(
-      Effect.provide(
-        Layer.mergeAll(
-          McpProviderSessions.layer,
-          NodeServices.layer,
-          ServerConfig.layerTest(process.cwd(), { prefix: "codex-flat-tools-test-" }).pipe(
-            Layer.provide(NodeServices.layer),
-          ),
-        ),
-      ),
-    ),
+    }).pipe(Effect.provide(catalogLayer)),
+  );
+
+  // regression: Codex drops patternProperties, so Jira custom fields reached the model as an
+  // object that allows no keys and always arrived as {}.
+  it.effect("advertises pattern-keyed plugin fields in a form Codex keeps", () =>
+    Effect.gen(function* () {
+      yield* startSession;
+      const catalog = yield* makeCodexFlatToolCatalog({ threadId, instanceId });
+      const jira = catalog.options.dynamicTools?.find(
+        (tool) => tool.name === "jira_changes_prepare_create_issue",
+      );
+      assert.deepEqual(jira?.inputSchema.properties, {
+        summary: { type: "string" },
+        customFields: {
+          type: "object",
+          description: "Exact customfield_N IDs. Keys must match `^customfield_[1-9][0-9]{0,9}$`.",
+          additionalProperties: { type: "string" },
+        },
+        row: plugins.jiraCreateSchema.properties.row,
+      });
+    }).pipe(Effect.provide(catalogLayer)),
   );
 });

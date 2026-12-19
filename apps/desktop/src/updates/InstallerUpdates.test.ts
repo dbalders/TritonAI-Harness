@@ -160,7 +160,7 @@ describe("installer repository transfer to UCSD", () => {
     const client = HttpClient.make((request) =>
       Effect.sync(() => {
         requested.push(request.url);
-        if (request.url.includes("/repos/dbalders/")) {
+        if (request.url.includes("/repos/UCSD/")) {
           return HttpClientResponse.fromWeb(
             request,
             new Response(null, { status: 301, headers: { location: redirectLocation } }),
@@ -186,7 +186,7 @@ describe("installer repository transfer to UCSD", () => {
       const release = yield* fetchLatestInstallerRelease(client);
       expect(release).toMatchObject({ tag_name: "v1.5.0" });
       expect(requested).toEqual([
-        "https://api.github.com/repos/dbalders/TritonAI-Installer/releases/latest",
+        "https://api.github.com/repos/UCSD/TritonAI-Installer/releases/latest",
         "https://api.github.com/repositories/1061800000/releases/latest",
       ]);
     }),

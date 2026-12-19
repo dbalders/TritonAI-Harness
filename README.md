@@ -24,7 +24,7 @@ You’ll need a TritonAI API key and an internet connection for setup.
 
 ### Mac and Windows
 
-1. Download the [latest TritonAI Installer](https://github.com/dbalders/TritonAI-Installer/releases/latest) for your computer.
+1. Download the [latest TritonAI Installer](https://github.com/UCSD/TritonAI-Installer/releases/latest) for your computer.
 2. Run the installer and follow the guided setup. It installs Harness, its managed runtime, and UCSD skills, and configures TritonAI access.
 3. Open **TritonAI Harness** and start with a small, specific task. Add relevant files and describe what a useful result would look like.
 
@@ -35,7 +35,7 @@ The installer handles the runtime setup; you do not need to install Node.js or C
 ### Linux x64
 
 Install Codex CLI and check that `codex --version` works in your desktop session. Download
-the **x86_64.AppImage** or **amd64.deb** from a [Harness release](https://github.com/dbalders/TritonAI-Harness/releases) that includes Linux packages.
+the **x86_64.AppImage** or **amd64.deb** from a [Harness release](https://github.com/UCSD/TritonAI-Harness/releases) that includes Linux packages.
 
 - **AppImage** — Put it in a permanent, writable folder. Allow execution in file properties or run `chmod +x` on the file, then open it.
 - **Debian or Ubuntu** — Open the `.deb` in your software installer, then launch TritonAI Harness from the applications menu.
@@ -45,7 +45,7 @@ choose **Add key** to [configure TritonAI access](docs/user/tritonai-access-keys
 Linux packages include the same managed plugins as the other desktops on that release.
 You manage Codex separately on Linux.
 
-Harness is actively developed. Check the [release notes](https://github.com/dbalders/TritonAI-Harness/releases) for changes in your version and the [update guide](docs/user/updates.md) for keeping it current.
+Harness is actively developed. Check the [release notes](https://github.com/UCSD/TritonAI-Harness/releases) for changes in your version and the [update guide](docs/user/updates.md) for keeping it current.
 
 ## Vision and roadmap
 
@@ -93,7 +93,7 @@ Browse the [documentation index](docs/README.md) for more guides.
 
 ### Help and feedback
 
-For bugs, installation problems, questions, or feature requests, [open an issue](https://github.com/dbalders/TritonAI-Harness/issues/new/choose). Include your app version, operating system, what you expected, and what happened. Keep API keys and private campus information out of public issues.
+For bugs, installation problems, questions, or feature requests, [open an issue](https://github.com/UCSD/TritonAI-Harness/issues/new/choose). Include your app version, operating system, what you expected, and what happened. Keep API keys and private campus information out of public issues.
 
 Community skill contributions are welcome through [TritonAI Commons](docs/user/tritonai-commons.md). Outside product-code pull requests are not currently accepted; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -138,6 +138,6 @@ TritonAI Harness is an independent, unofficial project and is not affiliated wit
 
 Related repositories:
 
-- [TritonAI Installer](https://github.com/dbalders/TritonAI-Installer) — guided setup and managed-machine installation.
-- [TritonAI Plugins](https://github.com/dbalders/TritonAI-Plugins) — tool integrations and plugin packages.
-- [UCSD Skills Library](https://github.com/dbalders/UCSD-Skills-Library) — reusable skills and community contributions.
+- [TritonAI Installer](https://github.com/UCSD/TritonAI-Installer) — guided setup and managed-machine installation.
+- [TritonAI Plugins](https://github.com/UCSD/TritonAI-Plugins) — tool integrations and plugin packages.
+- [UCSD Skills Library](https://github.com/UCSD/UCSD-Skills-Library) — reusable skills and community contributions.

@@ -113,19 +113,30 @@ jobs:
           cp apps/server/dist/tritonai-managed-config.json apps/server/dist-exe/
           apps/server/dist-exe/t3-linux-x64 --version
 
-  # Everything except `t3` (apps/server). `--parallel` drops the package
-  # dependency ordering that `vp run` applies by default: these `test` tasks
-  # declare no `dependsOn` and resolve workspace deps from source, so ordering
-  # only bought us idle runners between dependency layers. The concurrency
-  # limit stays at the default 4 so peak load per runner is unchanged.
+  # Everything except `t3` (apps/server) and `@t3tools/web`. Split `@t3tools/mobile`
+  # into two matrix legs under the same job id so the `check` gate requires every
+  # leg without extra job wiring, while keeping mobile's 340s suite off the shared
+  # packages runner.
   test:
     permissions:
       contents: read
       id-token: write
-    name: Test
+    name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
     # Include browser/native setup and the expanded v0.1.1 workspace suite.
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Test
+            suite: packages
+          - name: Test Mobile 1
+            suite: mobile
+            shard: 1/2
+          - name: Test Mobile 2
+            suite: mobile
+            shard: 2/2
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -145,31 +156,38 @@ jobs:
       # electron's install.js (run by ensure:electron) reads this cache before it
       # downloads from GitHub. The key changes only with the Electron version.
       - name: Cache Electron download
+        if: matrix.suite == 'packages'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/electron
           key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/.pnpm/electron@*/node_modules/electron/package.json') }}
 
       - name: Ensure Electron runtime is installed
+        if: matrix.suite == 'packages'
         run: vp run --filter @t3tools/desktop ensure:electron
 
       - name: Install browser secret helper build libraries
+        if: matrix.suite == 'packages'
         run: |
           sudo apt-get update && sudo apt-get install -y libsecret-1-dev pkg-config build-essential
 
       - name: Test preview artifact validation
+        if: matrix.suite == 'packages'
         run: python3 -B .github/scripts/stage-preview-bundle.test.py
 
       - name: Test release checks
+        if: matrix.suite == 'packages'
         run: node --test .github/scripts/check-nightly-release.test.cjs .github/scripts/vercel-deployment-output.test.cjs .github/scripts/mobile-preview-comment.test.cjs .github/scripts/test-delta.test.cjs
 
       # The browser project runs React tests in headless Chromium. Cache the pinned
       # browser and install system packages only when shared libraries are missing.
       - name: Resolve Playwright version
+        if: matrix.suite == 'packages'
         id: playwright_version
         run: echo "version=$(node -p "require('./apps/web/node_modules/playwright/package.json').version")" >> "$GITHUB_OUTPUT"
 
       - name: Cache Chromium
+        if: matrix.suite == 'packages'
         id: chromium_cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -177,10 +195,11 @@ jobs:
           key: playwright-chromium-shell-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright_version.outputs.version }}
 
       - name: Install Chromium for web browser tests
-        if: steps.chromium_cache.outputs.cache-hit != 'true'
+        if: matrix.suite == 'packages' && steps.chromium_cache.outputs.cache-hit != 'true'
         run: node apps/web/node_modules/playwright/cli.js install --only-shell chromium
 
       - name: Install missing Chromium system dependencies
+        if: matrix.suite == 'packages'
         run: |
           browser=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f -print -quit)
           test -n "$browser"
@@ -188,13 +207,19 @@ jobs:
             node apps/web/node_modules/playwright/cli.js install-deps chromium
           fi
 
-      # apps/web runs in test_web: sharing this 4-vCPU runner with every other suite
-      # starved its browser tests past their limits.
+      # apps/web runs in test_web and apps/mobile runs in the mobile matrix legs
+      # so neither starves the other suites on a 4-vCPU runner.
       - name: Test
-        run: vp run --parallel --concurrency-limit 4 --filter '!t3' --filter '!@t3tools/monorepo' --filter '!@t3tools/web' test
+        if: matrix.suite == 'packages'
+        run: vp run --parallel --concurrency-limit 4 --filter '!t3' --filter '!@t3tools/monorepo' --filter '!@t3tools/web' --filter '!@t3tools/mobile' test
+
+      - name: Test Mobile
+        if: matrix.suite == 'mobile'
+        run: vp run --filter @t3tools/mobile test --shard ${{ matrix.shard }}
 
       # Browser tests run source modules; this boots the production chunk graph.
       - name: Boot the built web client
+        if: matrix.suite == 'packages'
         run: |
           vp run --filter @t3tools/web build
           node apps/web/scripts/verify-built-boot.ts
@@ -268,7 +293,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -618,8 +643,8 @@ jobs:
 
   desktop_packaging:
     name: Package ${{ matrix.label }}
-    needs: [desktop_packaging_scope, packaging_wsl]
-    if: ${{ !cancelled() && needs.desktop_packaging_scope.outputs.changed != 'false' && needs.packaging_wsl.result == 'success' }}
+    needs: [desktop_packaging_scope]
+    if: ${{ !cancelled() && needs.desktop_packaging_scope.outputs.changed != 'false' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -637,11 +662,6 @@ jobs:
             platform: linux
             target: AppImage
             arch: x64
-          - label: Windows installer
-            runner: windows-2025
-            platform: win
-            target: nsis
-            arch: x64
     env:
       PACKAGING_VERSION: 0.0.0-nightly.20000101.1
       TRITONAI_PLUGIN_COMPOSITION_SOURCE: ${{ github.workspace }}/.release-input/plugins
@@ -651,7 +671,7 @@ jobs:
         uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
         with:
           node-version-file: package.json
-          cache: ${{ matrix.platform != 'win' }}
+          cache: ${{ matrix.platform == 'linux' }}
           run-install: false
       - name: Install frozen desktop dependencies
         run: vp install --frozen-lockfile --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/scripts...
@@ -662,36 +682,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libsecret-1-dev pkg-config build-essential imagemagick xvfb dbus-x11 gnome-keyring
       - *packaging_plugins
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: matrix.platform == 'win'
-        with:
-          name: packaging-check-wsl-runtime
-          path: wsl-runtime
-      - name: Install Spectre-mitigated MSVC libs
-        if: matrix.platform == 'win'
-        shell: pwsh
-        run: |
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $installPath = & $vswhere -products * -latest -property installationPath
-          $setupExe = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\setup.exe"
-          $proc = Start-Process -FilePath $setupExe `
-            -ArgumentList "modify", "--installPath", "`"$installPath`"", "--add", `
-            "Microsoft.VisualStudio.Component.VC.Tools.x86.x64.Spectre", "--quiet", "--norestart" `
-            -Wait -PassThru -NoNewWindow
-          if ($null -eq $proc -or $proc.ExitCode -ne 0) {
-            throw "Visual Studio Spectre library installation failed."
-          }
       - name: Build unsigned candidate with Nightly payload validators
         shell: bash
         run: |
           set -euo pipefail
-          args=(--platform "${{ matrix.platform }}" --target "${{ matrix.target }}" --arch "${{ matrix.arch }}"
-            --build-version "$PACKAGING_VERSION" --verbose --plugin-configuration-prevalidated
-            --plugin-validation-receipt "$GITHUB_WORKSPACE/.release-input/managed-plugin-validation-receipt.json")
-          if [[ "${{ matrix.platform }}" == "win" ]]; then
-            args+=(--wsl-runtime "$GITHUB_WORKSPACE/wsl-runtime/t3-$PACKAGING_VERSION-linux-x64.tar.gz")
-          fi
-          vp run dist:desktop:artifact "${args[@]}"
+          vp run dist:desktop:artifact \
+            --platform "${{ matrix.platform }}" --target "${{ matrix.target }}" --arch "${{ matrix.arch }}" \
+            --build-version "$PACKAGING_VERSION" --verbose --plugin-configuration-prevalidated \
+            --plugin-validation-receipt "$GITHUB_WORKSPACE/.release-input/managed-plugin-validation-receipt.json"
       - name: Open both Linux packages and verify the loaded plugins
         if: matrix.platform == 'linux'
         run: node scripts/verify-linux-packages.ts "$PACKAGING_VERSION"
@@ -699,8 +697,42 @@ jobs:
         if: matrix.platform == 'mac'
         shell: bash
         run: node scripts/verify-macos-update-zip.cjs "release/TritonAI-Harness-$PACKAGING_VERSION-arm64.zip"
+
+  desktop_packaging_win:
+    name: Package Windows installer
+    needs: [desktop_packaging_scope, packaging_wsl]
+    if: ${{ !cancelled() && needs.desktop_packaging_scope.outputs.changed != 'false' && needs.packaging_wsl.result == 'success' }}
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      PACKAGING_VERSION: 0.0.0-nightly.20000101.1
+      TRITONAI_PLUGIN_COMPOSITION_SOURCE: ${{ github.workspace }}/.release-input/plugins
+    steps:
+      - *packaging_checkout
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
+        with:
+          node-version-file: package.json
+          cache: false
+          run-install: false
+      - name: Install frozen desktop dependencies
+        run: vp install --frozen-lockfile --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/scripts...
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+      - *packaging_plugins
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packaging-check-wsl-runtime
+          path: wsl-runtime
+      - name: Build unsigned candidate with Nightly payload validators
+        shell: bash
+        run: |
+          set -euo pipefail
+          vp run dist:desktop:artifact \
+            --platform win --target nsis --arch x64 \
+            --build-version "$PACKAGING_VERSION" --verbose --plugin-configuration-prevalidated \
+            --plugin-validation-receipt "$GITHUB_WORKSPACE/.release-input/managed-plugin-validation-receipt.json" \
+            --wsl-runtime "$GITHUB_WORKSPACE/wsl-runtime/t3-$PACKAGING_VERSION-linux-x64.tar.gz"
       - name: Install, upgrade, and boot the Windows candidate
-        if: matrix.platform == 'win'
         shell: pwsh
         run: |
           $installer = (Resolve-Path "release/TritonAI-Harness-$env:PACKAGING_VERSION-x64.exe").Path
@@ -724,6 +756,7 @@ jobs:
         desktop_packaging_scope,
         packaging_wsl,
         desktop_packaging,
+        desktop_packaging_win,
       ]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -739,7 +772,7 @@ jobs:
               and .value.result == "skipped"
               and $needs.mobile_native_changes.result == "success"
               and $needs.mobile_native_changes.outputs.changed == "false")
-            or ((.key == "packaging_wsl" or .key == "desktop_packaging")
+            or ((.key == "packaging_wsl" or .key == "desktop_packaging" or .key == "desktop_packaging_win")
               and .value.result == "skipped"
               and $needs.desktop_packaging_scope.result == "success"
               and $needs.desktop_packaging_scope.outputs.changed == "false"))' > /dev/null

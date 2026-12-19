@@ -13451,5 +13451,12 @@
   "27d76249d09eb69f": "Review-Leitfaden bereit",
   "faa3bb26abb39c93": "Review-Leitfaden fehlgeschlagen",
   "b7df38b7d8792d78": "Leitfaden öffnen",
-  "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden"
+  "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden",
+  "8167b68bf93f3b81": "Harness konnte dieses Update nicht verifizieren, daher wurde es nicht installiert. Klicken Sie, um es von der TritonAI-Website neu zu installieren; Ihre Threads und Einstellungen bleiben erhalten.",
+  "4bd478156b82d478": "TritonAI-Downloadseite konnte nicht geöffnet werden",
+  "0fee0106ca62ae96": "Neuinstallation erforderlich",
+  "c1db85b395bcbdcf": "Harness konnte dieses Update nicht verifizieren, daher wurde es nicht installiert. Ihre Threads und Einstellungen bleiben erhalten.",
+  "c738bf390d7a5062": "Harness neu installieren",
+  "a25ef497af7e6835": "Neu installieren",
+  "1f4e429b52dc4756": "Harness konnte dieses Update nicht verifizieren, daher wurde es nicht installiert. Installieren Sie es von der TritonAI-Website neu; Ihre Threads und Einstellungen bleiben erhalten."
 }

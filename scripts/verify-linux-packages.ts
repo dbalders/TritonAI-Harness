@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as Config from "effect/Config";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -54,6 +55,14 @@ const run = Effect.fn("runLinuxPackageCheck")(function* (
 
 // Exercise both release payloads without installing into the runner's /opt or requiring FUSE.
 export const verifyLinuxPackages = Effect.fn("verifyLinuxPackages")(function* (version: string) {
+  // The launch checks unlock gnome-keyring with the caller's home and runtime directories. On a
+  // desktop that is the user's real keyring, so run them only on disposable CI hosts.
+  if ((yield* Config.String("CI").pipe(Config.withDefault(""))) !== "true") {
+    return yield* new LinuxPackageError({
+      message:
+        "This check unlocks and writes the caller's gnome-keyring. Run it on a CI runner or in a disposable container with CI=true.",
+    });
+  }
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;

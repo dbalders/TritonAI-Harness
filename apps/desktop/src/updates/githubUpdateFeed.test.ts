@@ -105,3 +105,78 @@ describe("GitHubProvider nightly lookup", () => {
     });
   });
 });
+
+describe("GitHubProvider macOS Stable two-manifest bridge feed", () => {
+  const pinnedBridgeManifest = [
+    "version: 0.4.4",
+    "files:",
+    "  - url: ../v0.4.4/TritonAI-Harness-0.4.4-arm64.zip",
+    "    sha512: bridgeZipSha512==",
+    "    size: 123456",
+    "path: ../v0.4.4/TritonAI-Harness-0.4.4-arm64.zip",
+    "sha512: bridgeZipSha512==",
+    "releaseName: v0.4.4",
+    "releaseNotes: Bridge update for UC San Diego signing transition.",
+    "",
+  ].join("\n");
+
+  const ucsdReleaseManifest = [
+    "version: 0.4.5",
+    "files:",
+    "  - url: TritonAI-Harness-0.4.5-arm64.zip",
+    "    sha512: ucsdZipSha512==",
+    "    size: 234567",
+    "path: TritonAI-Harness-0.4.5-arm64.zip",
+    "sha512: ucsdZipSha512==",
+    "",
+  ].join("\n");
+
+  const createStableMacProvider = (channel: string, currentVersion: string) => {
+    const request = async ({ path = "" }: { readonly path?: string | null }) => {
+      if (path === `${REPO}/releases.atom`) return atomFeed(["v0.4.5", "v0.4.4"]);
+      if (path === `${REPO}/releases/latest`) return JSON.stringify({ tag_name: "v0.4.5" });
+      if (path === `${REPO}/releases/download/v0.4.5/latest-mac.yml`) return pinnedBridgeManifest;
+      if (path === `${REPO}/releases/download/v0.4.5/latest-ucsd-mac.yml`)
+        return ucsdReleaseManifest;
+      throw new Error(`Unexpected path: ${path}`);
+    };
+    return new GitHubProvider(
+      { provider: "github", owner: "pingdotgg", repo: "t3code" },
+      {
+        allowPrerelease: false,
+        channel,
+        currentVersion: semver.parse(currentVersion),
+        fullChangelog: false,
+      } as ProviderArgs[1],
+      {
+        isUseMultipleRangeRequest: false,
+        platform: "darwin",
+        executor: { request },
+      } as ProviderArgs[2],
+    );
+  };
+
+  it("routes pre-bridge v0.4.3 macOS installs to the v0.4.4 bridge ZIP via latest-mac.yml", async () => {
+    const provider = createStableMacProvider("latest", "0.4.3");
+    const updateInfo = await provider.getLatestVersion();
+    const files = provider.resolveFiles(updateInfo);
+
+    expect(updateInfo.version).toBe("0.4.4");
+    expect(updateInfo.releaseName).toBe("v0.4.4");
+    expect(updateInfo.releaseNotes).toBe("Bridge update for UC San Diego signing transition.");
+    expect(files.map((file) => file.url.href)).toEqual([
+      `https://github.com${REPO}/releases/download/v0.4.4/TritonAI-Harness-0.4.4-arm64.zip`,
+    ]);
+  });
+
+  it("routes post-bridge v0.4.4 macOS installs to the UCSD-signed v0.4.5 ZIP via latest-ucsd-mac.yml", async () => {
+    const provider = createStableMacProvider("latest-ucsd", "0.4.4");
+    const updateInfo = await provider.getLatestVersion();
+    const files = provider.resolveFiles(updateInfo);
+
+    expect(updateInfo.version).toBe("0.4.5");
+    expect(files.map((file) => file.url.href)).toEqual([
+      `https://github.com${REPO}/releases/download/v0.4.5/TritonAI-Harness-0.4.5-arm64.zip`,
+    ]);
+  });
+});

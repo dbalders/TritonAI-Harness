@@ -335,6 +335,11 @@ export interface DesktopUpdateState {
   channelBlockedByPolicy?: true;
   /** The check failed only because this build's track differs from the saved `channel`. */
   trackMismatch?: { readonly buildChannel: DesktopUpdateChannel };
+  /**
+   * Update verification rejected the package's code signature (for example, after a signing
+   * certificate change). Retrying in-app will keep failing until the user reinstalls.
+   */
+  reinstallRequired?: { readonly version: string | null };
 }
 
 export interface DesktopUpdateReleaseNote {
@@ -380,6 +385,7 @@ export const DesktopUpdateStateSchema = Schema.Struct({
   notAppliedVersion: Schema.optionalKey(Schema.String),
   channelBlockedByPolicy: Schema.optionalKey(Schema.Literal(true)),
   trackMismatch: Schema.optionalKey(Schema.Struct({ buildChannel: DesktopUpdateChannelSchema })),
+  reinstallRequired: Schema.optionalKey(Schema.Struct({ version: Schema.NullOr(Schema.String) })),
 });
 
 export const DesktopCliCommandStateSchema = Schema.Struct({

@@ -57,6 +57,10 @@ import {
   isDesktopUpdateButtonDisabled,
   resolveDesktopUpdateButtonAction,
 } from "../../components/desktopUpdate.logic";
+import {
+  openDesktopUpdateReinstallPage,
+  showDesktopUpdateReinstallToast,
+} from "../../components/desktopUpdate.toast";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { isElectron } from "../../env";
@@ -189,6 +193,11 @@ function HarnessVersionSection() {
 
     const action = updateState ? resolveDesktopUpdateButtonAction(updateState) : "none";
 
+    if (action === "reinstall") {
+      void openDesktopUpdateReinstallPage(bridge);
+      return;
+    }
+
     if (action === "download") {
       void downloadLocalUpdate(bridge, { notifyDownloaded: false });
       return;
@@ -225,6 +234,10 @@ function HarnessVersionSection() {
       }
       void installDesktopUpdate(bridge)
         .then((result) => {
+          if (result.state.reinstallRequired !== undefined) {
+            showDesktopUpdateReinstallToast(bridge);
+            return;
+          }
           const actionError = getDesktopUpdateActionError(result);
           if (!actionError) return;
           toastManager.add(
@@ -290,7 +303,11 @@ function HarnessVersionSection() {
       ? !canCheckForUpdate(updateState)
       : isDesktopUpdateButtonDisabled(updateState);
 
-  const actionLabel: Record<string, string> = { download: gt("Download"), install: gt("Install") };
+  const actionLabel: Record<string, string> = {
+    download: gt("Download"),
+    install: gt("Install"),
+    reinstall: gt("Reinstall"),
+  };
   const statusLabel: Record<string, string> = {
     checking: gt("Checking…"),
     downloading: gt("Downloading…"),
@@ -299,10 +316,14 @@ function HarnessVersionSection() {
   const buttonLabel =
     actionLabel[action] ?? statusLabel[updateState?.status ?? ""] ?? gt("Check for Updates");
   const description =
-    action === "download" || action === "install"
-      ? gt("Update available.")
-      : (getDesktopUpdateDisabledReason(updateState, updatesDenial, messages) ??
-        gt("Current version of the application."));
+    action === "reinstall"
+      ? gt(
+          "Harness could not verify this update, so it was not installed. Reinstall from the TritonAI site; your threads and settings stay.",
+        )
+      : action === "download" || action === "install"
+        ? gt("Update available.")
+        : (getDesktopUpdateDisabledReason(updateState, updatesDenial, messages) ??
+          gt("Current version of the application."));
 
   return (
     <>

@@ -327,22 +327,6 @@ jobs:
         with:
           name: wsl-runtime-x64
           path: wsl-runtime
-      - name: Install Spectre-mitigated MSVC libs
-        if: matrix.platform == 'win'
-        shell: pwsh
-        run: |
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $installPath = & $vswhere -products * -latest -property installationPath
-          $setupExe = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\setup.exe"
-          $proc = Start-Process -FilePath $setupExe `
-            -ArgumentList "modify", "--installPath", "`"$installPath`"", "--add", `
-            "Microsoft.VisualStudio.Component.VC.Tools.x86.x64.Spectre", "--quiet", "--norestart" `
-            -Wait -PassThru -NoNewWindow
-          if ($null -eq $proc -or $proc.ExitCode -ne 0) {
-            $code = if ($null -ne $proc) { $proc.ExitCode } else { 1 }
-            Write-Error "Visual Studio Installer failed with exit code $code"
-            exit $code
-          }
       - name: Sign in to Azure with GitHub OIDC
         uses: azure/login@935127ca5bb3c4b02c9c2c10060028383878f33f # v3
         with:
@@ -721,25 +705,40 @@ jobs:
           if-no-files-found: error
           retention-days: 3
   test:
-    name: Test non-server packages
+    name: ${{ matrix.name }}
     needs:
       - preflight
     if: needs.preflight.outputs.build == 'true'
     runs-on: ubuntu-24.04
     # Include browser/native setup and the expanded workspace suite, as CI does.
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Test non-server packages
+            suite: packages
+          - name: Test mobile shard 1
+            suite: mobile
+            shard: 1/2
+          - name: Test mobile shard 2
+            suite: mobile
+            shard: 2/2
     steps:
       - *a2
       - *a3
       - name: Ensure Electron
+        if: matrix.suite == 'packages'
         run: vp run --filter @t3tools/desktop ensure:electron
       - name: Install browser secret helper build libraries
+        if: matrix.suite == 'packages'
         run: sudo apt-get update && sudo apt-get install -y libsecret-1-dev pkg-config
-      - &web_chromium
-        name: Install Chromium for web browser tests
-        run: node apps/web/node_modules/playwright/cli.js install --with-deps --only-shell chromium
       - name: Test
-        run: vp run --parallel --concurrency-limit 4 --filter '!t3' --filter '!@t3tools/monorepo' --filter '!@t3tools/web' test
+        if: matrix.suite == 'packages'
+        run: vp run --parallel --concurrency-limit 4 --filter '!t3' --filter '!@t3tools/monorepo' --filter '!@t3tools/web' --filter '!@t3tools/mobile' test
+      - name: Test Mobile
+        if: matrix.suite == 'mobile'
+        run: vp run --filter @t3tools/mobile test --shard ${{ matrix.shard }}
   # Run browser tests separately, as in PR CI. Sharing a runner with the other
   # packages can cause both the browser and SSH launcher tests to time out.
   test_web:
@@ -756,7 +755,8 @@ jobs:
     steps:
       - *a2
       - *a3
-      - *web_chromium
+      - name: Install Chromium for web browser tests
+        run: node apps/web/node_modules/playwright/cli.js install --with-deps --only-shell chromium
       - name: Test
         run: vp run --filter @t3tools/web test --shard ${{ matrix.shard }}/${{ strategy.job-total }}
   test_server:
@@ -770,10 +770,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard:
-          - 1
-          - 2
-          - 3
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - *a2
       - *a3
