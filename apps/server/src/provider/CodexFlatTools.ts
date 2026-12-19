@@ -108,23 +108,21 @@ function codexPluginInputSchema(
             : value,
     ]),
   );
-  const { patternProperties, additionalProperties: other, ...rest } = lowered;
-  // Left open, the object already accepts any key once Codex drops the patterns.
-  if (!Predicate.isObject(patternProperties) || other === undefined || other === true)
-    return lowered;
+  const { patternProperties, additionalProperties, ...rest } = lowered;
+  // Only a closed object loses its keys; any other still accepts them once Codex drops the patterns.
+  if (!Predicate.isObject(patternProperties) || additionalProperties !== false) return lowered;
   const allowed = Object.entries(patternProperties).filter(([, value]) => value !== false);
-  const values = [...allowed.map(([, value]) => value), ...(other === false ? [] : [other])];
-  if (values.length === 0) return lowered;
+  if (allowed.length === 0) return lowered;
+  const values = allowed.map(([, value]) => value);
   const named = Predicate.isObject(rest.properties) && Object.keys(rest.properties).length > 0;
   const patterns = allowed.map(([pattern]) => `\`${pattern}\``).join(" or ");
   const keys = `${named ? "Other keys" : "Keys"} must match ${patterns}.`;
-  const description =
-    typeof rest.description === "string" && rest.description.trim()
-      ? `${rest.description} ${keys}`
-      : keys;
   return {
     ...rest,
-    ...(other === false ? { description } : {}),
+    description:
+      typeof rest.description === "string" && rest.description.trim()
+        ? `${rest.description} ${keys}`
+        : keys,
     additionalProperties: values.includes(true)
       ? true
       : values.length === 1
