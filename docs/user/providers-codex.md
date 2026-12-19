@@ -11,7 +11,7 @@ stay hidden after an upgrade; their saved settings are preserved.
 GLM 5.3 Flash is the default on-prem model and supports text and image input. Choose Low, High
 (the default), or Extra High reasoning. GLM 5.3 remains available. Glimmer and DeepSeek have been removed from the managed catalog; saved app defaults using those models now use Flash.
 
-Cloud offers GPT-6 Astra, GPT-6.1 Sol, and Claude Opus 5.5. GPT-6.1 Sol replaces the GPT-5.6 variants in the model picker.
+Cloud offers GPT-6.1 Sol, Claude Opus 5.5, and Gemini 4 Neon. GPT-6.1 Sol replaces GPT-6 Astra and the GPT-5.6 variants in the model picker.
 
 Catalog updates do not rewrite old chats or conversation history. If an old chat's model is no longer available, choose a current model in its selector before continuing.
 

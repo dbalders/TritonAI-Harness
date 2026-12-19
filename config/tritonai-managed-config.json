@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "policyVersion": 14,
+  "policyVersion": 15,
   "provider": {
     "driver": "codex",
     "managedBinary": true,
@@ -38,6 +38,7 @@
       "gpt-5.6-luna": "gpt-6.1-sol",
       "gpt-5.6-sol": "gpt-6.1-sol",
       "gpt-5.6-terra": "gpt-6.1-sol",
+      "gpt-6-astra": "gpt-6.1-sol",
       "claude-opus-4-8": "claude-opus-5-5",
       "claude-opus-5": "claude-opus-5-5",
       "api-deepseek-v4-flash": "api-default",
@@ -91,11 +92,6 @@
         }
       },
       {
-        "id": "gpt-6-astra",
-        "name": "GPT-6 Astra",
-        "route": "frontier"
-      },
-      {
         "id": "gpt-6.1-sol",
         "name": "GPT-6.1 Sol",
         "route": "frontier"
@@ -103,6 +99,11 @@
       {
         "id": "claude-opus-5-5",
         "name": "Claude Opus 5.5",
+        "route": "frontier"
+      },
+      {
+        "id": "gemini-4-neon",
+        "name": "Gemini 4 Neon",
         "route": "frontier"
       }
     ]
