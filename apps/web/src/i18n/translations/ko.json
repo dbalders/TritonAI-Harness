@@ -2793,6 +2793,7 @@
   "b36376b3bbee0d2b": "This Mac has Apple Silicon, but TritonAI Harness is still running the Intel build under Rosetta. Download the available update to switch to the native Apple Silicon build.",
   "4419c2d1b051c0db": "This Mac has Apple Silicon, but TritonAI Harness is still running the Intel build under Rosetta. Restart to install the downloaded Apple Silicon build.",
   "c6604b8bd08e57d0": "This Mac has Apple Silicon, but TritonAI Harness is still running the Intel build under Rosetta. The next app update will replace it with the native Apple Silicon build.",
+  "8167b68bf93f3b81": "Harness가 이 업데이트를 확인하지 못해 설치하지 않았습니다. 클릭하여 TritonAI 사이트에서 다시 설치하세요. 스레드와 설정은 유지됩니다.",
   "52f309fc7a21cc9d": "업데이트 {version}이(가) 적용되지 않았습니다. 클릭하여 다시 시도하세요.",
   "8d78d07244f8b4a1": "{version} 다운로드에 실패했습니다. 클릭하여 다시 시도하세요.",
   "2dafe72242295047": "업데이트 다운로드 가능",
@@ -2811,8 +2812,12 @@
   "c8c23435e780a60c": "업데이트를 사용할 수 없음",
   "1af5f9767371ffd7": "업데이트 확인",
   "3834ad66deeb40f0": "릴리스 노트를 열 수 없습니다",
+  "4bd478156b82d478": "TritonAI 다운로드 페이지를 열 수 없습니다",
+  "0fee0106ca62ae96": "재설치 필요",
   "179817bafafe263b": "업데이트 다운로드됨",
   "cfd874b32f0c1855": "자세히 보기",
+  "c1db85b395bcbdcf": "Harness가 이 업데이트를 확인하지 못해 설치하지 않았습니다. 스레드와 설정은 유지됩니다.",
+  "c738bf390d7a5062": "Harness 다시 설치",
   "9592253e7bd2bc04": "설치하려면 업데이트 버튼에서 앱을 다시 시작하세요.",
   "2172bc45e188ef06": "재생",
   "5ed80fd96269f7e4": "테스트",
@@ -8179,6 +8184,92 @@
     },
     ")"
   ],
+  "b98fdb02fdc2a63d": "Could not check Chrome browser status.",
+  "670826ec8659bf4f": "Could not update Chrome browser setting.",
+  "89a1b3e8c6cd8569": "Enable Chrome background browser before copying a connection code.",
+  "6145e886cec62622": "Could not copy connection code.",
+  "7adba77ba6b4ca7d": "Could not copy extension folder path.",
+  "c40f4f64cd4d2110": "Could not open the TritonAI Browser extension folder.",
+  "c89c7d13daef04f7": "Could not open extension folder.",
+  "1a3b926e089887bf": "Chrome connection test failed.",
+  "22138ab5e2422011": "Could not stop Chrome browser tasks.",
+  "048b187e6c53e5c5": "Updating Chrome bridge…",
+  "521da74dec1490b2": "Checking status…",
+  "90a258fff61fd77e": "끔",
+  "69d96b835de031c8": "Connected to {browser}",
+  "8445d6e9effe3503": "Waiting for Chrome extension on port {port}",
+  "0e1021f1cc9b5e8d": "Bridge not running",
+  "81e6484a8dc7b9ae": "Let agents work quietly in background tabs in your signed-in Chrome without hijacking your screen or active tab. Works across all providers.",
+  "551c318bdc4f482f": "Chrome background browser",
+  "ad2959492887bf33": "{count} active",
+  "5311c78c61f0cf7e": "{count} site approval waiting in Chrome",
+  "c7ba9f1e0878cbe4": "Open extension folder",
+  "10e7eda01c119acc": "Path copied",
+  "e80d4bf3e5752965": "Copy extension path",
+  "8f9872a214729d9f": "Code copied",
+  "b4b89d2e31ebd2a6": "Copy connection code",
+  "ab6b806a25a8c6bf": "Testing…",
+  "572af69aabb3da72": "Test connection",
+  "972ff8b30b63409e": "Stop all tasks",
+  "533458271df1c2a4": [
+    "Open ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": "chrome://extensions"
+    },
+    " in Chrome and turn on ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": "Developer mode"
+    },
+    "."
+  ],
+  "ebae5fc85180a9cf": [
+    "Click ",
+    {
+      "t": "strong",
+      "i": 1,
+      "c": "Load unpacked"
+    },
+    " and select the",
+    " ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": "TritonAI Browser"
+    },
+    " folder."
+  ],
+  "aaed2783128272f6": [
+    "Open the ",
+    {
+      "t": "strong",
+      "i": 1,
+      "c": "TritonAI Browser"
+    },
+    " extension popup, enter Port",
+    " ",
+    {
+      "t": "span",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "k": "_gt_value_3",
+        "v": "v"
+      }
+    },
+    ", paste your connection code, and click",
+    " ",
+    {
+      "t": "strong",
+      "i": 4,
+      "c": "Connect"
+    },
+    "."
+  ],
+  "f97909f3e48a5008": "Agents will use background Chrome tabs first for interactive and signed-in web work, leaving your active tab undisturbed. Website access starts in ask-first mode inside the Chrome extension popup.",
   "d0e747ae0c4f68a5": "t3를 설치할 수 없습니다",
   "ba3ac338f36cba74": "t3를 제거할 수 없습니다",
   "9c942b53b58119b8": "t3를 PATH에 추가할 수 없습니다",
@@ -9227,7 +9318,6 @@
   "d3866ead082d14e5": "단축키 추가",
   "d4345c90894a3220": "keybindings.json 열기",
   "e56a8d51219efaa0": "검색과 일치하는 단축키가 없습니다.",
-  "90a258fff61fd77e": "끔",
   "4060244a7079a0d2": "내가 요청할 때",
   "e88c9d8769544731": "자동",
   "f22007199638f354": "에이전트가 {upstream} 팀에 피드백을 보내지 않습니다.",
@@ -10491,8 +10581,10 @@
   "132b21b672824737": "업데이트를 확인할 수 없습니다",
   "d1c62f207937d80b": "업데이트 확인에 실패했습니다.",
   "5004547dc22a40db": "다운로드",
+  "a25ef497af7e6835": "다시 설치",
   "7d04c4f0bdb67741": "최신 상태",
   "943047215ad556d5": "업데이트 확인",
+  "1f4e429b52dc4756": "Harness가 이 업데이트를 확인하지 못해 설치하지 않았습니다. TritonAI 사이트에서 다시 설치하세요. 스레드와 설정은 유지됩니다.",
   "a474bef3f2ff5815": "업데이트가 있습니다.",
   "8bf01d9bb1aee8ad": "애플리케이션의 현재 버전입니다.",
   "6034b4ac454be7e2": "This installation uses a fixed release channel.",
@@ -12350,6 +12442,7 @@
   "f2b07faba1229ce7": "상태 확인 간격",
   "5c9dc9970db79fe2": "새로 고침 가용성 버전 인증 상태 모델 백그라운드 검사 초 끔",
   "056ba6a180d114b5": "허용 끄기 켜기 열기 조작 미리 보기 도구 세션 프로젝트 재정의",
+  "52bbc6a55632d2cd": "chrome extension background signed-in browser bridge pairing tabs",
   "345075be6cacc171": "기기 호스트 ssh 원격 mac mini ID 키 연결 eas expo 클라우드 simlock 풀 게이트웨이 로컬 시뮬레이터",
   "a6b742430b05d6cc": "에이전트가 기기를 사용할 수 있음",
   "1d5d7418a83575c2": "허용 시뮬레이터 에뮬레이터 iOS Android 조작 도구 세션",
@@ -13288,12 +13381,5 @@
   "27d76249d09eb69f": "검토 가이드 준비됨",
   "faa3bb26abb39c93": "검토 가이드 실패",
   "b7df38b7d8792d78": "가이드 열기",
-  "9e91e9a77b664e4e": "검토 가이드를 시작할 수 없습니다",
-  "8167b68bf93f3b81": "Harness가 이 업데이트를 확인하지 못해 설치하지 않았습니다. 클릭하여 TritonAI 사이트에서 다시 설치하세요. 스레드와 설정은 유지됩니다.",
-  "4bd478156b82d478": "TritonAI 다운로드 페이지를 열 수 없습니다",
-  "0fee0106ca62ae96": "재설치 필요",
-  "c1db85b395bcbdcf": "Harness가 이 업데이트를 확인하지 못해 설치하지 않았습니다. 스레드와 설정은 유지됩니다.",
-  "c738bf390d7a5062": "Harness 다시 설치",
-  "a25ef497af7e6835": "다시 설치",
-  "1f4e429b52dc4756": "Harness가 이 업데이트를 확인하지 못해 설치하지 않았습니다. TritonAI 사이트에서 다시 설치하세요. 스레드와 설정은 유지됩니다."
+  "9e91e9a77b664e4e": "검토 가이드를 시작할 수 없습니다"
 }

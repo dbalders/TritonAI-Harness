@@ -29,6 +29,16 @@ export const T3_CODE_ORCHESTRATION_INSTRUCTIONS = `
 ${T3_CODE_ORCHESTRATION_SECTIONS.join("\n\n")}
 `;
 
+const T3_CODE_VISUALS_AND_PREVIEW_WITH_CHROME = `### Visuals and preview
+
+- Answer data with a trend or comparison with a chart and show any visual the user asks for here: pass an HTML file path or inline HTML to \`html_preview\`, then \`html_render\`. A screenshot on disk or a text description doesn't show it. Never start a server for it. Page tools write only on user request. Never use them to show results. Asked for an image to post, send or use elsewhere: a \`.png\` file and its path, never \`html_render\`.
+- Never use \`preview_*\` unasked to verify or show your own edit. Use \`preview_*\` for local dev servers (\`localhost\`), recordings, or when the user asks for the shared Harness browser; use \`chrome_*\` first for interactive and signed-in websites. Don't repeat preview calls from an earlier turn. Close a preview tab you opened before you reply, unless the user asked for it or uses it.`;
+
+export const T3_CODE_ORCHESTRATION_INSTRUCTIONS_WITH_CHROME = `
+
+${[...T3_CODE_ORCHESTRATION_SECTIONS.slice(0, 2), T3_CODE_VISUALS_AND_PREVIEW_WITH_CHROME].join("\n\n")}
+`;
+
 const T3_CODE_BROWSER_TOOL_INSTRUCTIONS = `
 
 ## T3 Code browser
@@ -127,12 +137,13 @@ export function t3AcpPromptWithInstructions(input: {
       : T3_CODE_ACP_DEFAULT_MODE_INSTRUCTIONS,
     ...(input.state.hasT3Mcp
       ? [
-          ...(input.state.hasChromeTools === true
-            ? [T3_CODE_CHROME_BROWSER_TOOL_INSTRUCTIONS]
-            : []),
-          T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim(),
+          input.state.hasChromeTools === true
+            ? T3_CODE_CHROME_BROWSER_TOOL_INSTRUCTIONS
+            : T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim(),
           ...(input.state.hasDeviceTools ? [T3_CODE_DEVICE_TOOL_INSTRUCTIONS] : []),
-          T3_CODE_ORCHESTRATION_INSTRUCTIONS.trim(),
+          input.state.hasChromeTools === true
+            ? T3_CODE_ORCHESTRATION_INSTRUCTIONS_WITH_CHROME.trim()
+            : T3_CODE_ORCHESTRATION_INSTRUCTIONS.trim(),
           T3_CODE_ACP_MCP_FALLBACK_INSTRUCTIONS,
         ]
       : []),

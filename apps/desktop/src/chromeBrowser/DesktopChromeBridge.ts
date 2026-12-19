@@ -145,6 +145,7 @@ export interface RunningChromeBridge {
     readonly args?: Record<string, unknown>;
     readonly deadlineMs?: number;
   }) => Promise<unknown>;
+  readonly markStopped: (sessionId: string) => void;
   readonly close: () => Promise<void>;
 }
 
@@ -338,6 +339,7 @@ export async function startChromeBridgeServer(
   };
 
   const pending = new Map<string, PendingCommand>();
+  const stoppedSessions = new Set<string>();
   let extension: ExtensionConnection | undefined;
   let closing = false;
   let boundPort = requestedPort;
@@ -357,6 +359,14 @@ export async function startChromeBridgeServer(
   }
 
   function executeCommand(command: ChromeBridgeCommand): Promise<unknown> {
+    if (command.operation !== "session.end" && stoppedSessions.has(command.sessionId)) {
+      return Promise.reject(
+        bridgeProtocolError(
+          "SESSION_STOPPED",
+          "The user stopped this Chrome browser task. Ask the user before resuming.",
+        ),
+      );
+    }
     const now = Date.now();
     command.deadlineMs = Math.min(command.deadlineMs ?? Infinity, now + timeoutMs);
     const remainingMs = command.deadlineMs - now;
@@ -687,6 +697,13 @@ export async function startChromeBridgeServer(
           ...(input.deadlineMs === undefined ? {} : { deadlineMs: input.deadlineMs }),
         }),
       ),
+    markStopped: (sessionId) => {
+      if (stoppedSessions.size >= 256) {
+        const oldest = stoppedSessions.values().next().value;
+        if (oldest !== undefined) stoppedSessions.delete(oldest);
+      }
+      stoppedSessions.add(sessionId);
+    },
     close: () => {
       closePromise ??= (async () => {
         closing = true;
@@ -954,6 +971,7 @@ const make = Effect.gen(function* () {
             if (!isRecord(entry) || entry.ended === true || typeof entry.sessionId !== "string") {
               continue;
             }
+            bridge.markStopped(entry.sessionId);
             await bridge
               .execute({
                 sessionId: entry.sessionId,

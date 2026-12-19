@@ -30,11 +30,11 @@ function stripUndefined(record: Record<string, unknown>): Record<string, unknown
 }
 
 export const layerStandard = McpToolAccess.toLayer(ChromeStandardToolkit, {
-  chrome_status: McpToolAccess.readsAsCaller(() =>
+  chrome_status: McpToolAccess.readsAsCaller((input) =>
     Effect.gen(function* () {
       const scope = yield* requireChromeAccess;
       const chrome = yield* ChromeBrowserService.ChromeBrowserService;
-      return yield* chrome.status(scope.thread.threadId);
+      return yield* chrome.status(scope.thread.threadId, { includeTabs: input.includeTabs });
     }),
   ),
   chrome_tabs: McpToolAccess.readsAsCaller((input) =>

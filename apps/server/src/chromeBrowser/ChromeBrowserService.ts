@@ -30,6 +30,7 @@ interface BridgeConnection {
 interface ThreadChromeSession {
   readonly sessionId: string;
   started: boolean;
+  stopped: boolean;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -75,7 +76,16 @@ async function readBridgePointer(
   }
 }
 
+const SESSION_STOPPED_MESSAGE =
+  "The user stopped this Chrome browser task. Stop Chrome automation for this turn and ask the user before resuming.";
+
 function formatBridgeError(code: string, message: string): ChromeBrowserToolError {
+  if (code === "SESSION_STOPPED") {
+    return new ChromeBrowserToolError({
+      code,
+      message: SESSION_STOPPED_MESSAGE,
+    });
+  }
   if (code === "SITE_ACCESS_REQUIRED") {
     return new ChromeBrowserToolError({
       code,
@@ -187,7 +197,10 @@ export class ChromeBrowserService extends Context.Service<
   ChromeBrowserService,
   {
     readonly isConfigured: Effect.Effect<boolean>;
-    readonly status: (threadId: ThreadId) => Effect.Effect<unknown, ChromeBrowserToolError>;
+    readonly status: (
+      threadId: ThreadId,
+      options?: { readonly includeTabs?: boolean | undefined },
+    ) => Effect.Effect<unknown, ChromeBrowserToolError>;
     readonly execute: (input: {
       readonly threadId: ThreadId;
       readonly threadTitle?: string | undefined;
@@ -249,6 +262,7 @@ const make = Effect.gen(function* () {
       const created: ThreadChromeSession = {
         sessionId: `t3-${NodeCrypto.randomUUID().slice(0, 16)}`,
         started: false,
+        stopped: false,
       };
       const next = new Map(sessions);
       next.set(threadId, created);
@@ -294,12 +308,27 @@ const make = Effect.gen(function* () {
     );
   });
 
+  const markSessionStopped = (threadId: ThreadId) =>
+    Ref.update(sessionsRef, (sessions) => {
+      const existing = sessions.get(threadId);
+      if (!existing) return sessions;
+      existing.started = false;
+      existing.stopped = true;
+      return sessions;
+    });
+
   const ensureSessionStarted = Effect.fn("ChromeBrowserService.ensureSessionStarted")(function* (
     connection: BridgeConnection,
     threadId: ThreadId,
     threadTitle?: string,
   ) {
     const session = yield* getOrCreateSession(threadId);
+    if (session.stopped) {
+      return yield* new ChromeBrowserToolError({
+        code: "SESSION_STOPPED",
+        message: SESSION_STOPPED_MESSAGE,
+      });
+    }
     if (session.started) return session;
     const taskName = (threadTitle?.trim() || "Harness task").slice(0, 80);
     yield* runCommand(connection, session.sessionId, "session.start", { name: taskName }, 15_000);
@@ -317,6 +346,12 @@ const make = Effect.gen(function* () {
       input.autoStart === false
         ? yield* getOrCreateSession(input.threadId)
         : yield* ensureSessionStarted(connection, input.threadId, input.threadTitle);
+    if (session.stopped) {
+      return yield* new ChromeBrowserToolError({
+        code: "SESSION_STOPPED",
+        message: SESSION_STOPPED_MESSAGE,
+      });
+    }
     return yield* runCommand(
       connection,
       session.sessionId,
@@ -325,7 +360,10 @@ const make = Effect.gen(function* () {
       input.timeoutMs,
     ).pipe(
       Effect.tapError((error) => {
-        if (error.code === "SESSION_INACTIVE" || error.code === "SESSION_STOPPED") {
+        if (error.code === "SESSION_STOPPED") {
+          return markSessionStopped(input.threadId);
+        }
+        if (error.code === "SESSION_INACTIVE") {
           return resetSession(input.threadId);
         }
         return Effect.void;
@@ -335,7 +373,7 @@ const make = Effect.gen(function* () {
 
   const status: ChromeBrowserService["Service"]["status"] = Effect.fn(
     "ChromeBrowserService.status",
-  )(function* (threadId) {
+  )(function* (threadId, options) {
     const connection = yield* readConnection;
     if (!connection) {
       return {
@@ -363,11 +401,13 @@ const make = Effect.gen(function* () {
           Effect.orElseSucceed(() => null),
         )
       : null;
-    const allTabs = session?.started
-      ? yield* runCommand(connection, session.sessionId, "tabs.list", { limit: 100 }, 5_000).pipe(
-          Effect.orElseSucceed(() => null),
-        )
-      : null;
+    const includeTabs = options?.includeTabs !== false;
+    const allTabs =
+      includeTabs && session?.started
+        ? yield* runCommand(connection, session.sessionId, "tabs.list", { limit: 100 }, 5_000).pipe(
+            Effect.orElseSucceed(() => null),
+          )
+        : null;
     const ownedTabs =
       isRecord(allTabs) && Array.isArray(allTabs.tabs)
         ? allTabs.tabs.filter((tab) => isRecord(tab) && tab.ownerSessionId === session?.sessionId)
@@ -380,7 +420,8 @@ const make = Effect.gen(function* () {
         ? { profile: bridgeStatus.profile }
         : {}),
       taskActive: session?.started === true,
-      ownedTabs,
+      ...(session?.stopped === true ? { taskStoppedByUser: true } : {}),
+      ...(includeTabs ? { ownedTabs } : {}),
       ...(access !== null ? { access } : {}),
     };
   });

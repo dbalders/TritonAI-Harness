@@ -2795,6 +2795,7 @@
   "b36376b3bbee0d2b": "This Mac has Apple Silicon, but TritonAI Harness is still running the Intel build under Rosetta. Download the available update to switch to the native Apple Silicon build.",
   "4419c2d1b051c0db": "This Mac has Apple Silicon, but TritonAI Harness is still running the Intel build under Rosetta. Restart to install the downloaded Apple Silicon build.",
   "c6604b8bd08e57d0": "This Mac has Apple Silicon, but TritonAI Harness is still running the Intel build under Rosetta. The next app update will replace it with the native Apple Silicon build.",
+  "8167b68bf93f3b81": "Harness konnte dieses Update nicht verifizieren, daher wurde es nicht installiert. Klicken Sie, um es von der TritonAI-Website neu zu installieren; Ihre Threads und Einstellungen bleiben erhalten.",
   "52f309fc7a21cc9d": "Update {version} wurde nicht angewendet. Klicke, um es erneut zu versuchen.",
   "8d78d07244f8b4a1": "Download von {version} fehlgeschlagen. Klicke, um es erneut zu versuchen.",
   "2dafe72242295047": "Update verfügbar und bereit zum Download",
@@ -2813,8 +2814,12 @@
   "c8c23435e780a60c": "Updates nicht verfügbar",
   "1af5f9767371ffd7": "Nach Updates suchen",
   "3834ad66deeb40f0": "Versionshinweise können nicht geöffnet werden",
+  "4bd478156b82d478": "TritonAI-Downloadseite konnte nicht geöffnet werden",
+  "0fee0106ca62ae96": "Neuinstallation erforderlich",
   "179817bafafe263b": "Update heruntergeladen",
   "cfd874b32f0c1855": "Mehr erfahren",
+  "c1db85b395bcbdcf": "Harness konnte dieses Update nicht verifizieren, daher wurde es nicht installiert. Ihre Threads und Einstellungen bleiben erhalten.",
+  "c738bf390d7a5062": "Harness neu installieren",
   "9592253e7bd2bc04": "Starte die App über die Update-Schaltfläche neu, um es zu installieren.",
   "2172bc45e188ef06": "Abspielen",
   "5ed80fd96269f7e4": "Test",
@@ -8217,6 +8222,92 @@
       "v": "v"
     }
   ],
+  "b98fdb02fdc2a63d": "Could not check Chrome browser status.",
+  "670826ec8659bf4f": "Could not update Chrome browser setting.",
+  "89a1b3e8c6cd8569": "Enable Chrome background browser before copying a connection code.",
+  "6145e886cec62622": "Could not copy connection code.",
+  "7adba77ba6b4ca7d": "Could not copy extension folder path.",
+  "c40f4f64cd4d2110": "Could not open the TritonAI Browser extension folder.",
+  "c89c7d13daef04f7": "Could not open extension folder.",
+  "1a3b926e089887bf": "Chrome connection test failed.",
+  "22138ab5e2422011": "Could not stop Chrome browser tasks.",
+  "048b187e6c53e5c5": "Updating Chrome bridge…",
+  "521da74dec1490b2": "Checking status…",
+  "90a258fff61fd77e": "Aus",
+  "69d96b835de031c8": "Connected to {browser}",
+  "8445d6e9effe3503": "Waiting for Chrome extension on port {port}",
+  "0e1021f1cc9b5e8d": "Bridge not running",
+  "81e6484a8dc7b9ae": "Let agents work quietly in background tabs in your signed-in Chrome without hijacking your screen or active tab. Works across all providers.",
+  "551c318bdc4f482f": "Chrome background browser",
+  "ad2959492887bf33": "{count} active",
+  "5311c78c61f0cf7e": "{count} site approval waiting in Chrome",
+  "c7ba9f1e0878cbe4": "Open extension folder",
+  "10e7eda01c119acc": "Path copied",
+  "e80d4bf3e5752965": "Copy extension path",
+  "8f9872a214729d9f": "Code copied",
+  "b4b89d2e31ebd2a6": "Copy connection code",
+  "ab6b806a25a8c6bf": "Testing…",
+  "572af69aabb3da72": "Test connection",
+  "972ff8b30b63409e": "Stop all tasks",
+  "533458271df1c2a4": [
+    "Open ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": "chrome://extensions"
+    },
+    " in Chrome and turn on ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": "Developer mode"
+    },
+    "."
+  ],
+  "ebae5fc85180a9cf": [
+    "Click ",
+    {
+      "t": "strong",
+      "i": 1,
+      "c": "Load unpacked"
+    },
+    " and select the",
+    " ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": "TritonAI Browser"
+    },
+    " folder."
+  ],
+  "aaed2783128272f6": [
+    "Open the ",
+    {
+      "t": "strong",
+      "i": 1,
+      "c": "TritonAI Browser"
+    },
+    " extension popup, enter Port",
+    " ",
+    {
+      "t": "span",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "k": "_gt_value_3",
+        "v": "v"
+      }
+    },
+    ", paste your connection code, and click",
+    " ",
+    {
+      "t": "strong",
+      "i": 4,
+      "c": "Connect"
+    },
+    "."
+  ],
+  "f97909f3e48a5008": "Agents will use background Chrome tabs first for interactive and signed-in web work, leaving your active tab undisturbed. Website access starts in ask-first mode inside the Chrome extension popup.",
   "d0e747ae0c4f68a5": "t3 konnte nicht installiert werden",
   "ba3ac338f36cba74": "t3 konnte nicht entfernt werden",
   "9c942b53b58119b8": "t3 konnte nicht zu PATH hinzugefügt werden",
@@ -9270,7 +9361,6 @@
   "d3866ead082d14e5": "Tastenkürzel hinzufügen",
   "d4345c90894a3220": "keybindings.json öffnen",
   "e56a8d51219efaa0": "Keine Tastenkürzel entsprechen deiner Suche.",
-  "90a258fff61fd77e": "Aus",
   "4060244a7079a0d2": "Wenn ich darum bitte",
   "e88c9d8769544731": "Automatisch",
   "f22007199638f354": "Agenten senden kein Feedback an das {upstream}-Team.",
@@ -10540,8 +10630,10 @@
   "132b21b672824737": "Es konnte nicht nach Updates gesucht werden",
   "d1c62f207937d80b": "Suche nach Updates fehlgeschlagen.",
   "5004547dc22a40db": "Herunterladen",
+  "a25ef497af7e6835": "Neu installieren",
   "7d04c4f0bdb67741": "Aktuell",
   "943047215ad556d5": "Nach Updates suchen",
+  "1f4e429b52dc4756": "Harness konnte dieses Update nicht verifizieren, daher wurde es nicht installiert. Installieren Sie es von der TritonAI-Website neu; Ihre Threads und Einstellungen bleiben erhalten.",
   "a474bef3f2ff5815": "Update verfügbar.",
   "8bf01d9bb1aee8ad": "Aktuelle Version der Anwendung.",
   "6034b4ac454be7e2": "This installation uses a fixed release channel.",
@@ -12408,6 +12500,7 @@
   "f2b07faba1229ce7": "Intervall der Zustandsprüfung",
   "5c9dc9970db79fe2": "aktualisieren verfügbarkeit versionen anmeldestatus modelle hintergrund prüfungen sekunden aus",
   "056ba6a180d114b5": "erlauben deaktivieren aktivieren öffnen steuern vorschau tools sitzungen projekt überschreiben",
+  "52bbc6a55632d2cd": "chrome extension background signed-in browser bridge pairing tabs",
   "345075be6cacc171": "gerät hosts ssh remote mac mini identität schlüssel verbindung eas expo cloud simlock pool gateway lokale simulatoren",
   "a6b742430b05d6cc": "Agenten können Geräte nutzen",
   "1d5d7418a83575c2": "erlauben simulator emulator ios android steuern tools sitzungen",
@@ -13357,12 +13450,5 @@
   "27d76249d09eb69f": "Review-Leitfaden bereit",
   "faa3bb26abb39c93": "Review-Leitfaden fehlgeschlagen",
   "b7df38b7d8792d78": "Leitfaden öffnen",
-  "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden",
-  "8167b68bf93f3b81": "Harness konnte dieses Update nicht verifizieren, daher wurde es nicht installiert. Klicken Sie, um es von der TritonAI-Website neu zu installieren; Ihre Threads und Einstellungen bleiben erhalten.",
-  "4bd478156b82d478": "TritonAI-Downloadseite konnte nicht geöffnet werden",
-  "0fee0106ca62ae96": "Neuinstallation erforderlich",
-  "c1db85b395bcbdcf": "Harness konnte dieses Update nicht verifizieren, daher wurde es nicht installiert. Ihre Threads und Einstellungen bleiben erhalten.",
-  "c738bf390d7a5062": "Harness neu installieren",
-  "a25ef497af7e6835": "Neu installieren",
-  "1f4e429b52dc4756": "Harness konnte dieses Update nicht verifizieren, daher wurde es nicht installiert. Installieren Sie es von der TritonAI-Website neu; Ihre Threads und Einstellungen bleiben erhalten."
+  "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden"
 }

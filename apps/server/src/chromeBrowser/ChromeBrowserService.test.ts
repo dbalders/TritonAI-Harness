@@ -43,6 +43,18 @@ async function startFakeBridge() {
           args: Record<string, unknown>;
         };
         received.push(body);
+        if (body.operation === "tabs.open" && body.args.url === "https://stopped.test") {
+          res.writeHead(502, { "content-type": "application/json" });
+          res.end(
+            JSON.stringify({
+              error: {
+                code: "SESSION_STOPPED",
+                message: "The user stopped this session. Start a new session with a new ID.",
+              },
+            }),
+          );
+          return;
+        }
         if (body.operation === "tabs.open" && body.args.url === "https://needs-approval.test") {
           res.writeHead(502, { "content-type": "application/json" });
           res.end(
@@ -144,12 +156,47 @@ it.effect(
           assert.equal(shot.screenshot.mimeType, "image/png");
           assert.equal(shot.screenshot.width, 1280);
 
+          const statusWithoutTabs = yield* service.status(THREAD_ID, { includeTabs: false });
+          assert.equal((statusWithoutTabs as { ownedTabs?: unknown }).ownedTabs, undefined);
+
+          const stoppedExit = yield* Effect.exit(
+            service.execute({
+              threadId: THREAD_ID,
+              operation: "tabs.open",
+              args: { url: "https://stopped.test", background: true },
+            }),
+          );
+          assert.equal(stoppedExit._tag, "Failure");
+
+          // After user stops the session, follow-up execute must NOT auto-start a new session.
+          const callCountBeforeRetry = bridge.received.length;
+          const retryExit = yield* Effect.exit(
+            service.execute({
+              threadId: THREAD_ID,
+              operation: "tabs.open",
+              args: { url: "https://example.com", background: true },
+            }),
+          );
+          assert.equal(retryExit._tag, "Failure");
+          assert.equal(bridge.received.length, callCountBeforeRetry);
+
+          // Cleanup clears the stopped state so a subsequent turn can start fresh.
+          yield* service.cleanupThread(THREAD_ID);
+          const resumed = yield* service.execute({
+            threadId: THREAD_ID,
+            threadTitle: "Fresh turn",
+            operation: "tabs.open",
+            args: { url: "https://example.com", background: true },
+          });
+          assert.deepEqual(resumed, { ok: true, operation: "tabs.open", tabId: 10 });
+
           yield* service.cleanupThread(THREAD_ID);
         }).pipe(Effect.provide(layer));
 
         assert.equal(bridge.received[0]?.operation, "session.start");
         assert.deepEqual(bridge.received[0]?.args, { name: "Check orders" });
         assert.equal(bridge.received[1]?.operation, "tabs.open");
+        assert.isFalse(bridge.received.some((entry) => entry.operation === "tabs.list"));
         assert.equal(bridge.received.at(-1)?.operation, "session.end");
       } finally {
         yield* Effect.promise(() => bridge.close());
