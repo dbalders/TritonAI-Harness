@@ -2774,7 +2774,9 @@ export const layerWithOptions = (
             ),
           startTurn: (input) =>
             busyTurn(input, () =>
-              (input.message.createdBy === "user" && Option.isSome(chromeBrowser)
+              (input.message.createdBy === "user" &&
+              input.restartContinuationOfRunId === undefined &&
+              Option.isSome(chromeBrowser)
                 ? chromeBrowser.value.clearUserStop(input.threadId)
                 : Effect.void
               ).pipe(
@@ -2788,7 +2790,11 @@ export const layerWithOptions = (
             : {
                 resumeTurn: (input: ProviderAdapter.ProviderAdapterV2ResumeTurnInput) =>
                   busyTurn(input, () =>
-                    runtime.resumeTurn!(input).pipe(
+                    (input.restartContinuationOfRunId === undefined && Option.isSome(chromeBrowser)
+                      ? chromeBrowser.value.clearUserStop(input.threadId)
+                      : Effect.void
+                    ).pipe(
+                      Effect.andThen(runtime.resumeTurn!(input)),
                       turnMetrics("resume", input.modelSelection.model),
                     ),
                   ),
