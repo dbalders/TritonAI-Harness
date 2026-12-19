@@ -440,14 +440,59 @@ export function applyManagedHarnessPolicy(
     }),
   );
 
+  const resolvePersistedSelection = (selection: ServerSettings["textGenerationModelSelection"]) =>
+    resolveManagedSelection(selection, config, true, availableModels);
+
   const sourceControlWriterModelSelection = persisted.sourceControlWriterModelSelection
-    ? resolveManagedSelection(
-        persisted.sourceControlWriterModelSelection,
-        config,
-        true,
-        availableModels,
-      )
+    ? resolvePersistedSelection(persisted.sourceControlWriterModelSelection)
     : null;
+
+  const reviewGuideModelSelection = persisted.reviewGuideModelSelection
+    ? resolvePersistedSelection(persisted.reviewGuideModelSelection)
+    : null;
+
+  const projectSettingsOverrides = Object.fromEntries(
+    Object.entries(persisted.projectSettingsOverrides).map(([projectId, overrides]) => {
+      if (
+        !overrides.defaultModelSelection &&
+        !overrides.textGenerationModelSelection &&
+        !overrides.sourceControlWriterModelSelection &&
+        !overrides.reviewGuideModelSelection
+      ) {
+        return [projectId, overrides] as const;
+      }
+      return [
+        projectId,
+        {
+          ...overrides,
+          ...(overrides.defaultModelSelection
+            ? { defaultModelSelection: resolvePersistedSelection(overrides.defaultModelSelection) }
+            : {}),
+          ...(overrides.textGenerationModelSelection
+            ? {
+                textGenerationModelSelection: resolvePersistedSelection(
+                  overrides.textGenerationModelSelection,
+                ),
+              }
+            : {}),
+          ...(overrides.sourceControlWriterModelSelection
+            ? {
+                sourceControlWriterModelSelection: resolvePersistedSelection(
+                  overrides.sourceControlWriterModelSelection,
+                ),
+              }
+            : {}),
+          ...(overrides.reviewGuideModelSelection
+            ? {
+                reviewGuideModelSelection: resolvePersistedSelection(
+                  overrides.reviewGuideModelSelection,
+                ),
+              }
+            : {}),
+        },
+      ] as const;
+    }),
+  );
 
   return {
     ...persisted,
@@ -462,9 +507,11 @@ export function applyManagedHarnessPolicy(
       availableModels,
     ),
     sourceControlWriterModelSelection,
+    reviewGuideModelSelection,
     defaultModelSelection: persisted.defaultModelSelection
-      ? resolveManagedSelection(persisted.defaultModelSelection, config, true, availableModels)
+      ? resolvePersistedSelection(persisted.defaultModelSelection)
       : null,
+    projectSettingsOverrides,
   };
 }
 
