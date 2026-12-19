@@ -857,6 +857,8 @@ export const installSkillBundle = Effect.fn("installProviderSkill.installSkillBu
   function* (input: {
     readonly bundle: ServerProviderSkillBundleData;
     readonly skillsDirectory: string;
+    // A default may claim a missing destination (null) or replace exactly one unchanged file.
+    readonly expectedSingleFile?: string | null;
   }): Effect.fn.Return<
     {
       readonly skillName: string;
@@ -897,6 +899,9 @@ export const installSkillBundle = Effect.fn("installProviderSkill.installSkillBu
 
     const existingSkillDirectoryIdentity = yield* inspectSkillDirectoryIdentity(skillDirectory);
     if (existingSkillDirectoryIdentity !== null) {
+      if (input.expectedSingleFile === null) {
+        return yield* installError(`Refusing to replace an existing skill '${skillName}'.`);
+      }
       const existingEntrypoint = yield* fs
         .exists(skillPath)
         .pipe(Effect.mapError((cause) => installError(`Failed to inspect ${skillPath}.`, cause)));
@@ -909,6 +914,9 @@ export const installSkillBundle = Effect.fn("installProviderSkill.installSkillBu
       const existingContent = yield* fs
         .readFileString(skillPath)
         .pipe(Effect.mapError((cause) => installError(`Failed to read ${skillPath}.`, cause)));
+      if (input.expectedSingleFile !== undefined && existingContent !== input.expectedSingleFile) {
+        return yield* installError("The default skill was edited during setup.");
+      }
       const existingFrontmatter = yield* extractFrontmatter(existingContent);
       if (existingFrontmatter.name !== skillName) {
         return yield* installError(
@@ -919,10 +927,14 @@ export const installSkillBundle = Effect.fn("installProviderSkill.installSkillBu
       yield* verifySkillDirectoryIdentity(skillDirectory, existingSkillDirectoryIdentity);
       const rollback = yield* refreshExistingSkillBundleFiles({
         expectedSkillDirectoryIdentity: existingSkillDirectoryIdentity,
+        expectedSingleFile: input.expectedSingleFile,
         files: bundle.files,
         skillDirectory,
       });
       return { skillName, skillPath, rollback };
+    }
+    if (typeof input.expectedSingleFile === "string") {
+      return yield* installError("The default skill was removed during setup.");
     }
 
     yield* fs
@@ -1095,6 +1107,7 @@ const refreshExistingSkillBundleFiles = Effect.fn(
   "installProviderSkill.refreshExistingSkillBundleFiles",
 )(function* (input: {
   readonly expectedSkillDirectoryIdentity: SkillDirectoryIdentity;
+  readonly expectedSingleFile: string | undefined;
   readonly files: ReadonlyArray<ServerProviderSkillBundleFile>;
   readonly skillDirectory: string;
 }): Effect.fn.Return<
@@ -1142,6 +1155,22 @@ const refreshExistingSkillBundleFiles = Effect.fn(
     originalMoved = true;
     yield* assertNotSymbolicLinkPath(backupDirectory);
     yield* verifySkillDirectoryIdentity(backupDirectory, input.expectedSkillDirectoryIdentity);
+    if (input.expectedSingleFile !== undefined) {
+      const entries = yield* fs
+        .readDirectory(backupDirectory)
+        .pipe(
+          Effect.mapError((cause) =>
+            installError("Failed to inspect the previous default skill.", cause),
+          ),
+        );
+      if (entries.length !== 1 || entries[0] !== "SKILL.md") {
+        return yield* installError("The default skill contains additional files.");
+      }
+      const previous = yield* readProviderSkillDirectoryBundle(backupDirectory);
+      if (previous.files[0]?.content !== input.expectedSingleFile) {
+        return yield* installError("The default skill changed during setup.");
+      }
+    }
     yield* fs
       .rename(replacementDirectory, input.skillDirectory)
       .pipe(

@@ -69,6 +69,7 @@ import {
   resolveCodexHomeLayout,
 } from "./CodexHomeLayout.ts";
 import { materializeTritonAiCodexModelCatalog } from "./CodexModelCatalog.ts";
+import { seedDictationSkill } from "../tritonAiDictationSkill.ts";
 import { resolveManagedCodexBinary } from "../managedCodexRuntime.ts";
 import { makeManagedCodexProvider } from "./CodexManagedProvider.ts";
 import { codexUsageReader } from "./codexUsage.ts";
@@ -287,6 +288,13 @@ export const CodexDriver: ProviderDriver<
           }),
       ),
     );
+    if (enabled && isManagedGateway && (hostPlatform === "darwin" || hostPlatform === "win32")) {
+      yield* seedDictationSkill(homeLayout.sharedHomePath).pipe(
+        Effect.catch((error) =>
+          Effect.logWarning("Could not prepare the Dictation skill.", { category: error._tag }),
+        ),
+      );
+    }
     // Keep the resolved executable from `managedConfig`: a bare `codex`
     // resolves to the TritonAI-managed runtime above, and every spawn below
     // (catalog read, status probe, app-server) must use that result.
