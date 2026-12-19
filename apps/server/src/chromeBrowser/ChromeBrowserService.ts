@@ -597,7 +597,8 @@ const make = Effect.gen(function* () {
     if (session.started) return session;
     // Reattach to an existing active Chrome session or restore a user-initiated Stop across server restarts.
     const threadSessions = yield* inspectThreadSessionsStrict(connection, threadId);
-    const existingActiveId = threadSessions.activeIds[0];
+    const pendingCleanups = yield* Ref.get(pendingCleanupRef);
+    const existingActiveId = threadSessions.activeIds.find((id) => !pendingCleanups.has(id));
     if (existingActiveId !== undefined) {
       return yield* setActiveSession(threadId, existingActiveId);
     }
@@ -878,8 +879,11 @@ const make = Effect.gen(function* () {
       yield* markSessionStopped(input.threadId, session.sessionId);
       return { finished: true, stoppedByUser: true, closedTabs: 0 };
     }
+    const pendingCleanups = yield* Ref.get(pendingCleanupRef);
     const targetSessionId =
-      session?.started === true ? session.sessionId : threadSessions.activeIds[0];
+      session?.started === true
+        ? session.sessionId
+        : threadSessions.activeIds.find((id) => !pendingCleanups.has(id));
     if (!targetSessionId) {
       const acknowledged = (yield* Ref.get(acknowledgedStopsRef)).get(input.threadId);
       if (hasUnacknowledgedStoppedSession(threadSessions.stoppedIds, acknowledged)) {
