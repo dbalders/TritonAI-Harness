@@ -34,11 +34,6 @@ interface ThreadChromeSession {
   readonly stopped: boolean;
 }
 
-interface ThreadStopResumeState {
-  readonly acknowledgedStoppedIds: ReadonlySet<string>;
-  readonly pendingAcknowledge: boolean;
-}
-
 interface ThreadChromeSessionSnapshot {
   readonly listed: boolean;
   readonly activeIds: ReadonlyArray<string>;
@@ -50,19 +45,18 @@ const MAX_ACKNOWLEDGED_STOPS_PER_THREAD = 256;
 
 function hasUnacknowledgedStoppedSession(
   stoppedIds: ReadonlyArray<string>,
-  state: ThreadStopResumeState | undefined,
+  acknowledgedStoppedIds: ReadonlySet<string> | undefined,
 ): boolean {
   if (stoppedIds.length === 0) return false;
-  if (!state) return true;
-  if (state.pendingAcknowledge) return false;
-  return stoppedIds.some((sessionId) => !state.acknowledgedStoppedIds.has(sessionId));
+  if (!acknowledgedStoppedIds) return true;
+  return stoppedIds.some((sessionId) => !acknowledgedStoppedIds.has(sessionId));
 }
 
 async function readStopAcksFile(
   filePath: string,
   platform: NodeJS.Platform,
-): Promise<Map<ThreadId, ThreadStopResumeState>> {
-  const result = new Map<ThreadId, ThreadStopResumeState>();
+): Promise<Map<ThreadId, ReadonlySet<string>>> {
+  const result = new Map<ThreadId, ReadonlySet<string>>();
   try {
     const handle = await NodeFSP.open(
       filePath,
@@ -85,10 +79,7 @@ async function readStopAcksFile(
           }
         }
         if (ids.size > 0) {
-          result.set(ThreadId.make(rawThreadId), {
-            acknowledgedStoppedIds: ids,
-            pendingAcknowledge: false,
-          });
+          result.set(ThreadId.make(rawThreadId), ids);
         }
       }
       return result;
@@ -102,16 +93,14 @@ async function readStopAcksFile(
 
 async function writeStopAcksFile(
   filePath: string,
-  states: ReadonlyMap<ThreadId, ThreadStopResumeState>,
+  acknowledgedByThread: ReadonlyMap<ThreadId, ReadonlySet<string>>,
 ): Promise<void> {
   const payload: Record<string, string[]> = {};
   let threadCount = 0;
-  for (const [threadId, state] of states) {
+  for (const [threadId, ids] of acknowledgedByThread) {
     if (threadCount >= MAX_ACKNOWLEDGED_STOP_THREADS) break;
-    if (state.acknowledgedStoppedIds.size === 0) continue;
-    payload[threadId] = Array.from(state.acknowledgedStoppedIds).slice(
-      -MAX_ACKNOWLEDGED_STOPS_PER_THREAD,
-    );
+    if (ids.size === 0) continue;
+    payload[threadId] = Array.from(ids).slice(-MAX_ACKNOWLEDGED_STOPS_PER_THREAD);
     threadCount += 1;
   }
   const directory = NodePath.dirname(filePath);
@@ -353,20 +342,20 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const platform = yield* HostProcess.Platform;
   const stopAcksPath = NodePath.join(config.stateDir, "chrome-browser-stop-acks.json");
-  const initialStopStates = yield* Effect.tryPromise({
+  const initialStopAcks = yield* Effect.tryPromise({
     try: () => readStopAcksFile(stopAcksPath, platform),
-    catch: () => new Map<ThreadId, ThreadStopResumeState>(),
-  }).pipe(Effect.orElseSucceed(() => new Map<ThreadId, ThreadStopResumeState>()));
+    catch: () => new Map<ThreadId, ReadonlySet<string>>(),
+  }).pipe(Effect.orElseSucceed(() => new Map<ThreadId, ReadonlySet<string>>()));
   const sessionsRef = yield* Ref.make(new Map<ThreadId, ThreadChromeSession>());
-  const stopResumeStateRef = yield* Ref.make(initialStopStates);
+  const acknowledgedStopsRef = yield* Ref.make(initialStopAcks);
   const persistSemaphore = yield* Semaphore.make(1);
   const pendingCleanupRef = yield* Ref.make(new Set<string>());
 
   const persistStopAcks = persistSemaphore.withPermits(1)(
     Effect.gen(function* () {
-      const states = yield* Ref.get(stopResumeStateRef);
+      const acknowledgedByThread = yield* Ref.get(acknowledgedStopsRef);
       yield* Effect.tryPromise({
-        try: () => writeStopAcksFile(stopAcksPath, states),
+        try: () => writeStopAcksFile(stopAcksPath, acknowledgedByThread),
         catch: () => undefined,
       }).pipe(Effect.ignore);
     }),
@@ -459,110 +448,13 @@ const make = Effect.gen(function* () {
   });
 
   const markSessionStopped = (threadId: ThreadId) =>
-    Effect.all([
-      Ref.update(sessionsRef, (sessions) => {
-        const existing = sessions.get(threadId);
-        const next = new Map(sessions);
-        next.set(threadId, {
-          sessionId: existing?.sessionId ?? createThreadSessionId(threadId),
-          started: false,
-          stopped: true,
-        });
-        return next;
-      }),
-      Ref.update(stopResumeStateRef, (states) => {
-        const existing = states.get(threadId);
-        if (!existing?.pendingAcknowledge) return states;
-        const next = new Map(states);
-        next.set(threadId, {
-          acknowledgedStoppedIds: existing.acknowledgedStoppedIds,
-          pendingAcknowledge: false,
-        });
-        return next;
-      }),
-    ]).pipe(Effect.asVoid);
-
-  const clearUserStop: ChromeBrowserService["Service"]["clearUserStop"] = Effect.fn(
-    "ChromeBrowserService.clearUserStop",
-  )(function* (threadId) {
-    // Only remove a locally known `stopped` session so live `started` sessions stay visible to
-    // `chrome_status` and never strand tabs on follow-up turns. If a live session was stopped in
-    // Chrome before the server observed it, `pendingAcknowledge` allows `execute` to acknowledge
-    // that stop and resume immediately on the user's first message.
-    const clearedStoppedSessionId = yield* Ref.modify(sessionsRef, (sessions) => {
+    Ref.update(sessionsRef, (sessions) => {
       const existing = sessions.get(threadId);
-      if (!existing?.stopped) return [null, sessions] as const;
       const next = new Map(sessions);
-      next.delete(threadId);
-      return [existing.sessionId, next] as const;
-    });
-    const changed = yield* Ref.modify(stopResumeStateRef, (states) => {
-      const existing = states.get(threadId);
-      const acknowledged = new Set(existing?.acknowledgedStoppedIds);
-      let added = false;
-      if (clearedStoppedSessionId !== null && !acknowledged.has(clearedStoppedSessionId)) {
-        acknowledged.add(clearedStoppedSessionId);
-        added = true;
-      }
-      while (acknowledged.size > MAX_ACKNOWLEDGED_STOPS_PER_THREAD) {
-        const oldest = acknowledged.values().next().value;
-        if (oldest === undefined) break;
-        acknowledged.delete(oldest);
-      }
-      const next = new Map(states);
-      if (!next.has(threadId) && next.size >= MAX_ACKNOWLEDGED_STOP_THREADS) {
-        const oldest = next.keys().next().value;
-        if (oldest !== undefined) next.delete(oldest);
-      }
       next.set(threadId, {
-        acknowledgedStoppedIds: acknowledged,
-        pendingAcknowledge: true,
-      });
-      return [added, next] as const;
-    });
-    if (changed) {
-      yield* persistStopAcks;
-    }
-  });
-
-  const acknowledgeStoppedSessions = Effect.fn("ChromeBrowserService.acknowledgeStoppedSessions")(
-    function* (threadId: ThreadId, stoppedIds: ReadonlyArray<string>, listed: boolean) {
-      const changed = yield* Ref.modify(stopResumeStateRef, (states) => {
-        const existing = states.get(threadId);
-        if (!existing?.pendingAcknowledge) return [false, states] as const;
-        const acknowledged = listed ? new Set<string>() : new Set(existing.acknowledgedStoppedIds);
-        for (const id of stoppedIds) {
-          acknowledged.add(id);
-        }
-        while (acknowledged.size > MAX_ACKNOWLEDGED_STOPS_PER_THREAD) {
-          const oldest = acknowledged.values().next().value;
-          if (oldest === undefined) break;
-          acknowledged.delete(oldest);
-        }
-        const persistedChanged =
-          acknowledged.size !== existing.acknowledgedStoppedIds.size ||
-          Array.from(acknowledged).some((id) => !existing.acknowledgedStoppedIds.has(id));
-        const next = new Map(states);
-        next.set(threadId, {
-          acknowledgedStoppedIds: acknowledged,
-          pendingAcknowledge: false,
-        });
-        return [persistedChanged, next] as const;
-      });
-      if (changed) {
-        yield* persistStopAcks;
-      }
-    },
-  );
-
-  const clearPendingAcknowledge = (threadId: ThreadId) =>
-    Ref.update(stopResumeStateRef, (states) => {
-      const existing = states.get(threadId);
-      if (!existing?.pendingAcknowledge) return states;
-      const next = new Map(states);
-      next.set(threadId, {
-        acknowledgedStoppedIds: existing.acknowledgedStoppedIds,
-        pendingAcknowledge: false,
+        sessionId: existing?.sessionId ?? createThreadSessionId(threadId),
+        started: false,
+        stopped: true,
       });
       return next;
     });
@@ -598,13 +490,13 @@ const make = Effect.gen(function* () {
   };
 
   const inspectThreadSessionsStrict = Effect.fn("ChromeBrowserService.inspectThreadSessionsStrict")(
-    function* (connection: BridgeConnection, threadId: ThreadId) {
+    function* (connection: BridgeConnection, threadId: ThreadId, timeoutMs = 5_000) {
       const listed = yield* runCommand(
         connection,
         "harness-server-inspect",
         "session.list",
         {},
-        5_000,
+        timeoutMs,
       );
       return parseThreadSessionSnapshot(listed, threadId);
     },
@@ -613,14 +505,72 @@ const make = Effect.gen(function* () {
   const inspectThreadSessions = Effect.fn("ChromeBrowserService.inspectThreadSessions")(function* (
     connection: BridgeConnection,
     threadId: ThreadId,
+    timeoutMs = 5_000,
   ) {
-    return yield* inspectThreadSessionsStrict(connection, threadId).pipe(
+    return yield* inspectThreadSessionsStrict(connection, threadId, timeoutMs).pipe(
       Effect.orElseSucceed((): ThreadChromeSessionSnapshot => ({
         listed: false,
         activeIds: [],
         stoppedIds: [],
       })),
     );
+  });
+
+  const clearUserStop: ChromeBrowserService["Service"]["clearUserStop"] = Effect.fn(
+    "ChromeBrowserService.clearUserStop",
+  )(function* (threadId) {
+    // Snapshot which Chrome sessions for this thread are ALREADY stopped at the exact start of
+    // this explicit user-initiated turn. Only those already-stopped IDs are acknowledged: any
+    // Stop pressed later during the turn will still have an unacknowledged ID and halt browsing,
+    // while live active sessions remain in `sessionsRef` for `chrome_status` and follow-up calls.
+    const connection = yield* readConnection;
+    const inspected = connection
+      ? yield* inspectThreadSessions(connection, threadId, 2_000)
+      : ({ listed: false, activeIds: [], stoppedIds: [] } satisfies ThreadChromeSessionSnapshot);
+    const stoppedIdSet = new Set(inspected.stoppedIds);
+    const clearedStoppedSessionId = yield* Ref.modify(sessionsRef, (sessions) => {
+      const existing = sessions.get(threadId);
+      if (!existing) return [null, sessions] as const;
+      if (!existing.stopped && !stoppedIdSet.has(existing.sessionId)) {
+        return [null, sessions] as const;
+      }
+      const next = new Map(sessions);
+      next.delete(threadId);
+      return [existing.sessionId, next] as const;
+    });
+    if (clearedStoppedSessionId !== null) {
+      stoppedIdSet.add(clearedStoppedSessionId);
+    }
+    const changed = yield* Ref.modify(acknowledgedStopsRef, (acknowledgedByThread) => {
+      const existing = acknowledgedByThread.get(threadId);
+      const nextSet = inspected.listed ? new Set<string>() : new Set(existing);
+      for (const id of stoppedIdSet) {
+        nextSet.add(id);
+      }
+      while (nextSet.size > MAX_ACKNOWLEDGED_STOPS_PER_THREAD) {
+        const oldest = nextSet.values().next().value;
+        if (oldest === undefined) break;
+        nextSet.delete(oldest);
+      }
+      const prevSize = existing?.size ?? 0;
+      const persistedChanged =
+        nextSet.size !== prevSize || Array.from(nextSet).some((id) => !existing?.has(id));
+      if (!persistedChanged) return [false, acknowledgedByThread] as const;
+      const next = new Map(acknowledgedByThread);
+      if (nextSet.size === 0) {
+        next.delete(threadId);
+      } else {
+        if (!next.has(threadId) && next.size >= MAX_ACKNOWLEDGED_STOP_THREADS) {
+          const oldest = next.keys().next().value;
+          if (oldest !== undefined) next.delete(oldest);
+        }
+        next.set(threadId, nextSet);
+      }
+      return [true, next] as const;
+    });
+    if (changed) {
+      yield* persistStopAcks;
+    }
   });
 
   const ensureSessionStarted = Effect.fn("ChromeBrowserService.ensureSessionStarted")(function* (
@@ -640,18 +590,16 @@ const make = Effect.gen(function* () {
     const threadSessions = yield* inspectThreadSessionsStrict(connection, threadId);
     const existingActiveId = threadSessions.activeIds[0];
     if (existingActiveId !== undefined) {
-      yield* acknowledgeStoppedSessions(threadId, threadSessions.stoppedIds, threadSessions.listed);
       return yield* setActiveSession(threadId, existingActiveId);
     }
-    const resumeState = (yield* Ref.get(stopResumeStateRef)).get(threadId);
-    if (hasUnacknowledgedStoppedSession(threadSessions.stoppedIds, resumeState)) {
+    const acknowledged = (yield* Ref.get(acknowledgedStopsRef)).get(threadId);
+    if (hasUnacknowledgedStoppedSession(threadSessions.stoppedIds, acknowledged)) {
       yield* markSessionStopped(threadId);
       return yield* new ChromeBrowserToolError({
         code: "SESSION_STOPPED",
         message: SESSION_STOPPED_MESSAGE,
       });
     }
-    yield* acknowledgeStoppedSessions(threadId, threadSessions.stoppedIds, threadSessions.listed);
     const taskName = (threadTitle?.trim() || "Harness task").slice(0, 80);
     yield* runCommand(
       connection,
@@ -717,62 +665,33 @@ const make = Effect.gen(function* () {
   )(function* (input) {
     const connection = yield* requireConnection;
     yield* drainPendingCleanups(connection).pipe(Effect.ignore);
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      const session =
-        input.autoStart === false
-          ? yield* getOrCreateSession(input.threadId)
-          : yield* ensureSessionStarted(connection, input.threadId, input.threadTitle);
-      if (session.stopped) {
-        return yield* new ChromeBrowserToolError({
-          code: "SESSION_STOPPED",
-          message: SESSION_STOPPED_MESSAGE,
-        });
-      }
-      const outcome = yield* Effect.exit(
-        runCommand(
-          connection,
-          session.sessionId,
-          input.operation,
-          input.args ?? {},
-          input.timeoutMs,
-        ),
-      );
-      if (outcome._tag === "Success") {
-        yield* clearPendingAcknowledge(input.threadId);
-        return outcome.value;
-      }
-      const failReason = outcome.cause.reasons.find(
-        (reason) => reason._tag === "Fail" && isChromeBrowserToolError(reason.error),
-      );
-      const error =
-        failReason && failReason._tag === "Fail" && isChromeBrowserToolError(failReason.error)
-          ? failReason.error
-          : null;
-      if (error?.code === "SESSION_STOPPED") {
-        const resumeState = (yield* Ref.get(stopResumeStateRef)).get(input.threadId);
-        if (
-          attempt === 0 &&
-          input.autoStart !== false &&
-          resumeState?.pendingAcknowledge === true
-        ) {
-          // The user started a new turn after an unobserved Stop on the prior live session.
-          // Acknowledge that stopped session and retry once on a fresh session ID.
-          const inspected = yield* inspectThreadSessions(connection, input.threadId);
-          const stoppedIds = Array.from(new Set([...inspected.stoppedIds, session.sessionId]));
-          yield* acknowledgeStoppedSessions(input.threadId, stoppedIds, inspected.listed);
-          yield* resetSession(input.threadId);
-          continue;
-        }
-        yield* markSessionStopped(input.threadId);
-      } else if (error?.code === "SESSION_INACTIVE") {
-        yield* resetSession(input.threadId);
-      }
-      return yield* Effect.failCause(outcome.cause);
+    const session =
+      input.autoStart === false
+        ? yield* getOrCreateSession(input.threadId)
+        : yield* ensureSessionStarted(connection, input.threadId, input.threadTitle);
+    if (session.stopped) {
+      return yield* new ChromeBrowserToolError({
+        code: "SESSION_STOPPED",
+        message: SESSION_STOPPED_MESSAGE,
+      });
     }
-    return yield* new ChromeBrowserToolError({
-      code: "SESSION_STOPPED",
-      message: SESSION_STOPPED_MESSAGE,
-    });
+    return yield* runCommand(
+      connection,
+      session.sessionId,
+      input.operation,
+      input.args ?? {},
+      input.timeoutMs,
+    ).pipe(
+      Effect.tapError((error) => {
+        if (error.code === "SESSION_STOPPED") {
+          return markSessionStopped(input.threadId);
+        }
+        if (error.code === "SESSION_INACTIVE") {
+          return resetSession(input.threadId);
+        }
+        return Effect.void;
+      }),
+    );
   });
 
   const status: ChromeBrowserService["Service"]["status"] = Effect.fn(
@@ -912,32 +831,17 @@ const make = Effect.gen(function* () {
     const connection = yield* requireConnection;
     const threadSessions = yield* inspectThreadSessions(connection, input.threadId);
     if (session?.started === true && threadSessions.stoppedIds.includes(session.sessionId)) {
-      const resumeState = (yield* Ref.get(stopResumeStateRef)).get(input.threadId);
-      if (resumeState?.pendingAcknowledge === true) {
-        yield* acknowledgeStoppedSessions(
-          input.threadId,
-          threadSessions.stoppedIds,
-          threadSessions.listed,
-        );
-        yield* resetSession(input.threadId);
-        return { finished: true, closedTabs: 0 };
-      }
       yield* markSessionStopped(input.threadId);
       return { finished: true, stoppedByUser: true, closedTabs: 0 };
     }
     const targetSessionId =
       session?.started === true ? session.sessionId : threadSessions.activeIds[0];
     if (!targetSessionId) {
-      const resumeState = (yield* Ref.get(stopResumeStateRef)).get(input.threadId);
-      if (hasUnacknowledgedStoppedSession(threadSessions.stoppedIds, resumeState)) {
+      const acknowledged = (yield* Ref.get(acknowledgedStopsRef)).get(input.threadId);
+      if (hasUnacknowledgedStoppedSession(threadSessions.stoppedIds, acknowledged)) {
         yield* markSessionStopped(input.threadId);
         return { finished: true, stoppedByUser: true, closedTabs: 0 };
       }
-      yield* acknowledgeStoppedSessions(
-        input.threadId,
-        threadSessions.stoppedIds,
-        threadSessions.listed,
-      );
       yield* resetSession(input.threadId);
       return { finished: true, closedTabs: 0 };
     }
@@ -963,11 +867,6 @@ const make = Effect.gen(function* () {
       );
     }
     const result = yield* runCommand(connection, targetSessionId, "session.end", {}, 15_000);
-    yield* acknowledgeStoppedSessions(
-      input.threadId,
-      threadSessions.stoppedIds,
-      threadSessions.listed,
-    );
     yield* resetSession(input.threadId);
     return result;
   });
@@ -980,12 +879,12 @@ const make = Effect.gen(function* () {
     const connection = yield* readConnection;
     const clearPersistedStopAcks = Effect.fn("ChromeBrowserService.clearPersistedStopAcks")(
       function* (targetThreadId: ThreadId) {
-        const removedPersisted = yield* Ref.modify(stopResumeStateRef, (states) => {
-          const existing = states.get(targetThreadId);
-          if (!existing) return [false, states] as const;
-          const next = new Map(states);
+        const removedPersisted = yield* Ref.modify(acknowledgedStopsRef, (acknowledgedByThread) => {
+          const existing = acknowledgedByThread.get(targetThreadId);
+          if (!existing) return [false, acknowledgedByThread] as const;
+          const next = new Map(acknowledgedByThread);
           next.delete(targetThreadId);
-          return [existing.acknowledgedStoppedIds.size > 0, next] as const;
+          return [existing.size > 0, next] as const;
         });
         if (removedPersisted) {
           yield* persistStopAcks;

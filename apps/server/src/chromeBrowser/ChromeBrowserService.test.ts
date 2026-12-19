@@ -465,6 +465,34 @@ it.effect(
           const liveStatusAfterFollowUp = yield* service.status(THREAD_ID, { includeTabs: false });
           assert.equal((liveStatusAfterFollowUp as { taskActive?: boolean }).taskActive, true);
 
+          // If the user presses Stop AFTER sending that follow-up message (before any Chrome call
+          // in the new turn succeeds), the next Chrome call MUST NOT auto-restart browsing.
+          const stoppedAfterFollowUp = Array.from(sessions.values()).find(
+            (entry) => !entry.stopped,
+          );
+          assert.isDefined(stoppedAfterFollowUp);
+          stoppedAfterFollowUp.stopped = true;
+          stoppedAfterFollowUp.ended = true;
+
+          const blockedAfterFollowUpStop = yield* Effect.exit(
+            service.execute({
+              threadId: THREAD_ID,
+              threadTitle: "Must halt on Stop pressed during follow-up turn",
+              operation: "tabs.open",
+              args: { url: "https://example.com", background: true },
+            }),
+          );
+          assert.equal(blockedAfterFollowUpStop._tag, "Failure");
+
+          // Now a NEW explicit user turn after that Stop resumes immediately on the first call.
+          yield* service.clearUserStop(THREAD_ID);
+          yield* service.execute({
+            threadId: THREAD_ID,
+            threadTitle: "Active before unobserved stop",
+            operation: "tabs.open",
+            args: { url: "https://example.com", background: true },
+          });
+
           // If the user stops an active session in Chrome and immediately sends a new user turn
           // (`clearUserStop`) before the server observes `SESSION_STOPPED`, the very next Chrome
           // call in that turn must resume immediately with a fresh session ID.
@@ -486,8 +514,8 @@ it.effect(
         const startIds = received
           .filter((entry) => entry.operation === "session.start")
           .map((entry) => entry.sessionId);
-        assert.equal(startIds.length, 6);
-        assert.equal(new Set(startIds).size, 6);
+        assert.equal(startIds.length, 7);
+        assert.equal(new Set(startIds).size, 7);
       } finally {
         yield* Effect.promise(() => new Promise<void>((resolve) => server.close(() => resolve())));
         yield* Effect.promise(() => NodeFSP.rm(dir, { recursive: true, force: true }));
