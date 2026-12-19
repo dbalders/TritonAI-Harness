@@ -222,3 +222,178 @@ it.effect(
       }
     }),
 );
+
+it.effect(
+  "restores user-stopped state across server restarts until an explicit user-initiated turn resumes",
+  () =>
+    Effect.gen(function* () {
+      const dir = yield* Effect.promise(() =>
+        NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-chrome-restart-")),
+      );
+      yield* Effect.promise(() => NodeFSP.chmod(dir, 0o700));
+      const bridgeFile = NodePath.join(dir, "chrome-browser-bridge.json");
+
+      const sessions = new Map<
+        string,
+        {
+          readonly sessionId: string;
+          stopped: boolean;
+          ended: boolean;
+        }
+      >();
+      const received: Array<{ readonly sessionId: string; readonly operation: string }> = [];
+
+      const server = NodeHttp.createServer((req, res) => {
+        if (req.headers.authorization !== `Bearer ${TEST_TOKEN}`) {
+          res.writeHead(401, { "content-type": "application/json" });
+          res.end(JSON.stringify({ error: { code: "UNAUTHORIZED", message: "Bad token" } }));
+          return;
+        }
+        if (req.method === "POST" && req.url === "/command") {
+          const chunks: Buffer[] = [];
+          req.on("data", (chunk: Buffer) => chunks.push(chunk));
+          req.on("end", () => {
+            const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as {
+              sessionId: string;
+              operation: string;
+            };
+            received.push({ sessionId: body.sessionId, operation: body.operation });
+            if (body.operation === "session.list") {
+              res.writeHead(200, { "content-type": "application/json" });
+              res.end(JSON.stringify({ result: Array.from(sessions.values()) }));
+              return;
+            }
+            if (body.operation === "session.start") {
+              const existing = sessions.get(body.sessionId);
+              if (existing?.stopped) {
+                res.writeHead(502, { "content-type": "application/json" });
+                res.end(
+                  JSON.stringify({
+                    error: { code: "SESSION_STOPPED", message: "Stopped" },
+                  }),
+                );
+                return;
+              }
+              sessions.set(body.sessionId, {
+                sessionId: body.sessionId,
+                stopped: false,
+                ended: false,
+              });
+              res.writeHead(200, { "content-type": "application/json" });
+              res.end(JSON.stringify({ result: { sessionId: body.sessionId } }));
+              return;
+            }
+            if (body.operation === "session.end") {
+              const existing = sessions.get(body.sessionId);
+              if (existing) {
+                existing.ended = true;
+                if (!existing.stopped) {
+                  sessions.delete(body.sessionId);
+                }
+              }
+              res.writeHead(200, { "content-type": "application/json" });
+              res.end(JSON.stringify({ result: { closed: [], released: [], retained: [] } }));
+              return;
+            }
+            res.writeHead(200, { "content-type": "application/json" });
+            res.end(JSON.stringify({ result: { ok: true, tabId: 11 } }));
+          });
+          return;
+        }
+        res.writeHead(404);
+        res.end();
+      });
+
+      yield* Effect.promise(
+        () => new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve())),
+      );
+      const address = server.address();
+      const port = typeof address === "object" && address ? address.port : 0;
+
+      const makeLayer = () =>
+        ChromeBrowserService.layer.pipe(
+          Layer.provide(
+            ServerConfig.layerTest(process.cwd(), dir, {
+              chromeBrowserBridgeFile: bridgeFile,
+            }).pipe(Layer.provide(NodeServices.layer)),
+          ),
+        );
+
+      try {
+        yield* Effect.promise(async () => {
+          await NodeFSP.writeFile(bridgeFile, JSON.stringify({ port, token: TEST_TOKEN }), {
+            mode: 0o600,
+          });
+          await NodeFSP.chmod(bridgeFile, 0o600);
+        });
+
+        // First server instance starts a session, then the user stops it in Chrome.
+        yield* Effect.gen(function* () {
+          const service = yield* ChromeBrowserService.ChromeBrowserService;
+          yield* service.execute({
+            threadId: THREAD_ID,
+            threadTitle: "Initial run",
+            operation: "tabs.open",
+            args: { url: "https://example.com", background: true },
+          });
+        }).pipe(Effect.provide(makeLayer()));
+
+        const [firstSession] = Array.from(sessions.values());
+        assert.isDefined(firstSession);
+        firstSession.stopped = true;
+        firstSession.ended = true;
+
+        // Second server instance (fresh memory after restart): automatic continuation must NOT start a replacement.
+        yield* Effect.gen(function* () {
+          const service = yield* ChromeBrowserService.ChromeBrowserService;
+          const blockedExit = yield* Effect.exit(
+            service.execute({
+              threadId: THREAD_ID,
+              threadTitle: "Restart continuation",
+              operation: "tabs.open",
+              args: { url: "https://example.com", background: true },
+            }),
+          );
+          assert.equal(blockedExit._tag, "Failure");
+
+          const finishResult = yield* service.finishThread({ threadId: THREAD_ID });
+          assert.deepEqual(finishResult, {
+            finished: true,
+            stoppedByUser: true,
+            closedTabs: 0,
+          });
+
+          const startsBeforeUserResume = received.filter(
+            (entry) => entry.operation === "session.start",
+          ).length;
+          assert.equal(startsBeforeUserResume, 1);
+
+          // Explicit user-initiated turn resumes with a fresh session ID, and later tasks keep working after chrome_finish.
+          yield* service.clearUserStop(THREAD_ID);
+          yield* service.execute({
+            threadId: THREAD_ID,
+            threadTitle: "User resumed",
+            operation: "tabs.open",
+            args: { url: "https://example.com", background: true },
+          });
+          yield* service.finishThread({ threadId: THREAD_ID });
+          yield* service.execute({
+            threadId: THREAD_ID,
+            threadTitle: "Follow-up task",
+            operation: "tabs.open",
+            args: { url: "https://example.com", background: true },
+          });
+          yield* service.cleanupThread(THREAD_ID);
+        }).pipe(Effect.provide(makeLayer()));
+
+        const startIds = received
+          .filter((entry) => entry.operation === "session.start")
+          .map((entry) => entry.sessionId);
+        assert.equal(startIds.length, 3);
+        assert.equal(new Set(startIds).size, 3);
+      } finally {
+        yield* Effect.promise(() => new Promise<void>((resolve) => server.close(() => resolve())));
+        yield* Effect.promise(() => NodeFSP.rm(dir, { recursive: true, force: true }));
+      }
+    }),
+);
