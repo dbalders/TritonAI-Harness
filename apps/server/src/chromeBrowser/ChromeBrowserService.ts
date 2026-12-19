@@ -339,6 +339,7 @@ export class ChromeBrowserService extends Context.Service<
 >()("t3/chromeBrowser/ChromeBrowserService") {}
 
 const make = Effect.gen(function* () {
+  const serviceScope = yield* Effect.scope;
   const config = yield* ServerConfig.ServerConfig;
   const platform = yield* HostProcess.Platform;
   const stopAcksPath = NodePath.join(config.stateDir, "chrome-browser-stop-acks.json");
@@ -350,6 +351,7 @@ const make = Effect.gen(function* () {
   const acknowledgedStopsRef = yield* Ref.make(initialStopAcks);
   const persistSemaphore = yield* Semaphore.make(1);
   const pendingCleanupRef = yield* Ref.make(new Set<string>());
+  const drainInFlightRef = yield* Ref.make(false);
 
   const persistStopAcks = persistSemaphore.withPermits(1)(
     Effect.gen(function* () {
@@ -447,12 +449,19 @@ const make = Effect.gen(function* () {
     );
   });
 
-  const markSessionStopped = (threadId: ThreadId) =>
+  const markSessionStopped = (threadId: ThreadId, expectedSessionId?: string) =>
     Ref.update(sessionsRef, (sessions) => {
       const existing = sessions.get(threadId);
+      if (
+        expectedSessionId !== undefined &&
+        existing !== undefined &&
+        existing.sessionId !== expectedSessionId
+      ) {
+        return sessions;
+      }
       const next = new Map(sessions);
       next.set(threadId, {
-        sessionId: existing?.sessionId ?? createThreadSessionId(threadId),
+        sessionId: expectedSessionId ?? existing?.sessionId ?? createThreadSessionId(threadId),
         started: false,
         stopped: true,
       });
@@ -609,7 +618,9 @@ const make = Effect.gen(function* () {
       15_000,
     ).pipe(
       Effect.tapError((error) =>
-        error.code === "SESSION_STOPPED" ? markSessionStopped(threadId) : Effect.void,
+        error.code === "SESSION_STOPPED"
+          ? markSessionStopped(threadId, session.sessionId)
+          : Effect.void,
       ),
     );
     return yield* setActiveSession(threadId, session.sessionId);
@@ -660,11 +671,29 @@ const make = Effect.gen(function* () {
     }
   });
 
+  const schedulePendingCleanupDrain = Effect.fn("ChromeBrowserService.schedulePendingCleanupDrain")(
+    function* (connection: BridgeConnection) {
+      const hasPending = (yield* Ref.get(pendingCleanupRef)).size > 0;
+      if (!hasPending) return;
+      const acquired = yield* Ref.modify(drainInFlightRef, (inFlight) =>
+        inFlight ? ([false, true] as const) : ([true, true] as const),
+      );
+      if (!acquired) return;
+      yield* Effect.forkIn(
+        drainPendingCleanups(connection).pipe(
+          Effect.ignore,
+          Effect.ensuring(Ref.set(drainInFlightRef, false)),
+        ),
+        serviceScope,
+      );
+    },
+  );
+
   const execute: ChromeBrowserService["Service"]["execute"] = Effect.fn(
     "ChromeBrowserService.execute",
   )(function* (input) {
     const connection = yield* requireConnection;
-    yield* drainPendingCleanups(connection).pipe(Effect.ignore);
+    yield* schedulePendingCleanupDrain(connection);
     const session =
       input.autoStart === false
         ? yield* getOrCreateSession(input.threadId)
@@ -684,7 +713,7 @@ const make = Effect.gen(function* () {
     ).pipe(
       Effect.tapError((error) => {
         if (error.code === "SESSION_STOPPED") {
-          return markSessionStopped(input.threadId);
+          return markSessionStopped(input.threadId, session.sessionId);
         }
         if (error.code === "SESSION_INACTIVE") {
           return resetSession(input.threadId);
@@ -717,18 +746,33 @@ const make = Effect.gen(function* () {
           "Bridge is running, waiting for the TritonAI Browser Chrome extension to connect in Chrome.",
       };
     }
-    yield* drainPendingCleanups(connection).pipe(Effect.ignore);
+    yield* schedulePendingCleanupDrain(connection);
     const sessions = yield* Ref.get(sessionsRef);
     const session = sessions.get(threadId);
+    let stoppedByUser = session?.stopped === true;
     const access = session?.started
       ? yield* runCommand(connection, session.sessionId, "access.status", {}, 5_000).pipe(
+          Effect.tapError((error) => {
+            if (error.code === "SESSION_STOPPED") {
+              stoppedByUser = true;
+              return markSessionStopped(threadId, session.sessionId);
+            }
+            return Effect.void;
+          }),
           Effect.orElseSucceed(() => null),
         )
       : null;
     const includeTabs = options?.includeTabs !== false;
     const allTabs =
-      includeTabs && session?.started
+      includeTabs && session?.started && !stoppedByUser
         ? yield* runCommand(connection, session.sessionId, "tabs.list", { limit: 100 }, 5_000).pipe(
+            Effect.tapError((error) => {
+              if (error.code === "SESSION_STOPPED") {
+                stoppedByUser = true;
+                return markSessionStopped(threadId, session.sessionId);
+              }
+              return Effect.void;
+            }),
             Effect.orElseSucceed(() => null),
           )
         : null;
@@ -743,8 +787,8 @@ const make = Effect.gen(function* () {
       ...(isRecord(bridgeStatus) && typeof bridgeStatus.profile === "string"
         ? { profile: bridgeStatus.profile }
         : {}),
-      taskActive: session?.started === true,
-      ...(session?.stopped === true ? { taskStoppedByUser: true } : {}),
+      taskActive: session?.started === true && !stoppedByUser,
+      ...(stoppedByUser ? { taskStoppedByUser: true } : {}),
       ...(includeTabs ? { ownedTabs } : {}),
       ...(access !== null ? { access } : {}),
     };
@@ -831,7 +875,7 @@ const make = Effect.gen(function* () {
     const connection = yield* requireConnection;
     const threadSessions = yield* inspectThreadSessions(connection, input.threadId);
     if (session?.started === true && threadSessions.stoppedIds.includes(session.sessionId)) {
-      yield* markSessionStopped(input.threadId);
+      yield* markSessionStopped(input.threadId, session.sessionId);
       return { finished: true, stoppedByUser: true, closedTabs: 0 };
     }
     const targetSessionId =
@@ -846,7 +890,9 @@ const make = Effect.gen(function* () {
       return { finished: true, closedTabs: 0 };
     }
     const handleFinishStop = (error: ChromeBrowserToolError) =>
-      error.code === "SESSION_STOPPED" ? markSessionStopped(input.threadId) : Effect.void;
+      error.code === "SESSION_STOPPED"
+        ? markSessionStopped(input.threadId, targetSessionId)
+        : Effect.void;
     for (const keep of input.keepTabs ?? []) {
       yield* runCommand(
         connection,

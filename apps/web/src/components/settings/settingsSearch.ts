@@ -1205,6 +1205,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "chrome-background-browser",
     title: msg("Chrome background browser"),
     to: "/settings/browser",
+    desktopOnly: true,
     searchTerms: [msg("chrome extension background signed-in browser bridge pairing tabs")],
   },
   {

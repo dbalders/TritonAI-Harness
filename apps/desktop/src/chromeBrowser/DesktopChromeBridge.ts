@@ -521,6 +521,7 @@ export async function startChromeBridgeServer(
     noServer: true,
     maxPayload: MAX_MESSAGE_BYTES,
     perMessageDeflate: false,
+    autoPong: false,
   });
 
   const rejectUpgrade = (socket: NodeStream.Duplex, status: number, reason: string): void => {
@@ -1050,29 +1051,27 @@ const make = Effect.gen(function* () {
               ),
             ),
           );
-          yield* restore(
-            Effect.tryPromise({
-              try: async () => {
-                await writePrivateJsonFile(
-                  persistedFile,
-                  {
-                    port: started.port,
-                    token: started.token,
-                  },
-                  environment.platform,
-                );
-                await writePrivateJsonFile(
-                  runtimeBridgeFilePath,
-                  {
-                    port: started.port,
-                    token: started.token,
-                  },
-                  environment.platform,
-                );
-              },
-              catch: (cause) => new DesktopChromeBridgeError({ operation: "start", cause }),
-            }),
-          ).pipe(
+          yield* Effect.tryPromise({
+            try: async () => {
+              await writePrivateJsonFile(
+                persistedFile,
+                {
+                  port: started.port,
+                  token: started.token,
+                },
+                environment.platform,
+              );
+              await writePrivateJsonFile(
+                runtimeBridgeFilePath,
+                {
+                  port: started.port,
+                  token: started.token,
+                },
+                environment.platform,
+              );
+            },
+            catch: (cause) => new DesktopChromeBridgeError({ operation: "start", cause }),
+          }).pipe(
             Effect.onExit((exit) => {
               if (exit._tag === "Success") return Effect.void;
               const failReason = exit.cause.reasons.find(
@@ -1235,44 +1234,42 @@ const make = Effect.gen(function* () {
           }),
         catch: (cause) => new DesktopChromeBridgeError({ operation: "command", cause }),
       });
-      return yield* Effect.gen(function* () {
-        const listNow = yield* Clock.currentTimeMillis;
-        const tabs = yield* Effect.tryPromise({
-          try: () =>
-            bridge.execute({
-              sessionId: probeSessionId,
-              operation: "tabs.list",
-              args: { limit: 1 },
-              deadlineMs: listNow + 5_000,
-            }),
-          catch: (cause) => new DesktopChromeBridgeError({ operation: "command", cause }),
-        });
-        const total = isRecord(tabs) && typeof tabs.total === "number" ? tabs.total : 0;
-        return {
-          ok: true,
-          connected: true,
-          browser: status.browser ?? "Chrome",
-          tabCount: total,
-          message: `Connected to ${status.browser ?? "Chrome"} (${total} open ${total === 1 ? "tab" : "tabs"}). Ready for background browser tasks.`,
-        } satisfies DesktopChromeBrowserTestResult;
-      }).pipe(
-        Effect.ensuring(
-          Effect.gen(function* () {
-            const endNow = yield* Clock.currentTimeMillis;
-            yield* Effect.tryPromise({
-              try: () =>
-                bridge.execute({
-                  sessionId: probeSessionId,
-                  operation: "session.end",
-                  args: {},
-                  deadlineMs: endNow + 5_000,
-                }),
-              catch: (cause) => new DesktopChromeBridgeError({ operation: "command", cause }),
-            }).pipe(Effect.ignore);
+      const listNow = yield* Clock.currentTimeMillis;
+      const tabs = yield* Effect.tryPromise({
+        try: () =>
+          bridge.execute({
+            sessionId: probeSessionId,
+            operation: "tabs.list",
+            args: { limit: 1 },
+            deadlineMs: listNow + 5_000,
           }),
-        ),
-      );
-    });
+        catch: (cause) => new DesktopChromeBridgeError({ operation: "command", cause }),
+      });
+      const total = isRecord(tabs) && typeof tabs.total === "number" ? tabs.total : 0;
+      return {
+        ok: true,
+        connected: true,
+        browser: status.browser ?? "Chrome",
+        tabCount: total,
+        message: `Connected to ${status.browser ?? "Chrome"} (${total} open ${total === 1 ? "tab" : "tabs"}). Ready for background browser tasks.`,
+      } satisfies DesktopChromeBrowserTestResult;
+    }).pipe(
+      Effect.ensuring(
+        Effect.gen(function* () {
+          const endNow = yield* Clock.currentTimeMillis;
+          yield* Effect.tryPromise({
+            try: () =>
+              bridge.execute({
+                sessionId: probeSessionId,
+                operation: "session.end",
+                args: {},
+                deadlineMs: endNow + 5_000,
+              }),
+            catch: (cause) => new DesktopChromeBridgeError({ operation: "command", cause }),
+          }).pipe(Effect.ignore);
+        }),
+      ),
+    );
     return yield* runProbe.pipe(
       Effect.catch((error) =>
         Effect.succeed({
