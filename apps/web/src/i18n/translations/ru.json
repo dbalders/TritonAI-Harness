@@ -6237,6 +6237,96 @@
   "c9cae7bac5f42342": "Загрузить ещё",
   "54f59582f641cbaf": "Issues",
   "01e7836447bcad93": "Issues, назначенные мне",
+  "1109a9475f9b06e7": "Задайте вопрос про {app} или скажите Live, что сделать",
+  "84c44f74fdcf858d": "Задайте вопрос или скажите Live, что сделать",
+  "4db0049520007416": "Вопрос или задание для Live",
+  "b9d5c71805720437": "Шаги, которые выполнил Live",
+  "70fcddd28309fe27": "Live работает в настольном приложении.",
+  "76c7db717571ae61": "Думаю…",
+  "bcc18c1ad41bba99": "Поиск…",
+  "4ded69266072369e": "Выполняется…",
+  "9c64a09c75d689b5": "Разрешить этот шаг?",
+  "3851eab396d4c93b": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "1"
+    },
+    "–",
+    {
+      "t": "Kbd",
+      "i": 2,
+      "c": "9"
+    },
+    " — выбор"
+  ],
+  "36581a927764f808": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Enter"
+    },
+    ", чтобы разрешить"
+  ],
+  "70945a1bfde682a5": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Enter"
+    },
+    " — найти"
+  ],
+  "050f869f05710137": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    ", чтобы остановить"
+  ],
+  "06701bec85cae3ab": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    ", чтобы отклонить"
+  ],
+  "79ff9d7c26c04533": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " — закрыть"
+  ],
+  "db0cd88fd9d163b3": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " — очистить"
+  ],
+  "1a9093cf01d12e9e": "Чтобы диктовать здесь, скачайте голосовую модель в разделе «Настройки > Голос».",
+  "db1efc95a921b772": "Голосовой ввод не настроен. Выберите способ расшифровки в разделе «Настройки > Голос» или введите текст.",
+  "1d6b8d5e54e1470f": "Harness ещё не подключён к своему серверу. Повторите попытку через минуту.",
+  "017ec447d9c73452": "Не удалось связаться с сервером Harness. Повторите попытку.",
+  "3835b39f56c6431f": "На экране нет ничего подходящего.",
+  "4d01cbbcb40749ac": "Live is off. Turn it on in Settings > Labs.",
+  "0fda267154bedabe": "Включите управление компьютером в разделе «Настройки > Общие», затем снова нажмите {shortcut}.",
+  "da754e1a47c2a82c": "Live нужен доступ к универсальному доступу и записи экрана. Разрешите оба в разделе «Настройки > Общие», затем снова нажмите {shortcut}.",
+  "d384539fbc3a28d9": "В этой сборке нет Live. Используйте сборку для разработки или Nightly.",
+  "691089efca7ad4d1": "Пока Live работает только в macOS.",
+  "f2f2ee5d5cfc6107": "Live сейчас недоступен.",
+  "19716fdaca23d08e": "Думаю…",
+  "3e5f2077b4288bf8": "Поиск…",
+  "ad2428faa7409613": "Найдено: {name}, {where}.",
+  "dc81cea3ad436a04": "Найдено: {name}.",
+  "18e7efbd94ea1682": "{count, plural, one {{count} совпадение} few {{count} совпадения} many {{count} совпадений} other {{count} совпадения}}. Нажмите цифру, чтобы выбрать.",
+  "86522c53dd8e09d1": "Выполняется…",
+  "7156e31b398e44ba": "{action} Нажмите Enter, чтобы разрешить, или Esc, чтобы отклонить.",
+  "68bdbf739dfe0edf": "Live перестал отвечать. Нажмите Enter, чтобы повторить попытку.",
   "3a883fbaed8d7561": "Приложение",
   "3cc7159b902f36ec": "Доступ",
   "a6615c82020deb59": "Подключение",
@@ -9393,6 +9483,10 @@
   "130e51beb6cf5aad": "Привязать окружение",
   "122c3e355699e69d": "После этого агенты отсюда смогут запускать треды там, писать в них и ждать их. Связь появится в разделе «Авторизованные клиенты» в «Общем доступе» того окружения, где её можно отозвать.",
   "dc9a0b68d101e904": "Уже привязано. Повторная привязка продлевает её с выбранным уровнем доступа.",
+  "56b8c0bc27f1be3f": "Live is on. Press {shortcut} in any app to open it.",
+  "b86e9270bbb0c225": "A floating bar that points out controls in other apps and carries out typed tasks there, using campus models. It stays out of password fields and terminals, and asks before steps that look destructive or reach someone else.",
+  "cd1c348dd5df2714": "Live (experimental)",
+  "28b05c17747f76b0": "Could not change Live. Try again.",
   "2fbcbe2d8c56a245": "Предпочитать",
   "479a7eeae96511fc": "Обычно",
   "fd16014a2f23dea9": "Реже",
@@ -11106,7 +11200,6 @@
   "75b1a7d1af613c5d": "Закончить позже",
   "06980ca0b81bf3b7": "Обновить помощник",
   "08f57e9a43ad6b5a": "Установить помощник",
-  "86522c53dd8e09d1": "Выполняется…",
   "f3c63f198627f0dd": "Обновить расширение",
   "df1a5ac47a9530a6": "Установить расширение",
   "e0616a924f8405cb": "Включить расширение",
@@ -12267,6 +12360,7 @@
   "b2e3ba5a4f63d093": "Sync memory with OneDrive",
   "5bfb443a627fe463": "onedrive microsoft sync memory other computers devices sign in",
   "da30e5f0b5c0f0ea": "onboarding getting started tutorial walkthrough first run beta experimental",
+  "3d893090bdc25132": "screen assistant point click type control other apps computer shortcut bar beta",
   "0fb2fc4614efb2fa": "GitHub accounts and token",
   "2fe7b5ec31729682": "github gh account login user host enterprise ghes switch multiple accounts disable sign in token personal access token pat api key credential",
   "3fb26801e2482bc1": "UC San Diego account",

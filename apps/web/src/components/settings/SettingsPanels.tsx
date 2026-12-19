@@ -1,6 +1,8 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m as resolveMessage } from "~/i18n/messages";
 import { ComputerUseSetting } from "./ComputerUseSetting";
+import { LiveSetting } from "./LiveSetting";
+import { isFeatureAvailable } from "~/features";
 import { MemorySettingsSection } from "./MemorySettings";
 import { SettingsGroup } from "./SettingsGroup";
 import { DEFAULT_THEME, DEFAULT_THEME_APPEARANCE_MODE } from "../../hooks/useTheme";
@@ -793,7 +795,10 @@ function CollapsedFeaturesSection({
   );
 }
 
-const EXPERIMENTAL_FEATURE_TARGET_IDS: ReadonlySet<string> = new Set(["experimental-guided-tour"]);
+const EXPERIMENTAL_FEATURE_TARGET_IDS: ReadonlySet<string> = new Set([
+  "experimental-guided-tour",
+  "experimental-live",
+]);
 
 /**
  * Features still being tried out. Each stays off, with no other entry point, until it is
@@ -812,35 +817,38 @@ export function ExperimentalFeaturesSection() {
       title={gt("Experimental")}
       targetIds={EXPERIMENTAL_FEATURE_TARGET_IDS}
     >
-      <SettingsRow
-        {...setting("experimental-guided-tour")}
-        description={gt(
-          "Guided chapters for people new to AI: practice a conversation, connect your work, use files, and explore Ideas. Turn it on to show Start tour and Getting started.",
-        )}
-        control={
-          <div className="flex items-center gap-2">
-            {guidedTourEnabled ? (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  void navigate({ to: "/guided-tour" });
+      {isFeatureAvailable("guidedTour") ? (
+        <SettingsRow
+          {...setting("experimental-guided-tour")}
+          description={gt(
+            "Guided chapters for people new to AI: practice a conversation, connect your work, use files, and explore Ideas. Turn it on to show Start tour and Getting started.",
+          )}
+          control={
+            <div className="flex items-center gap-2">
+              {guidedTourEnabled ? (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    void navigate({ to: "/guided-tour" });
+                  }}
+                >
+                  <T>Start tour</T>
+                </Button>
+              ) : null}
+              <Switch
+                checked={guidedTourEnabled}
+                onCheckedChange={(checked) => {
+                  if (!checked) cancelGettingStartedPreparation();
+                  updateSettings({ experimentalGuidedTourEnabled: Boolean(checked) });
                 }}
-              >
-                <T>Start tour</T>
-              </Button>
-            ) : null}
-            <Switch
-              checked={guidedTourEnabled}
-              onCheckedChange={(checked) => {
-                if (!checked) cancelGettingStartedPreparation();
-                updateSettings({ experimentalGuidedTourEnabled: Boolean(checked) });
-              }}
-              aria-label={gt("Guided tour (experimental)")}
-            />
-          </div>
-        }
-      />
+                aria-label={gt("Guided tour (experimental)")}
+              />
+            </div>
+          }
+        />
+      ) : null}
+      {isFeatureAvailable("live") ? <LiveSetting /> : null}
     </CollapsedFeaturesSection>
   );
 }

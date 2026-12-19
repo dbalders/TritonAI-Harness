@@ -6240,6 +6240,96 @@
   "c9cae7bac5f42342": "Läs in fler",
   "54f59582f641cbaf": "Ärenden",
   "01e7836447bcad93": "Ärenden tilldelade till mig",
+  "1109a9475f9b06e7": "Fråga om {app} eller säg vad Live ska göra",
+  "84c44f74fdcf858d": "Ställ en fråga eller säg vad Live ska göra",
+  "4db0049520007416": "Fråga eller uppgift till Live",
+  "b9d5c71805720437": "Steg som Live har utfört",
+  "70fcddd28309fe27": "Live fungerar i skrivbordsappen.",
+  "76c7db717571ae61": "Tänker…",
+  "bcc18c1ad41bba99": "Letar…",
+  "4ded69266072369e": "Arbetar…",
+  "9c64a09c75d689b5": "Tillåta det här steget?",
+  "3851eab396d4c93b": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "1"
+    },
+    "–",
+    {
+      "t": "Kbd",
+      "i": 2,
+      "c": "9"
+    },
+    " för att välja"
+  ],
+  "36581a927764f808": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Enter"
+    },
+    " för att tillåta"
+  ],
+  "70945a1bfde682a5": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Enter"
+    },
+    " för att hitta"
+  ],
+  "050f869f05710137": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " för att stoppa"
+  ],
+  "06701bec85cae3ab": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " för att neka"
+  ],
+  "79ff9d7c26c04533": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " för att stänga"
+  ],
+  "db0cd88fd9d163b3": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " för att rensa"
+  ],
+  "1a9093cf01d12e9e": "Ladda ned en röstmodell i Inställningar > Röst för att diktera här.",
+  "db1efc95a921b772": "Röstinmatning är inte konfigurerad. Välj hur det ska transkriberas i Inställningar > Röst, eller skriv i stället.",
+  "1d6b8d5e54e1470f": "Harness är inte anslutet till sin server än. Försök igen om en stund.",
+  "017ec447d9c73452": "Det gick inte att nå Harness-servern. Försök igen.",
+  "3835b39f56c6431f": "Inget på skärmen matchar det.",
+  "4d01cbbcb40749ac": "Live is off. Turn it on in Settings > Labs.",
+  "0fda267154bedabe": "Aktivera datoranvändning i Inställningar > Allmänt och tryck sedan på {shortcut} igen.",
+  "da754e1a47c2a82c": "Live behöver åtkomst till Hjälpmedel och Skärminspelning. Tillåt båda i Inställningar > Allmänt och tryck sedan på {shortcut} igen.",
+  "d384539fbc3a28d9": "Den här versionen innehåller inte Live. Använd en utvecklings- eller Nightly-version.",
+  "691089efca7ad4d1": "Live fungerar bara på macOS för tillfället.",
+  "f2f2ee5d5cfc6107": "Live är inte tillgängligt just nu.",
+  "19716fdaca23d08e": "Tänker…",
+  "3e5f2077b4288bf8": "Letar…",
+  "ad2428faa7409613": "Hittade {name}, {where}.",
+  "dc81cea3ad436a04": "Hittade {name}.",
+  "18e7efbd94ea1682": "{count, plural, one {{count} träff} other {{count} träffar}}. Tryck på en siffra för att välja.",
+  "86522c53dd8e09d1": "Arbetar…",
+  "7156e31b398e44ba": "{action} Tryck på Retur för att tillåta eller Esc för att neka.",
+  "68bdbf739dfe0edf": "Live slutade svara. Tryck på Retur för att försöka igen.",
   "3a883fbaed8d7561": "App",
   "3cc7159b902f36ec": "Åtkomst",
   "a6615c82020deb59": "Anslut",
@@ -9401,6 +9491,10 @@
   "130e51beb6cf5aad": "Länka en miljö",
   "122c3e355699e69d": "Agenter här kan sedan starta, skicka meddelanden till och vänta på trådar där. Den visas under Auktoriserade klienter i miljöns Delning och åtkomst, där den kan återkallas.",
   "dc9a0b68d101e904": "Redan länkad. Om du länkar igen förnyas den med den åtkomst du väljer.",
+  "56b8c0bc27f1be3f": "Live is on. Press {shortcut} in any app to open it.",
+  "b86e9270bbb0c225": "A floating bar that points out controls in other apps and carries out typed tasks there, using campus models. It stays out of password fields and terminals, and asks before steps that look destructive or reach someone else.",
+  "cd1c348dd5df2714": "Live (experimental)",
+  "28b05c17747f76b0": "Could not change Live. Try again.",
   "2fbcbe2d8c56a245": "Föredra",
   "479a7eeae96511fc": "Normal",
   "fd16014a2f23dea9": "Mer sällan",
@@ -11113,7 +11207,6 @@
   "75b1a7d1af613c5d": "Slutför senare",
   "06980ca0b81bf3b7": "Uppdatera hjälpen",
   "08f57e9a43ad6b5a": "Installera hjälpprogrammet",
-  "86522c53dd8e09d1": "Arbetar…",
   "f3c63f198627f0dd": "Uppdatera tillägget",
   "df1a5ac47a9530a6": "Installera tillägget",
   "e0616a924f8405cb": "Aktivera tillägget",
@@ -12276,6 +12369,7 @@
   "b2e3ba5a4f63d093": "Sync memory with OneDrive",
   "5bfb443a627fe463": "onedrive microsoft sync memory other computers devices sign in",
   "da30e5f0b5c0f0ea": "onboarding getting started tutorial walkthrough first run beta experimental",
+  "3d893090bdc25132": "screen assistant point click type control other apps computer shortcut bar beta",
   "0fb2fc4614efb2fa": "GitHub accounts and token",
   "2fe7b5ec31729682": "github gh account login user host enterprise ghes switch multiple accounts disable sign in token personal access token pat api key credential",
   "3fb26801e2482bc1": "UC San Diego account",

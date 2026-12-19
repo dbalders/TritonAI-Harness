@@ -718,6 +718,26 @@
     "./assistantInsights": {
       "types": "./src/assistantInsights.ts",
       "import": "./src/assistantInsights.ts"
+    },
+    "./liveTargetModel": {
+      "types": "./src/liveTargetModel.ts",
+      "import": "./src/liveTargetModel.ts"
+    },
+    "./liveTargetMatch": {
+      "types": "./src/liveTargetMatch.ts",
+      "import": "./src/liveTargetMatch.ts"
+    },
+    "./liveTargetDecision": {
+      "types": "./src/liveTargetDecision.ts",
+      "import": "./src/liveTargetDecision.ts"
+    },
+    "./liveReply": {
+      "types": "./src/liveReply.ts",
+      "import": "./src/liveReply.ts"
+    },
+    "./liveStep": {
+      "types": "./src/liveStep.ts",
+      "import": "./src/liveStep.ts"
     }
   },
   "scripts": {

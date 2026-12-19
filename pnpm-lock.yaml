@@ -1622,6 +1622,9 @@ importers:
       '@t3tools/shared':
         specifier: workspace:*
         version: link:../packages/shared
+      '@trycua/cua-driver':
+        specifier: 0.76.7
+        version: 0.76.7
       effect:
         specifier: 4.1.5
         version: 4.1.5(patch_hash=14a7acd734809d8dddbf2c19c4ec01fdd2ffae60a612de42b5ed29860216052a)

@@ -512,6 +512,14 @@ import {
 import { VcsError } from "./vcs.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
 import { HelpAskInput, HelpAskResult, HelpContext, HelpError } from "./help.ts";
+import {
+  LiveAskInput,
+  LiveAskResult,
+  LiveStepInput,
+  LiveStepResult,
+  LiveSelectTargetInput,
+  LiveSelectTargetResult,
+} from "./live.ts";
 import { AccountStatus, ServerAccountError } from "./account.ts";
 import { ServerTritonAiUsageError, ServerTritonAiUsageSnapshot } from "./tritonaiUsage.ts";
 import {
@@ -657,6 +665,9 @@ export const WS_METHODS = {
   serverProbe: "server.probe",
   helpGetContext: "help.getContext",
   helpAsk: "help.ask",
+  liveSelectTarget: "live.selectTarget",
+  liveAsk: "live.ask",
+  liveStep: "live.step",
   serverGetConfig: "server.getConfig",
   serverGetNpmRelease: "server.getNpmRelease",
   serverRefreshProviders: "server.refreshProviders",
@@ -1360,6 +1371,25 @@ const WsHelpAskRpc = Rpc.make(WS_METHODS.helpAsk, {
   payload: HelpAskInput,
   success: HelpAskResult,
   error: Schema.Union([HelpError, EnvironmentAuthorizationError]),
+});
+
+// A model failure is an `unavailable` answer, not an error.
+const WsLiveSelectTargetRpc = Rpc.make(WS_METHODS.liveSelectTarget, {
+  payload: LiveSelectTargetInput,
+  success: LiveSelectTargetResult,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsLiveAskRpc = Rpc.make(WS_METHODS.liveAsk, {
+  payload: LiveAskInput,
+  success: LiveAskResult,
+  error: EnvironmentAuthorizationError,
+});
+
+const WsLiveStepRpc = Rpc.make(WS_METHODS.liveStep, {
+  payload: LiveStepInput,
+  success: LiveStepResult,
+  error: EnvironmentAuthorizationError,
 });
 
 const WsServerGetTraceDiagnosticsRpc = Rpc.make(WS_METHODS.serverGetTraceDiagnostics, {
@@ -2997,6 +3027,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetTraceDiagnosticsRpc,
   WsHelpGetContextRpc,
   WsHelpAskRpc,
+  WsLiveSelectTargetRpc,
+  WsLiveAskRpc,
+  WsLiveStepRpc,
   WsServerGetProcessDiagnosticsRpc,
   WsServerGetHostResourcesRpc,
   WsServerGetProcessResourceHistoryRpc,

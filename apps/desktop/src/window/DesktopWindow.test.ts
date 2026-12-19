@@ -306,6 +306,7 @@ function layerTest(input: {
     get: Effect.sync(() => desktopSettings),
     load: Effect.sync(() => desktopSettings),
     setComputerUseEnabled: () => Effect.die("unexpected computer use toggle"),
+    setLiveEnabled: () => Effect.die("unexpected Live toggle"),
     setMainWindowBounds: (bounds, isMaximized) =>
       Effect.gen(function* () {
         if (input.beforeMainWindowBoundsUpdate) {

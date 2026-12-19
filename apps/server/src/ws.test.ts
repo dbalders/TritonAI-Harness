@@ -210,6 +210,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as Account from "./auth/AccountService.ts";
 import * as Ideas from "./ideas/Ideas.ts";
 import * as Help from "./help/Help.ts";
+import * as LiveTarget from "./live/LiveTarget.ts";
 import * as MemorySync from "./memory/sync/MemorySync.ts";
 
 const snapshotConfig = (fields: Partial<ServerConfig>) =>
@@ -858,6 +859,7 @@ const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(Account.AccountService)({}),
   Layer.mock(Ideas.Ideas)({}),
   Layer.mock(Help.Help)({}),
+  Layer.mock(LiveTarget.LiveTarget)({}),
   Layer.mock(MemorySync.MemorySync)({}),
   Layer.mock(ServerSecretStore.ServerSecretStore)({}),
   Layer.mock(SecretCheck.SecretCheck)({}),

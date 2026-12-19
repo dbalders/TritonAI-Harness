@@ -6246,6 +6246,96 @@
   "c9cae7bac5f42342": "加载更多",
   "54f59582f641cbaf": "issue",
   "01e7836447bcad93": "分配给我的 issue",
+  "1109a9475f9b06e7": "询问有关 {app} 的问题，或告诉 Live 要做什么",
+  "84c44f74fdcf858d": "提出问题，或告诉 Live 要做什么",
+  "4db0049520007416": "给 Live 的问题或任务",
+  "b9d5c71805720437": "Live 执行的步骤",
+  "70fcddd28309fe27": "Live 可在桌面应用中使用。",
+  "76c7db717571ae61": "正在思考…",
+  "bcc18c1ad41bba99": "正在查找…",
+  "4ded69266072369e": "处理中…",
+  "9c64a09c75d689b5": "允许这一步吗？",
+  "3851eab396d4c93b": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "1"
+    },
+    "–",
+    {
+      "t": "Kbd",
+      "i": 2,
+      "c": "9"
+    },
+    " 选择"
+  ],
+  "36581a927764f808": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Enter"
+    },
+    " 允许"
+  ],
+  "70945a1bfde682a5": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Enter"
+    },
+    " 查找"
+  ],
+  "050f869f05710137": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " 停止"
+  ],
+  "06701bec85cae3ab": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " 拒绝"
+  ],
+  "79ff9d7c26c04533": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " 关闭"
+  ],
+  "db0cd88fd9d163b3": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " 清除"
+  ],
+  "1a9093cf01d12e9e": "请在“设置 > 语音”中下载语音模型,以便在此听写。",
+  "db1efc95a921b772": "语音输入尚未设置。请在“设置 > 语音”中选择转写方式,或直接输入。",
+  "1d6b8d5e54e1470f": "Harness 尚未连接到其服务器。请稍后再试。",
+  "017ec447d9c73452": "无法连接到 Harness 服务器。请重试。",
+  "3835b39f56c6431f": "屏幕上没有匹配的内容。",
+  "4d01cbbcb40749ac": "Live is off. Turn it on in Settings > Labs.",
+  "0fda267154bedabe": "请在“设置 > 通用”中开启电脑操作,然后再次按 {shortcut}。",
+  "da754e1a47c2a82c": "Live 需要“辅助功能”和“屏幕录制”权限。请在“设置 > 通用”中同时允许,然后再次按 {shortcut}。",
+  "d384539fbc3a28d9": "此版本不包含 Live。请使用开发版或 Nightly 版。",
+  "691089efca7ad4d1": "Live 目前仅支持 macOS。",
+  "f2f2ee5d5cfc6107": "Live 当前不可用。",
+  "19716fdaca23d08e": "正在思考…",
+  "3e5f2077b4288bf8": "正在查找…",
+  "ad2428faa7409613": "已找到 {name},{where}。",
+  "dc81cea3ad436a04": "已找到 {name}。",
+  "18e7efbd94ea1682": "{count, plural, other {{count} 个匹配项}}。按数字进行选择。",
+  "86522c53dd8e09d1": "处理中…",
+  "7156e31b398e44ba": "{action}按 Enter 允许，按 Esc 拒绝。",
+  "68bdbf739dfe0edf": "Live 已停止响应。按 Enter 重试。",
   "3a883fbaed8d7561": "应用",
   "3cc7159b902f36ec": "访问权限",
   "a6615c82020deb59": "连接",
@@ -9413,6 +9503,10 @@
   "130e51beb6cf5aad": "关联环境",
   "122c3e355699e69d": "这里的智能体随后就能在该环境中启动会话、发送消息并等待结果。此连接将显示在该环境“共享与访问”的“已授权客户端”中，可在那里撤销。",
   "dc9a0b68d101e904": "已关联。再次关联将使用你选择的访问权限续期。",
+  "56b8c0bc27f1be3f": "Live is on. Press {shortcut} in any app to open it.",
+  "b86e9270bbb0c225": "A floating bar that points out controls in other apps and carries out typed tasks there, using campus models. It stays out of password fields and terminals, and asks before steps that look destructive or reach someone else.",
+  "cd1c348dd5df2714": "Live (experimental)",
+  "28b05c17747f76b0": "Could not change Live. Try again.",
   "2fbcbe2d8c56a245": "优先",
   "479a7eeae96511fc": "普通",
   "fd16014a2f23dea9": "较少使用",
@@ -11127,7 +11221,6 @@
   "75b1a7d1af613c5d": "稍后完成",
   "06980ca0b81bf3b7": "更新辅助程序",
   "08f57e9a43ad6b5a": "安装辅助程序",
-  "86522c53dd8e09d1": "处理中…",
   "f3c63f198627f0dd": "更新扩展",
   "df1a5ac47a9530a6": "安装扩展",
   "e0616a924f8405cb": "启用扩展",
@@ -12295,6 +12388,7 @@
   "b2e3ba5a4f63d093": "Sync memory with OneDrive",
   "5bfb443a627fe463": "onedrive microsoft sync memory other computers devices sign in",
   "da30e5f0b5c0f0ea": "onboarding getting started tutorial walkthrough first run beta experimental",
+  "3d893090bdc25132": "screen assistant point click type control other apps computer shortcut bar beta",
   "0fb2fc4614efb2fa": "GitHub accounts and token",
   "2fe7b5ec31729682": "github gh account login user host enterprise ghes switch multiple accounts disable sign in token personal access token pat api key credential",
   "3fb26801e2482bc1": "UC San Diego account",

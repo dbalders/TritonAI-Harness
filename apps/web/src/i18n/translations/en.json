@@ -6238,6 +6238,96 @@
   "c9cae7bac5f42342": "Load more",
   "54f59582f641cbaf": "Issues",
   "01e7836447bcad93": "Issues Assigned to Me",
+  "1109a9475f9b06e7": "Ask about {app}, or tell Live what to do",
+  "84c44f74fdcf858d": "Ask a question, or tell Live what to do",
+  "4db0049520007416": "Question or task for Live",
+  "b9d5c71805720437": "Steps Live took",
+  "70fcddd28309fe27": "Live works in the desktop app.",
+  "76c7db717571ae61": "Thinking…",
+  "bcc18c1ad41bba99": "Looking…",
+  "4ded69266072369e": "Working…",
+  "9c64a09c75d689b5": "Allow this step?",
+  "3851eab396d4c93b": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "1"
+    },
+    "–",
+    {
+      "t": "Kbd",
+      "i": 2,
+      "c": "9"
+    },
+    " to choose"
+  ],
+  "36581a927764f808": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Enter"
+    },
+    " to allow"
+  ],
+  "70945a1bfde682a5": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Enter"
+    },
+    " to find"
+  ],
+  "050f869f05710137": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " to stop"
+  ],
+  "06701bec85cae3ab": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " to decline"
+  ],
+  "79ff9d7c26c04533": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " to close"
+  ],
+  "db0cd88fd9d163b3": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " to clear"
+  ],
+  "1a9093cf01d12e9e": "Download a voice model in Settings > Voice to dictate here.",
+  "db1efc95a921b772": "Voice input isn't set up. Choose how to transcribe in Settings > Voice, or type instead.",
+  "1d6b8d5e54e1470f": "Harness isn't connected to its server yet. Try again in a moment.",
+  "017ec447d9c73452": "Couldn't reach the Harness server. Try again.",
+  "3835b39f56c6431f": "Nothing on screen matches that.",
+  "4d01cbbcb40749ac": "Live is off. Turn it on in Settings > Labs.",
+  "0fda267154bedabe": "Turn on computer use in Settings > General, then press {shortcut} again.",
+  "da754e1a47c2a82c": "Live needs Accessibility and Screen Recording access. Allow both in Settings > General, then press {shortcut} again.",
+  "d384539fbc3a28d9": "This build doesn't include Live. Use a development or Nightly build.",
+  "691089efca7ad4d1": "Live works on macOS for now.",
+  "f2f2ee5d5cfc6107": "Live isn't available right now.",
+  "19716fdaca23d08e": "Thinking…",
+  "3e5f2077b4288bf8": "Looking…",
+  "ad2428faa7409613": "Found {name}, {where}.",
+  "dc81cea3ad436a04": "Found {name}.",
+  "18e7efbd94ea1682": "{count, plural, one {{count} match} other {{count} matches}}. Press a number to choose.",
+  "86522c53dd8e09d1": "Working…",
+  "7156e31b398e44ba": "{action} Press Enter to allow, or Esc to decline.",
+  "68bdbf739dfe0edf": "Live stopped responding. Press Enter to try again.",
   "3a883fbaed8d7561": "App",
   "3cc7159b902f36ec": "Access",
   "a6615c82020deb59": "Connect",
@@ -9401,6 +9491,10 @@
   "130e51beb6cf5aad": "Link an environment",
   "122c3e355699e69d": "Agents here can then launch, message and wait on threads there. It appears under Authorized clients in that environment's Sharing & access, where it can be revoked.",
   "dc9a0b68d101e904": "Already linked. Linking again renews it with the access you pick.",
+  "56b8c0bc27f1be3f": "Live is on. Press {shortcut} in any app to open it.",
+  "b86e9270bbb0c225": "A floating bar that points out controls in other apps and carries out typed tasks there, using campus models. It stays out of password fields and terminals, and asks before steps that look destructive or reach someone else.",
+  "cd1c348dd5df2714": "Live (experimental)",
+  "28b05c17747f76b0": "Could not change Live. Try again.",
   "2fbcbe2d8c56a245": "Prefer",
   "479a7eeae96511fc": "Normal",
   "fd16014a2f23dea9": "Less often",
@@ -11115,7 +11209,6 @@
   "75b1a7d1af613c5d": "Finish later",
   "06980ca0b81bf3b7": "Update helper",
   "08f57e9a43ad6b5a": "Install helper",
-  "86522c53dd8e09d1": "Working…",
   "f3c63f198627f0dd": "Update extension",
   "df1a5ac47a9530a6": "Install extension",
   "e0616a924f8405cb": "Enable extension",
@@ -12278,6 +12371,7 @@
   "b2e3ba5a4f63d093": "Sync memory with OneDrive",
   "5bfb443a627fe463": "onedrive microsoft sync memory other computers devices sign in",
   "da30e5f0b5c0f0ea": "onboarding getting started tutorial walkthrough first run beta experimental",
+  "3d893090bdc25132": "screen assistant point click type control other apps computer shortcut bar beta",
   "0fb2fc4614efb2fa": "GitHub accounts and token",
   "2fe7b5ec31729682": "github gh account login user host enterprise ghes switch multiple accounts disable sign in token personal access token pat api key credential",
   "3fb26801e2482bc1": "UC San Diego account",

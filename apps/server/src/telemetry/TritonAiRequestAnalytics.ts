@@ -17,6 +17,7 @@ type RequestPurpose =
   | "memory"
   | "image"
   | "voice"
+  | "live"
   | "catalog"
   | "management";
 

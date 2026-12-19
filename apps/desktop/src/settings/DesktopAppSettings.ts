@@ -29,6 +29,8 @@ import { isValidDistroName } from "../wsl/wslPathParsing.ts";
 
 export interface DesktopSettings {
   readonly computerUseEnabled: boolean;
+  /** Live is an experiment a person turns on in Settings > Labs. */
+  readonly liveEnabled: boolean;
   readonly localEnvironmentEnabled: boolean;
   readonly linuxPasswordStore: LinuxPasswordStorePreference;
   readonly mainWindowBounds: DesktopWindowBounds | null;
@@ -71,6 +73,7 @@ export const DEFAULT_MAIN_WINDOW_SIZE = {
 
 export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
   computerUseEnabled: false,
+  liveEnabled: false,
   localEnvironmentEnabled: true,
   linuxPasswordStore: DEFAULT_LINUX_PASSWORD_STORE,
   mainWindowBounds: null,
@@ -99,6 +102,7 @@ const optionalReadableKey = <S extends Schema.Top>(schema: S) =>
 
 const DesktopSettingsDocument = Schema.Struct({
   computerUseEnabled: optionalReadableKey(Schema.Boolean),
+  liveEnabled: optionalReadableKey(Schema.Boolean),
   localEnvironmentEnabled: optionalReadableKey(Schema.Boolean),
   linuxPasswordStore: optionalReadableKey(Schema.Unknown),
   mainWindowBounds: optionalReadableKey(Schema.NullOr(DesktopWindowBoundsDocument)),
@@ -164,6 +168,9 @@ export class DesktopAppSettings extends Context.Service<
       isMaximized: boolean,
     ) => Effect.Effect<DesktopSettingsChange, DesktopSettingsWriteError>;
     readonly setComputerUseEnabled: (
+      enabled: boolean,
+    ) => Effect.Effect<DesktopSettingsChange, DesktopSettingsWriteError>;
+    readonly setLiveEnabled: (
       enabled: boolean,
     ) => Effect.Effect<DesktopSettingsChange, DesktopSettingsWriteError>;
     readonly setServerExposureMode: (
@@ -232,6 +239,7 @@ function normalizeDesktopSettingsDocument(
 
   return {
     computerUseEnabled: parsed.computerUseEnabled === true,
+    liveEnabled: parsed.liveEnabled === true,
     localEnvironmentEnabled: parsed.localEnvironmentEnabled !== false,
     linuxPasswordStore: normalizeLinuxPasswordStorePreference(parsed.linuxPasswordStore),
     mainWindowBounds,
@@ -258,6 +266,9 @@ function toDesktopSettingsDocument(
 
   if (settings.computerUseEnabled !== defaults.computerUseEnabled) {
     document.computerUseEnabled = settings.computerUseEnabled;
+  }
+  if (settings.liveEnabled !== defaults.liveEnabled) {
+    document.liveEnabled = settings.liveEnabled;
   }
   if (settings.localEnvironmentEnabled !== defaults.localEnvironmentEnabled) {
     document.localEnvironmentEnabled = settings.localEnvironmentEnabled;
@@ -319,6 +330,10 @@ function setComputerUseEnabled(settings: DesktopSettings, enabled: boolean): Des
         ...settings,
         computerUseEnabled: enabled,
       };
+}
+
+function setLiveEnabled(settings: DesktopSettings, enabled: boolean): DesktopSettings {
+  return settings.liveEnabled === enabled ? settings : { ...settings, liveEnabled: enabled };
 }
 
 function setMainWindowBounds(
@@ -573,6 +588,11 @@ export const make = Effect.gen(function* () {
         Effect.withSpan("desktop.settings.setComputerUseEnabled", { attributes: { enabled } }),
       ),
     ),
+    setLiveEnabled: Effect.fn("DesktopAppSettings.setLiveEnabled")((enabled) =>
+      persist((settings) => setLiveEnabled(settings, enabled)).pipe(
+        Effect.withSpan("desktop.settings.setLiveEnabled", { attributes: { enabled } }),
+      ),
+    ),
     setMainWindowBounds: Effect.fn("DesktopAppSettings.setMainWindowBounds")(
       (bounds, isMaximized) =>
         persist((settings) => setMainWindowBounds(settings, bounds, isMaximized)).pipe(
@@ -660,6 +680,9 @@ export const layerTest = (initialSettings: DesktopSettings = DEFAULT_DESKTOP_SET
         load: SynchronizedRef.get(settingsRef),
         setComputerUseEnabled: Effect.fn("DesktopAppSettings.setComputerUseEnabled")((enabled) =>
           update((settings) => setComputerUseEnabled(settings, enabled)),
+        ),
+        setLiveEnabled: Effect.fn("DesktopAppSettings.setLiveEnabled")((enabled) =>
+          update((settings) => setLiveEnabled(settings, enabled)),
         ),
         setMainWindowBounds: Effect.fn("DesktopAppSettings.setMainWindowBounds")(
           (bounds, isMaximized) =>

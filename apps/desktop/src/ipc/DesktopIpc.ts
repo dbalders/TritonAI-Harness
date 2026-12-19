@@ -179,6 +179,31 @@ export const make = (
     }),
   });
 
+interface AuxiliarySender {
+  readonly id: number;
+  readonly mainFrame: unknown;
+  isDestroyed(): boolean;
+}
+
+// A window that loads the app itself, with the app's preload, beside the main window. The
+// window that registers here must keep its renderer on the app origin for as long as it does.
+const auxiliarySenders = new Map<number, AuxiliarySender>();
+
+/** Accepts IPC from this renderer's main frame until the returned function is called. */
+export const trustAuxiliarySender = (sender: AuxiliarySender): (() => void) => {
+  const id = sender.id;
+  auxiliarySenders.set(id, sender);
+  return () => {
+    if (auxiliarySenders.get(id) === sender) auxiliarySenders.delete(id);
+  };
+};
+
+/** True for the main frame of a renderer registered with `trustAuxiliarySender`. */
+export const isTrustedAuxiliarySender = (sender: { readonly id: number }, frame: unknown) => {
+  const trusted = auxiliarySenders.get(sender.id);
+  return trusted !== undefined && !trusted.isDestroyed() && trusted.mainFrame === frame;
+};
+
 export const layer = (ipcMain: DesktopIpcMain) =>
   Layer.effect(
     DesktopIpc,
@@ -188,9 +213,10 @@ export const layer = (ipcMain: DesktopIpcMain) =>
         Effect.map(
           electronWindow.main,
           (main) =>
-            Option.isSome(main) &&
-            main.value.webContents.id === event.sender.id &&
-            main.value.webContents.mainFrame === event.senderFrame,
+            (Option.isSome(main) &&
+              main.value.webContents.id === event.sender.id &&
+              main.value.webContents.mainFrame === event.senderFrame) ||
+            isTrustedAuxiliarySender(event.sender, event.senderFrame),
         ),
       );
     }),

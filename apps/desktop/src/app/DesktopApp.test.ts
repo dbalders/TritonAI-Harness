@@ -36,6 +36,7 @@ import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 import * as DesktopLegacyLocalStorage from "./DesktopLegacyLocalStorage.ts";
 import * as DesktopLifecycle from "./DesktopLifecycle.ts";
 import * as DesktopLinuxUrlHandler from "./DesktopLinuxUrlHandler.ts";
+import * as DesktopLive from "../live/DesktopLive.ts";
 import * as DesktopPreReadyPlatform from "./DesktopPreReadyPlatform.ts";
 import * as DesktopShutdown from "./DesktopShutdown.ts";
 import * as DesktopState from "./DesktopState.ts";
@@ -103,6 +104,8 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
           getState: () => Effect.die("unexpected computer-use state"),
           requestPermissions: Effect.die("unexpected permission request"),
           currentMcpConfiguration: Effect.die("unexpected computer-use configuration"),
+          reader: Effect.die("unexpected computer-use read"),
+          actor: Effect.die("unexpected computer-use action"),
         } as DesktopComputerUse.DesktopComputerUse["Service"]),
         Effect.provideService(
           DesktopSkillRecording.DesktopSkillRecording,
@@ -229,6 +232,7 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
           Layer.mock(DesktopClientSettings.DesktopClientSettings, {}),
           Layer.mock(DesktopConnectionCatalogStore.DesktopConnectionCatalogStore, {}),
           Layer.mock(DesktopIpc.DesktopIpc, {}),
+          Layer.mock(DesktopLive.DesktopLive, { start: Effect.void }),
           Layer.mock(DesktopLocalEnvironmentAuth.DesktopLocalEnvironmentAuth, {
             getBearerToken: stub
               .record("token")

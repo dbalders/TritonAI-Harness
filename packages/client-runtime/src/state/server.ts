@@ -1534,6 +1534,18 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:ask-help",
       tag: WS_METHODS.helpAsk,
     }),
+    selectLiveTarget: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:select-live-target",
+      tag: WS_METHODS.liveSelectTarget,
+    }),
+    askLive: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:ask-live",
+      tag: WS_METHODS.liveAsk,
+    }),
+    stepLive: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:step-live",
+      tag: WS_METHODS.liveStep,
+    }),
     runStorageCleanup: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:run-storage-cleanup",
       tag: WS_METHODS.serverRunStorageCleanup,

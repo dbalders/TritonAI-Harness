@@ -166,6 +166,16 @@ export const START_SKILL_RECORDING_CHANNEL = "desktop:start-skill-recording";
 export const STOP_SKILL_RECORDING_CHANNEL = "desktop:stop-skill-recording";
 export const CANCEL_SKILL_RECORDING_CHANNEL = "desktop:cancel-skill-recording";
 export const SKILL_RECORDING_CONTROL_CHANNEL = "desktop:skill-recording-control";
+export const GET_LIVE_STATE_CHANNEL = "desktop:get-live-state";
+export const SET_LIVE_ENABLED_CHANNEL = "desktop:set-live-enabled";
+export const LIVE_STATE_CHANNEL = "desktop:live-state";
+export const LIVE_LOCATE_CHANNEL = "desktop:live-locate";
+export const LIVE_RESOLVE_CHANNEL = "desktop:live-resolve";
+export const LIVE_ACT_CHANNEL = "desktop:live-act";
+export const LIVE_CONFIRM_CHANNEL = "desktop:live-confirm";
+export const LIVE_CHOOSE_CHANNEL = "desktop:live-choose";
+export const LIVE_CLEAR_CHANNEL = "desktop:live-clear";
+export const LIVE_CLOSE_CHANNEL = "desktop:live-close";
 export const TAKE_LEGACY_LOCAL_STORAGE_CHANNEL = "desktop:take-legacy-local-storage";
 export const COMPLETE_LEGACY_LOCAL_STORAGE_CHANNEL = "desktop:complete-legacy-local-storage";
 

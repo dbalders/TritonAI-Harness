@@ -23,6 +23,10 @@ import { WS_METHODS } from "./rpc.ts";
 export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.helpGetContext]: AuthDiagnosticsReadScope,
   [WS_METHODS.helpAsk]: AuthOrchestrationOperateScope,
+  // Spends the campus key on screen contents the desktop sends.
+  [WS_METHODS.liveSelectTarget]: AuthOrchestrationOperateScope,
+  [WS_METHODS.liveAsk]: AuthOrchestrationOperateScope,
+  [WS_METHODS.liveStep]: AuthOrchestrationOperateScope,
   [WS_METHODS.shellOpenInEditor]: AuthOrchestrationOperateScope,
   [WS_METHODS.providerAuthRemoveMethod]: AuthProvidersManageScope,
   // An MCP sign-in stores a credential for the agent, as an account sign-in does.

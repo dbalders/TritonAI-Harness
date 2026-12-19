@@ -54,7 +54,9 @@ export function LabsSettingsPanel() {
         <FastWorktreeCheckoutRow />
         <AgentFeedbackRow />
       </SettingsSection>
-      {isFeatureAvailable("guidedTour") ? <ExperimentalFeaturesSection /> : null}
+      {isFeatureAvailable("guidedTour") || isFeatureAvailable("live") ? (
+        <ExperimentalFeaturesSection />
+      ) : null}
     </SettingsPageContainer>
   );
 }

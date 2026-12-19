@@ -21,6 +21,7 @@ import * as DesktopAppSettings from "./DesktopAppSettings.ts";
 
 const DesktopSettingsPatch = Schema.Struct({
   computerUseEnabled: Schema.optionalKey(Schema.Boolean),
+  liveEnabled: Schema.optionalKey(Schema.Boolean),
   linuxPasswordStore: Schema.optionalKey(
     Schema.Literals(["auto", "gnome-libsecret", "kwallet", "kwallet5", "kwallet6"]),
   ),
@@ -173,6 +174,7 @@ describe("DesktopSettings", () => {
         assert.deepEqual(yield* settings.load, {
           computerUseEnabled: true,
           linuxPasswordStore: "gnome-libsecret",
+          liveEnabled: false,
           localEnvironmentEnabled: true,
           mainWindowBounds: null,
           mainWindowMaximized: false,
@@ -189,6 +191,11 @@ describe("DesktopSettings", () => {
         const computerUse = yield* settings.setComputerUseEnabled(false);
         assert.isTrue(computerUse.changed);
         assert.equal(computerUse.settings.computerUseEnabled, false);
+
+        const live = yield* settings.setLiveEnabled(true);
+        assert.isTrue(live.changed);
+        assert.equal(live.settings.liveEnabled, true);
+        assert.isFalse((yield* settings.setLiveEnabled(true)).changed);
 
         const exposure = yield* settings.setServerExposureMode("local-only");
         assert.isTrue(exposure.changed);
@@ -287,6 +294,7 @@ describe("DesktopSettings", () => {
         assert.deepEqual(yield* settings.load, {
           computerUseEnabled: false,
           linuxPasswordStore: "auto",
+          liveEnabled: false,
           localEnvironmentEnabled: true,
           mainWindowBounds: { x: 120, y: 80, width: 1280, height: 900 },
           mainWindowMaximized: false,
@@ -374,6 +382,7 @@ describe("DesktopSettings", () => {
           assert.deepEqual(yield* settings.load, {
             computerUseEnabled: false,
             linuxPasswordStore: "auto",
+            liveEnabled: false,
             localEnvironmentEnabled: true,
             mainWindowBounds: null,
             mainWindowMaximized: false,
@@ -415,6 +424,39 @@ describe("DesktopSettings", () => {
         }).pipe(Effect.provide(DesktopAppSettings.layer));
         assert.deepEqual(restored.mainWindowBounds, persisted.mainWindowBounds);
         assert.isTrue(restored.mainWindowMaximized);
+      }),
+    ),
+  );
+
+  it.effect("keeps Live off until it is turned on, and on across a restart", () =>
+    withSettings(
+      Effect.gen(function* () {
+        const environment = yield* DesktopEnvironment.DesktopEnvironment;
+        const fileSystem = yield* FileSystem.FileSystem;
+        const settings = yield* DesktopAppSettings.DesktopAppSettings;
+        assert.isFalse((yield* settings.load).liveEnabled);
+
+        yield* settings.setLiveEnabled(true);
+        assert.deepEqual(
+          yield* decodeDesktopSettingsPatch(
+            yield* fileSystem.readFileString(environment.desktopSettingsPath),
+          ),
+          { liveEnabled: true } satisfies typeof DesktopSettingsPatch.Type,
+        );
+        const restored = yield* Effect.gen(function* () {
+          const freshSettings = yield* DesktopAppSettings.DesktopAppSettings;
+          return yield* freshSettings.load;
+        }).pipe(Effect.provide(DesktopAppSettings.layer));
+        assert.isTrue(restored.liveEnabled);
+
+        // Off is the default, so turning it off takes the key out of the file again.
+        yield* settings.setLiveEnabled(false);
+        assert.deepEqual(
+          yield* decodeDesktopSettingsPatch(
+            yield* fileSystem.readFileString(environment.desktopSettingsPath),
+          ),
+          {} satisfies typeof DesktopSettingsPatch.Type,
+        );
       }),
     ),
   );
@@ -482,6 +524,7 @@ describe("DesktopSettings", () => {
         assert.deepEqual(yield* settings.load, {
           computerUseEnabled: false,
           linuxPasswordStore: "auto",
+          liveEnabled: false,
           localEnvironmentEnabled: true,
           mainWindowBounds: null,
           mainWindowMaximized: false,
@@ -512,6 +555,7 @@ describe("DesktopSettings", () => {
         assert.deepEqual(yield* settings.load, {
           computerUseEnabled: false,
           linuxPasswordStore: "auto",
+          liveEnabled: false,
           localEnvironmentEnabled: true,
           mainWindowBounds: null,
           mainWindowMaximized: false,
@@ -541,6 +585,7 @@ describe("DesktopSettings", () => {
         assert.deepEqual(yield* settings.load, {
           computerUseEnabled: false,
           linuxPasswordStore: "auto",
+          liveEnabled: false,
           localEnvironmentEnabled: true,
           mainWindowBounds: null,
           mainWindowMaximized: false,

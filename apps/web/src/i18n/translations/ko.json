@@ -6216,6 +6216,96 @@
   "c9cae7bac5f42342": "더 불러오기",
   "54f59582f641cbaf": "이슈",
   "01e7836447bcad93": "나에게 할당된 이슈",
+  "1109a9475f9b06e7": "{app}에 대해 질문하거나 Live에게 할 일을 말해 보세요",
+  "84c44f74fdcf858d": "질문하거나 Live에게 할 일을 말해 보세요",
+  "4db0049520007416": "Live에게 할 질문 또는 요청",
+  "b9d5c71805720437": "Live가 수행한 단계",
+  "70fcddd28309fe27": "Live는 데스크톱 앱에서 작동합니다.",
+  "76c7db717571ae61": "생각 중…",
+  "bcc18c1ad41bba99": "찾는 중…",
+  "4ded69266072369e": "작업 중…",
+  "9c64a09c75d689b5": "이 단계를 허용할까요?",
+  "3851eab396d4c93b": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "1"
+    },
+    "–",
+    {
+      "t": "Kbd",
+      "i": 2,
+      "c": "9"
+    },
+    " 눌러 선택"
+  ],
+  "36581a927764f808": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Enter"
+    },
+    " 눌러 허용"
+  ],
+  "70945a1bfde682a5": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Enter"
+    },
+    " 눌러 찾기"
+  ],
+  "050f869f05710137": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " 눌러 중지"
+  ],
+  "06701bec85cae3ab": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " 눌러 거부"
+  ],
+  "79ff9d7c26c04533": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " 눌러 닫기"
+  ],
+  "db0cd88fd9d163b3": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " 눌러 지우기"
+  ],
+  "1a9093cf01d12e9e": "여기서 받아쓰려면 설정 > 음성에서 음성 모델을 다운로드하세요.",
+  "db1efc95a921b772": "음성 입력이 설정되지 않았습니다. 설정 > 음성에서 받아쓰기 방식을 선택하거나 직접 입력하세요.",
+  "1d6b8d5e54e1470f": "Harness가 아직 서버에 연결되지 않았습니다. 잠시 후 다시 시도하세요.",
+  "017ec447d9c73452": "Harness 서버에 연결할 수 없습니다. 다시 시도하세요.",
+  "3835b39f56c6431f": "화면에서 일치하는 항목이 없습니다.",
+  "4d01cbbcb40749ac": "Live is off. Turn it on in Settings > Labs.",
+  "0fda267154bedabe": "설정 > 일반에서 컴퓨터 사용을 켠 다음 {shortcut}을(를) 다시 누르세요.",
+  "da754e1a47c2a82c": "Live에는 손쉬운 사용 및 화면 기록 권한이 필요합니다. 설정 > 일반에서 둘 다 허용한 다음 {shortcut}을(를) 다시 누르세요.",
+  "d384539fbc3a28d9": "이 빌드에는 Live가 포함되어 있지 않습니다. 개발 빌드나 Nightly 빌드를 사용하세요.",
+  "691089efca7ad4d1": "현재 Live는 macOS에서만 작동합니다.",
+  "f2f2ee5d5cfc6107": "지금은 Live를 사용할 수 없습니다.",
+  "19716fdaca23d08e": "생각 중…",
+  "3e5f2077b4288bf8": "찾는 중…",
+  "ad2428faa7409613": "{name}을(를) 찾았습니다. {where}.",
+  "dc81cea3ad436a04": "{name}을(를) 찾았습니다.",
+  "18e7efbd94ea1682": "{count, plural, other {일치 항목 {count}개}}. 숫자를 눌러 선택하세요.",
+  "86522c53dd8e09d1": "작업 중…",
+  "7156e31b398e44ba": "{action} 허용하려면 Enter 키를, 거부하려면 Esc 키를 누르세요.",
+  "68bdbf739dfe0edf": "Live가 응답하지 않습니다. Enter 키를 눌러 다시 시도하세요.",
   "3a883fbaed8d7561": "앱",
   "3cc7159b902f36ec": "액세스",
   "a6615c82020deb59": "연결",
@@ -9350,6 +9440,10 @@
   "130e51beb6cf5aad": "환경 연결",
   "122c3e355699e69d": "그러면 이곳의 에이전트가 그곳에서 스레드를 시작하고, 메시지를 보내고, 기다릴 수 있습니다. 해당 환경의 공유 및 액세스에서 승인된 클라이언트에 표시되며 그곳에서 취소할 수 있습니다.",
   "dc9a0b68d101e904": "이미 연결되어 있습니다. 다시 연결하면 선택한 액세스 권한으로 갱신됩니다.",
+  "56b8c0bc27f1be3f": "Live is on. Press {shortcut} in any app to open it.",
+  "b86e9270bbb0c225": "A floating bar that points out controls in other apps and carries out typed tasks there, using campus models. It stays out of password fields and terminals, and asks before steps that look destructive or reach someone else.",
+  "cd1c348dd5df2714": "Live (experimental)",
+  "28b05c17747f76b0": "Could not change Live. Try again.",
   "2fbcbe2d8c56a245": "우선",
   "479a7eeae96511fc": "보통",
   "fd16014a2f23dea9": "덜 자주",
@@ -11055,7 +11149,6 @@
   "75b1a7d1af613c5d": "나중에 완료",
   "06980ca0b81bf3b7": "도우미 업데이트",
   "08f57e9a43ad6b5a": "도우미 설치",
-  "86522c53dd8e09d1": "작업 중…",
   "f3c63f198627f0dd": "확장 업데이트",
   "df1a5ac47a9530a6": "확장 설치",
   "e0616a924f8405cb": "확장 사용",
@@ -12209,6 +12302,7 @@
   "b2e3ba5a4f63d093": "Sync memory with OneDrive",
   "5bfb443a627fe463": "onedrive microsoft sync memory other computers devices sign in",
   "da30e5f0b5c0f0ea": "onboarding getting started tutorial walkthrough first run beta experimental",
+  "3d893090bdc25132": "screen assistant point click type control other apps computer shortcut bar beta",
   "0fb2fc4614efb2fa": "GitHub accounts and token",
   "2fe7b5ec31729682": "github gh account login user host enterprise ghes switch multiple accounts disable sign in token personal access token pat api key credential",
   "3fb26801e2482bc1": "UC San Diego account",

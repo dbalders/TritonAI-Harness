@@ -31,6 +31,7 @@ import { startGuideRunNotifications } from "./components/pullRequest/guide/PullR
 import { APP_BASE_NAME, APP_DISPLAY_NAME, APP_STAGE_LABEL } from "./branding";
 import { resolveServerBackedAppDisplayName, resolveWindowTitle } from "./branding.logic";
 import { isElectron } from "./env";
+import { isLiveBarLocation, LIVE_BAR_PATH } from "./liveBarPage";
 import {
   subscribeComposerDraftModelReconciliation,
   subscribeDraftThreadPromotion,
@@ -263,6 +264,10 @@ export function startAppServices(): AppRouter {
   // Ahead of the history: the provider auth code must leave the address before anything reads it.
   startProviderAuthDelivery();
 
+  // The desktop opens the Live window at the path /live-bar, but its router reads the hash.
+  if (isElectron && window.location.pathname === LIVE_BAR_PATH && !window.location.hash) {
+    window.history.replaceState(window.history.state, "", `#${LIVE_BAR_PATH}`);
+  }
   // Electron loads the app from a file-backed shell, so hash history avoids path resolution issues.
   const router = getRouter(isElectron ? createHashHistory() : createBrowserHistory());
 
@@ -276,6 +281,12 @@ export function startAppServices(): AppRouter {
 
   startClientAppearance();
   startI18n();
+  // The Live window is a second renderer beside the main one: it must not repeat the main
+  // window's notifications, migrations, browser host or title, so it starts only what it draws with.
+  if (isLiveBarLocation(window.location)) {
+    startHostEnvironmentLookup();
+    return router;
+  }
   startDocumentTitle(router);
   startHostEnvironmentLookup();
   appAtomRegistry.subscribe(primaryRelayTracingAllowedAtom, setServerRelayTelemetry, {

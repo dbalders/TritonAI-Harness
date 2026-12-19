@@ -682,7 +682,24 @@
         clip-path: inset(50%);
         white-space: nowrap;
       }
+
+      /* The desktop's floating Live window is transparent around its bar and has no splash. */
+      html[data-live-bar],
+      html[data-live-bar] body,
+      html[data-live-bar] #root {
+        background: transparent !important;
+      }
+
+      html[data-live-bar] #boot-shell {
+        visibility: hidden;
+      }
     </style>
+    <script>
+      // Matches isLiveBarLocation in src/liveBarPage.ts; set before first paint.
+      if (location.pathname === "/live-bar" || /^#\/live-bar(?:\?|$)/.test(location.hash)) {
+        document.documentElement.dataset.liveBar = "";
+      }
+    </script>
     <script>
       // Desktop's preload injects branding before page scripts. Titling before the <title> below
       // parses keeps Electron from reporting the web build's channel to the window first.

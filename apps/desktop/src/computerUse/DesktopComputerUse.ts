@@ -1,3 +1,4 @@
+import type { CuaDriverLike } from "@trycua/cua-driver";
 import type { EmbeddedCuaDriverHost, EmbeddedDriverConnection } from "@trycua/cua-driver/embedded";
 import type { MacOSPermissionStatus } from "@trycua/cua-driver/electron";
 import type { DesktopComputerUseState, DesktopMcpServerConfiguration } from "@t3tools/contracts";
@@ -8,9 +9,17 @@ import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
+import * as Semaphore from "effect/Semaphore";
 import * as Electron from "electron";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
+import type { LiveActor } from "../live/liveActor.ts";
+import {
+  type LiveMacClient,
+  type LiveMacReads,
+  makeLiveMacActor,
+  makeLiveMacReads,
+} from "../live/liveMacActor.ts";
 import { requestComputerUsePermissions } from "./requestPermissions.ts";
 
 const CUA_DRIVER_PATH_ENV = "TRITONAI_CUA_DRIVER_PATH";
@@ -44,6 +53,7 @@ class DesktopComputerUseRuntimeError extends Schema.TaggedError<DesktopComputerU
   {
     operation: Schema.Literals([
       "availability",
+      "connect",
       "permissions",
       "open-settings",
       "policy",
@@ -110,6 +120,38 @@ function destroyHost(host: EmbeddedHost): void {
   host.uniffiDestroy?.();
 }
 
+/**
+ * The driver calls main-process code may make. Both only read what is on screen: nothing
+ * here clicks, types, scrolls or moves the pointer.
+ */
+export type ComputerUseReader = Pick<CuaDriverLike, "listWindows" | "getWindowState">;
+
+type ReaderClient = CuaDriverLike & { readonly uniffiDestroy?: () => void };
+
+/**
+ * Hands out the two read calls only, so a caller cannot reach an input method by mistake.
+ * Each window read is noted, because the actor may only press what the newest read holds.
+ */
+const narrowReader = (driver: CuaDriverLike, reads: LiveMacReads): ComputerUseReader => ({
+  listWindows: (input, options) => driver.listWindows(input, options),
+  getWindowState: async (input, options) => {
+    const state = await driver.getWindowState(input, options);
+    reads.remember(state);
+    return state;
+  },
+});
+
+/** Hands out only the calls Live acts with. The reader never carries these. */
+const narrowActor = (driver: CuaDriverLike): LiveMacClient => ({
+  click: (input, options) => driver.click(input, options),
+  pressKey: (input, options) => driver.pressKey(input, options),
+  hotkey: (input, options) => driver.hotkey(input, options),
+  scroll: (input, options) => driver.scroll(input, options),
+  listApps: (input, options) => driver.listApps(input, options),
+  getWindowState: (input, options) => driver.getWindowState(input, options),
+  callTool: (name, argumentsJson) => driver.callTool(name, argumentsJson),
+});
+
 export class DesktopComputerUse extends Context.Service<
   DesktopComputerUse,
   {
@@ -122,6 +164,13 @@ export class DesktopComputerUse extends Context.Service<
       DesktopComputerUseRuntimeError
     >;
     readonly currentMcpConfiguration: Effect.Effect<DesktopMcpServerConfiguration | undefined>;
+    /** Reads through the running driver. Undefined while the driver is not running. */
+    readonly reader: Effect.Effect<ComputerUseReader | undefined>;
+    /**
+     * Acts through the running driver, on the reader's connection. Undefined while the
+     * driver is not running, and anywhere but macOS.
+     */
+    readonly actor: Effect.Effect<LiveActor | undefined>;
   }
 >()("@t3tools/desktop/computerUse/DesktopComputerUse") {}
 
@@ -137,6 +186,18 @@ const make = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const fileSystem = yield* FileSystem.FileSystem;
   const connectionRef = yield* Ref.make<EmbeddedDriverConnection | undefined>(undefined);
+  const readerRef = yield* Ref.make<
+    | {
+        readonly generation: string;
+        readonly handle: ReaderClient;
+        readonly reads: LiveMacReads;
+      }
+    | undefined
+  >(undefined);
+  const connecting = yield* Semaphore.make(1);
+  const closeReader = Ref.getAndSet(readerRef, undefined).pipe(
+    Effect.map((current) => current?.handle.uniffiDestroy?.()),
+  );
   const binaryPath = resolveCuaDriverBinaryPath(environment);
   const driverHomeDirectory = environment.path.join(
     environment.stateDir,
@@ -258,10 +319,14 @@ const make = Effect.gen(function* () {
           ),
         ),
         () =>
-          Effect.tryPromise({
-            try: () => host.stop(),
-            catch: (cause) => new DesktopComputerUseRuntimeError({ operation: "stop", cause }),
-          }).pipe(
+          // The reader is a client of this daemon; it goes before the socket does.
+          closeReader.pipe(
+            Effect.andThen(
+              Effect.tryPromise({
+                try: () => host.stop(),
+                catch: (cause) => new DesktopComputerUseRuntimeError({ operation: "stop", cause }),
+              }),
+            ),
             Effect.catch((error) => Effect.logWarning("Failed to stop Cua Driver cleanly.", error)),
             Effect.ensuring(
               Effect.gen(function* () {
@@ -302,11 +367,63 @@ const make = Effect.gen(function* () {
     }),
   );
 
+  // Codex reaches the driver over its MCP launch contract. The main process uses the same
+  // daemon's private socket, so it adds no second driver and no second set of grants.
+  // The reader and the actor share one client: the driver ties a control's token to the
+  // connection that read it. The permit keeps two first callers from opening two.
+  const client = Effect.gen(function* () {
+    const connection = yield* Ref.get(connectionRef);
+    if (connection === undefined) return undefined;
+    const current = yield* Ref.get(readerRef);
+    if (current?.generation === connection.generation) return current;
+    yield* closeReader;
+    const handle: ReaderClient = yield* Effect.try({
+      try: () => driver.CuaDriver.connect(connection.socketPath),
+      catch: (cause) => new DesktopComputerUseRuntimeError({ operation: "connect", cause }),
+    });
+    const next = { generation: connection.generation, handle, reads: makeLiveMacReads() };
+    yield* Ref.set(readerRef, next);
+    return next;
+  }).pipe(connecting.withPermit);
+
+  const reader = client.pipe(
+    Effect.map((current) => current && narrowReader(current.handle, current.reads)),
+    Effect.catch((error) =>
+      Effect.logWarning("Could not connect to the Cua Driver for reading.", error).pipe(
+        Effect.as(undefined),
+      ),
+    ),
+    Effect.withSpan("desktop.computerUse.reader"),
+  );
+
+  // The actor's keys and launch rules are the Mac's, so no other platform gets one.
+  const actor: Effect.Effect<LiveActor | undefined> =
+    environment.platform !== "darwin"
+      ? Effect.undefined
+      : client.pipe(
+          Effect.map(
+            (current) =>
+              current &&
+              makeLiveMacActor(narrowActor(current.handle), {
+                sdk: driver,
+                reads: current.reads,
+              }),
+          ),
+          Effect.catch((error) =>
+            Effect.logWarning("Could not connect to the Cua Driver for acting.", error).pipe(
+              Effect.as(undefined),
+            ),
+          ),
+          Effect.withSpan("desktop.computerUse.actor"),
+        );
+
   return DesktopComputerUse.of({
     acquire,
     getState,
     requestPermissions,
     currentMcpConfiguration,
+    reader,
+    actor,
   });
 });
 
@@ -316,6 +433,8 @@ export const layerTest = (input?: {
   readonly state?: Partial<Omit<DesktopComputerUseState, "enabled">>;
   readonly onRequestPermissions?: Effect.Effect<void>;
   readonly mcpConfiguration?: DesktopMcpServerConfiguration;
+  readonly reader?: ComputerUseReader;
+  readonly actor?: LiveActor;
 }) =>
   Layer.succeed(
     DesktopComputerUse,
@@ -332,5 +451,7 @@ export const layerTest = (input?: {
       ),
       requestPermissions: (input?.onRequestPermissions ?? Effect.void).pipe(Effect.as(null)),
       currentMcpConfiguration: Effect.succeed(input?.mcpConfiguration),
+      reader: Effect.succeed(input?.reader),
+      actor: Effect.succeed(input?.actor),
     }),
   );

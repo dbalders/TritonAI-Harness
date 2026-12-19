@@ -301,6 +301,16 @@ export const SETTINGS_SEARCH_ITEMS = [
     ],
   },
   {
+    id: "experimental-live",
+    feature: "live",
+    title: msg("Live (experimental)"),
+    to: "/settings/labs",
+    searchTerms: [
+      msg("screen assistant point click type control other apps computer shortcut bar beta"),
+    ],
+    desktopOnly: true,
+  },
+  {
     id: "github-accounts",
     title: msg("GitHub accounts and token"),
     to: "/settings/source-control",

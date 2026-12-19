@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as PairRouteImport } from './routes/pair'
+import { Route as LiveBarRouteImport } from './routes/live-bar'
 import { Route as GuidedTourRouteImport } from './routes/guided-tour'
 import { Route as GuestRouteImport } from './routes/guest'
 import { Route as ConnectAgentRouteImport } from './routes/connect-agent'
@@ -72,6 +73,11 @@ const WelcomeRoute = WelcomeRouteImport.update({
 const PairRoute = PairRouteImport.update({
   id: '/pair',
   path: '/pair',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LiveBarRoute = LiveBarRouteImport.update({
+  id: '/live-bar',
+  path: '/live-bar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const GuidedTourRoute = GuidedTourRouteImport.update({
@@ -351,6 +357,7 @@ export interface FileRoutesByFullPath {
   '/connect-agent': typeof ConnectAgentRoute
   '/guest': typeof GuestRoute
   '/guided-tour': typeof GuidedTourRoute
+  '/live-bar': typeof LiveBarRoute
   '/pair': typeof PairRoute
   '/welcome': typeof WelcomeRoute
   '/help': typeof ChatHelpRoute
@@ -405,6 +412,7 @@ export interface FileRoutesByTo {
   '/connect-agent': typeof ConnectAgentRoute
   '/guest': typeof GuestRoute
   '/guided-tour': typeof GuidedTourRoute
+  '/live-bar': typeof LiveBarRoute
   '/pair': typeof PairRoute
   '/welcome': typeof WelcomeRoute
   '/help': typeof ChatHelpRoute
@@ -462,6 +470,7 @@ export interface FileRoutesById {
   '/connect-agent': typeof ConnectAgentRoute
   '/guest': typeof GuestRoute
   '/guided-tour': typeof GuidedTourRoute
+  '/live-bar': typeof LiveBarRoute
   '/pair': typeof PairRoute
   '/welcome': typeof WelcomeRoute
   '/_chat/help': typeof ChatHelpRoute
@@ -520,6 +529,7 @@ export interface FileRouteTypes {
     | '/connect-agent'
     | '/guest'
     | '/guided-tour'
+    | '/live-bar'
     | '/pair'
     | '/welcome'
     | '/help'
@@ -574,6 +584,7 @@ export interface FileRouteTypes {
     | '/connect-agent'
     | '/guest'
     | '/guided-tour'
+    | '/live-bar'
     | '/pair'
     | '/welcome'
     | '/help'
@@ -630,6 +641,7 @@ export interface FileRouteTypes {
     | '/connect-agent'
     | '/guest'
     | '/guided-tour'
+    | '/live-bar'
     | '/pair'
     | '/welcome'
     | '/_chat/help'
@@ -687,6 +699,7 @@ export interface RootRouteChildren {
   ConnectAgentRoute: typeof ConnectAgentRoute
   GuestRoute: typeof GuestRoute
   GuidedTourRoute: typeof GuidedTourRoute
+  LiveBarRoute: typeof LiveBarRoute
   PairRoute: typeof PairRoute
   WelcomeRoute: typeof WelcomeRoute
   ProjectHomeProjectKeyRoute: typeof ProjectHomeProjectKeyRoute
@@ -709,6 +722,13 @@ declare module '@tanstack/react-router' {
       path: '/pair'
       fullPath: '/pair'
       preLoaderRoute: typeof PairRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/live-bar': {
+      id: '/live-bar'
+      path: '/live-bar'
+      fullPath: '/live-bar'
+      preLoaderRoute: typeof LiveBarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/guided-tour': {
@@ -1188,6 +1208,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConnectAgentRoute: ConnectAgentRoute,
   GuestRoute: GuestRoute,
   GuidedTourRoute: GuidedTourRoute,
+  LiveBarRoute: LiveBarRoute,
   PairRoute: PairRoute,
   WelcomeRoute: WelcomeRoute,
   ProjectHomeProjectKeyRoute: ProjectHomeProjectKeyRoute,

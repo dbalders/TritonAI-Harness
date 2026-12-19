@@ -37,6 +37,7 @@ import {
   TRACKPAD_SCROLL_END_CHANNEL,
   WINDOW_FULLSCREEN_STATE_CHANNEL,
 } from "../ipc/channels.ts";
+import { isTrustedAuxiliarySender } from "../ipc/DesktopIpc.ts";
 import {
   PASSKEY_BRIDGE_ARGUMENT,
   PRIMARY_PASTE_DISABLED_ARGUMENT,
@@ -812,12 +813,16 @@ export const make = Effect.gen(function* () {
     // Chromium asks this before handing a navigation to an OS protocol handler, and grants it
     // when nothing answers. External links are opened through ElectronShell only, so every
     // request is denied except clipboard writes and dictation from the trusted app renderer.
-    window.webContents.session.setPermissionRequestHandler(
+    const mainWebContents = window.webContents;
+    mainWebContents.session.setPermissionRequestHandler(
+      // The Live bar can ask after this window has closed, when `window.webContents` throws.
       (requestingWebContents, permission, callback, details) => {
         const requestingUrl = details.requestingUrl || requestingWebContents.getURL();
         const mediaTypes = "mediaTypes" in details ? (details.mediaTypes ?? []) : [];
         const isTrustedRenderer =
-          requestingWebContents === window.webContents &&
+          (requestingWebContents === mainWebContents ||
+            (requestingWebContents !== null &&
+              isTrustedAuxiliarySender(requestingWebContents, requestingWebContents.mainFrame))) &&
           isSameOriginRendererNavigation({
             applicationUrl,
             navigationUrl: requestingUrl,

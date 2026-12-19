@@ -57,6 +57,7 @@ import { useUiStateStore } from "../uiStateStore";
 import { configureClientTracing } from "../observability/clientTracing";
 import { resolveInitialServerAuthGateState } from "../environments/primary";
 import { GUEST_PAGE_PATH } from "../guestPage";
+import { LIVE_BAR_PATH } from "../liveBarPage";
 import { hasHostedPairingRequest, isHostedStaticApp } from "../hostedPairing";
 import { useHostedPromptLinkLanding } from "../components/promptLinks/HostedPromptLinkLanding";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
@@ -105,7 +106,8 @@ export const Route = createRootRoute({
       authGateState.status === "authenticated" &&
       getDesktopSnapShotBridge() &&
       shouldResumeSnapShotSetupOnStartup() &&
-      location.pathname !== "/settings/snap-shot"
+      location.pathname !== "/settings/snap-shot" &&
+      location.pathname !== LIVE_BAR_PATH
     ) {
       throw redirect({ to: "/settings/snap-shot", replace: true });
     }
@@ -172,6 +174,8 @@ function RootRouteBranch() {
   );
 
   if (pathname === GUEST_PAGE_PATH) return <Outlet />;
+  // The floating Live window shows only the bar: no sidebar, dialogs, or first-run gate.
+  if (pathname === LIVE_BAR_PATH) return <Outlet />;
 
   if (
     pathname === "/pair" ||

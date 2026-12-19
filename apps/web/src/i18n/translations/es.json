@@ -6238,6 +6238,96 @@
   "c9cae7bac5f42342": "Cargar más",
   "54f59582f641cbaf": "Issues",
   "01e7836447bcad93": "Issues asignadas a mí",
+  "1109a9475f9b06e7": "Pregunta sobre {app} o dile a Live qué hacer",
+  "84c44f74fdcf858d": "Haz una pregunta o dile a Live qué hacer",
+  "4db0049520007416": "Pregunta o tarea para Live",
+  "b9d5c71805720437": "Pasos que dio Live",
+  "70fcddd28309fe27": "Live funciona en la aplicación de escritorio.",
+  "76c7db717571ae61": "Pensando…",
+  "bcc18c1ad41bba99": "Buscando…",
+  "4ded69266072369e": "Trabajando…",
+  "9c64a09c75d689b5": "¿Permitir este paso?",
+  "3851eab396d4c93b": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "1"
+    },
+    "–",
+    {
+      "t": "Kbd",
+      "i": 2,
+      "c": "9"
+    },
+    " para elegir"
+  ],
+  "36581a927764f808": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Enter"
+    },
+    " para permitir"
+  ],
+  "70945a1bfde682a5": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Enter"
+    },
+    " para buscar"
+  ],
+  "050f869f05710137": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " para detener"
+  ],
+  "06701bec85cae3ab": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " para rechazar"
+  ],
+  "79ff9d7c26c04533": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " para cerrar"
+  ],
+  "db0cd88fd9d163b3": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " para borrar"
+  ],
+  "1a9093cf01d12e9e": "Descarga un modelo de voz en Configuración > Voz para dictar aquí.",
+  "db1efc95a921b772": "La entrada de voz no está configurada. Elige cómo transcribir en Configuración > Voz o escribe.",
+  "1d6b8d5e54e1470f": "Harness aún no está conectado a su servidor. Vuelve a intentarlo en un momento.",
+  "017ec447d9c73452": "No se pudo conectar con el servidor de Harness. Vuelve a intentarlo.",
+  "3835b39f56c6431f": "Nada en la pantalla coincide con eso.",
+  "4d01cbbcb40749ac": "Live is off. Turn it on in Settings > Labs.",
+  "0fda267154bedabe": "Activa el uso del ordenador en Configuración > General y vuelve a pulsar {shortcut}.",
+  "da754e1a47c2a82c": "Live necesita acceso a Accesibilidad y Grabación de pantalla. Permite ambos en Configuración > General y vuelve a pulsar {shortcut}.",
+  "d384539fbc3a28d9": "Esta compilación no incluye Live. Usa una compilación de desarrollo o Nightly.",
+  "691089efca7ad4d1": "Por ahora, Live solo funciona en macOS.",
+  "f2f2ee5d5cfc6107": "Live no está disponible ahora mismo.",
+  "19716fdaca23d08e": "Pensando…",
+  "3e5f2077b4288bf8": "Buscando…",
+  "ad2428faa7409613": "Se encontró {name}, {where}.",
+  "dc81cea3ad436a04": "Se encontró {name}.",
+  "18e7efbd94ea1682": "{count, plural, one {{count} coincidencia} other {{count} coincidencias}}. Pulsa un número para elegir.",
+  "86522c53dd8e09d1": "Trabajando…",
+  "7156e31b398e44ba": "{action} Pulsa Intro para permitirlo o Esc para rechazarlo.",
+  "68bdbf739dfe0edf": "Live dejó de responder. Pulsa Intro para volver a intentarlo.",
   "3a883fbaed8d7561": "App",
   "3cc7159b902f36ec": "Acceso",
   "a6615c82020deb59": "Conectar",
@@ -9392,6 +9482,10 @@
   "130e51beb6cf5aad": "Vincular un entorno",
   "122c3e355699e69d": "Así los agentes de aquí podrán iniciar hilos allí, enviarles mensajes y esperarlos. Aparece en Clientes autorizados, en Compartir y acceso de ese entorno, donde se puede revocar.",
   "dc9a0b68d101e904": "Ya está vinculado. Vincularlo de nuevo lo renueva con el acceso que elijas.",
+  "56b8c0bc27f1be3f": "Live is on. Press {shortcut} in any app to open it.",
+  "b86e9270bbb0c225": "A floating bar that points out controls in other apps and carries out typed tasks there, using campus models. It stays out of password fields and terminals, and asks before steps that look destructive or reach someone else.",
+  "cd1c348dd5df2714": "Live (experimental)",
+  "28b05c17747f76b0": "Could not change Live. Try again.",
   "2fbcbe2d8c56a245": "Preferir",
   "479a7eeae96511fc": "Normal",
   "fd16014a2f23dea9": "Con menos frecuencia",
@@ -11102,7 +11196,6 @@
   "75b1a7d1af613c5d": "Terminar más tarde",
   "06980ca0b81bf3b7": "Actualizar asistente",
   "08f57e9a43ad6b5a": "Instalar asistente",
-  "86522c53dd8e09d1": "Trabajando…",
   "f3c63f198627f0dd": "Actualizar extensión",
   "df1a5ac47a9530a6": "Instalar extensión",
   "e0616a924f8405cb": "Activar extensión",
@@ -12262,6 +12355,7 @@
   "b2e3ba5a4f63d093": "Sync memory with OneDrive",
   "5bfb443a627fe463": "onedrive microsoft sync memory other computers devices sign in",
   "da30e5f0b5c0f0ea": "onboarding getting started tutorial walkthrough first run beta experimental",
+  "3d893090bdc25132": "screen assistant point click type control other apps computer shortcut bar beta",
   "0fb2fc4614efb2fa": "GitHub accounts and token",
   "2fe7b5ec31729682": "github gh account login user host enterprise ghes switch multiple accounts disable sign in token personal access token pat api key credential",
   "3fb26801e2482bc1": "UC San Diego account",

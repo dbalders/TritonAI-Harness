@@ -6241,6 +6241,96 @@
   "c9cae7bac5f42342": "Mehr laden",
   "54f59582f641cbaf": "Issues",
   "01e7836447bcad93": "Mir zugewiesene Issues",
+  "1109a9475f9b06e7": "Frag etwas zu {app} oder sag Live, was es tun soll",
+  "84c44f74fdcf858d": "Stell eine Frage oder sag Live, was es tun soll",
+  "4db0049520007416": "Frage oder Aufgabe für Live",
+  "b9d5c71805720437": "Schritte, die Live ausgeführt hat",
+  "70fcddd28309fe27": "Live funktioniert in der Desktop-App.",
+  "76c7db717571ae61": "Denke nach…",
+  "bcc18c1ad41bba99": "Suche…",
+  "4ded69266072369e": "Wird ausgeführt…",
+  "9c64a09c75d689b5": "Diesen Schritt erlauben?",
+  "3851eab396d4c93b": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "1"
+    },
+    "–",
+    {
+      "t": "Kbd",
+      "i": 2,
+      "c": "9"
+    },
+    " zum Auswählen"
+  ],
+  "36581a927764f808": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Enter"
+    },
+    " zum Erlauben"
+  ],
+  "70945a1bfde682a5": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Enter"
+    },
+    " zum Suchen"
+  ],
+  "050f869f05710137": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " zum Stoppen"
+  ],
+  "06701bec85cae3ab": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " zum Ablehnen"
+  ],
+  "79ff9d7c26c04533": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " zum Schließen"
+  ],
+  "db0cd88fd9d163b3": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " zum Leeren"
+  ],
+  "1a9093cf01d12e9e": "Lade unter Einstellungen > Sprache ein Sprachmodell herunter, um hier zu diktieren.",
+  "db1efc95a921b772": "Spracheingabe ist nicht eingerichtet. Wähle unter Einstellungen > Sprache, wie transkribiert wird, oder tippe stattdessen.",
+  "1d6b8d5e54e1470f": "Harness ist noch nicht mit seinem Server verbunden. Versuche es gleich noch einmal.",
+  "017ec447d9c73452": "Der Harness-Server ist nicht erreichbar. Versuche es noch einmal.",
+  "3835b39f56c6431f": "Nichts auf dem Bildschirm passt dazu.",
+  "4d01cbbcb40749ac": "Live is off. Turn it on in Settings > Labs.",
+  "0fda267154bedabe": "Aktiviere die Computersteuerung unter Einstellungen > Allgemein und drücke dann erneut {shortcut}.",
+  "da754e1a47c2a82c": "Live braucht Zugriff auf Bedienungshilfen und Bildschirmaufnahme. Erlaube beides unter Einstellungen > Allgemein und drücke dann erneut {shortcut}.",
+  "d384539fbc3a28d9": "Dieser Build enthält Live nicht. Verwende einen Entwicklungs- oder Nightly-Build.",
+  "691089efca7ad4d1": "Live funktioniert vorerst nur unter macOS.",
+  "f2f2ee5d5cfc6107": "Live ist gerade nicht verfügbar.",
+  "19716fdaca23d08e": "Denke nach…",
+  "3e5f2077b4288bf8": "Suche…",
+  "ad2428faa7409613": "{name} gefunden, {where}.",
+  "dc81cea3ad436a04": "{name} gefunden.",
+  "18e7efbd94ea1682": "{count, plural, one {{count} Treffer} other {{count} Treffer}}. Drücke eine Zahl, um auszuwählen.",
+  "86522c53dd8e09d1": "Wird ausgeführt…",
+  "7156e31b398e44ba": "{action} Drücke die Eingabetaste, um es zu erlauben, oder Esc, um abzulehnen.",
+  "68bdbf739dfe0edf": "Live reagiert nicht mehr. Drücke die Eingabetaste, um es erneut zu versuchen.",
   "3a883fbaed8d7561": "App",
   "3cc7159b902f36ec": "Zugriff",
   "a6615c82020deb59": "Verbinden",
@@ -9393,6 +9483,10 @@
   "130e51beb6cf5aad": "Umgebung verknüpfen",
   "122c3e355699e69d": "Agenten hier können dort dann Threads starten, ihnen Nachrichten senden und auf sie warten. Sie erscheint unter „Autorisierte Clients“ in „Freigabe & Zugriff“ dieser Umgebung und kann dort widerrufen werden.",
   "dc9a0b68d101e904": "Bereits verknüpft. Erneutes Verknüpfen verlängert sie mit dem gewählten Zugriff.",
+  "56b8c0bc27f1be3f": "Live is on. Press {shortcut} in any app to open it.",
+  "b86e9270bbb0c225": "A floating bar that points out controls in other apps and carries out typed tasks there, using campus models. It stays out of password fields and terminals, and asks before steps that look destructive or reach someone else.",
+  "cd1c348dd5df2714": "Live (experimental)",
+  "28b05c17747f76b0": "Could not change Live. Try again.",
   "2fbcbe2d8c56a245": "Bevorzugen",
   "479a7eeae96511fc": "Normal",
   "fd16014a2f23dea9": "Seltener",
@@ -11104,7 +11198,6 @@
   "75b1a7d1af613c5d": "Später abschließen",
   "06980ca0b81bf3b7": "Hilfsprogramm aktualisieren",
   "08f57e9a43ad6b5a": "Hilfsprogramm installieren",
-  "86522c53dd8e09d1": "Wird ausgeführt…",
   "f3c63f198627f0dd": "Erweiterung aktualisieren",
   "df1a5ac47a9530a6": "Erweiterung installieren",
   "e0616a924f8405cb": "Erweiterung aktivieren",
@@ -12267,6 +12360,7 @@
   "b2e3ba5a4f63d093": "Sync memory with OneDrive",
   "5bfb443a627fe463": "onedrive microsoft sync memory other computers devices sign in",
   "da30e5f0b5c0f0ea": "onboarding getting started tutorial walkthrough first run beta experimental",
+  "3d893090bdc25132": "screen assistant point click type control other apps computer shortcut bar beta",
   "0fb2fc4614efb2fa": "GitHub accounts and token",
   "2fe7b5ec31729682": "github gh account login user host enterprise ghes switch multiple accounts disable sign in token personal access token pat api key credential",
   "3fb26801e2482bc1": "UC San Diego account",

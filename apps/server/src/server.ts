@@ -103,6 +103,7 @@ import * as SourceControlSignIn from "./sourceControl/SourceControlSignIn.ts";
 import { BUILT_IN_SOURCE_CONTROL_DRIVER_LIST } from "./sourceControl/sourceControlDefinitions.ts";
 import * as TextGeneration from "./textGeneration/TextGeneration.ts";
 import * as Help from "./help/Help.ts";
+import * as LiveTarget from "./live/LiveTarget.ts";
 import * as HelpDocumentation from "./help/HelpDocumentation.ts";
 import * as HelpIntegrations from "./help/HelpIntegrations.ts";
 import * as SecretCheck from "./secrets/SecretCheck.ts";
@@ -929,6 +930,7 @@ const layerRuntimeDependencies = TritonAiCommonsAction.runtimeLayer
         Layer.provide(Layer.mergeAll(layerHelpIntegrations, HelpDocumentation.layer)),
       ),
     ),
+    Layer.provideMerge(LiveTarget.layer),
     // Memory sync takes the summarizer's lock while it touches the vault.
     Layer.provideMerge(MemorySync.layer.pipe(Layer.provide(MicrosoftSignIn.layer))),
     // Ideas read threads, memory notes, and plugins, and call text generation.

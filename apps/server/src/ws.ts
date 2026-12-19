@@ -119,6 +119,7 @@ import { fetchTritonAiUsage } from "./tritonAiUsage.ts";
 import * as MemorySync from "./memory/sync/MemorySync.ts";
 import * as Ideas from "./ideas/Ideas.ts";
 import * as Help from "./help/Help.ts";
+import * as LiveTarget from "./live/LiveTarget.ts";
 import * as Orchestrator from "./orchestration-v2/Orchestrator.ts";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
@@ -1587,6 +1588,7 @@ type WsRpcServices =
   | MemorySync.MemorySync
   | Ideas.Ideas
   | Help.Help
+  | LiveTarget.LiveTarget
   | McpSignIn.McpSignIn
   | ThreadViewers.ThreadViewers
   | Workflows.Workflows
@@ -2328,9 +2330,13 @@ export const layerWsRpc = (
       const ideas = Context.get(requestServices, Ideas.Ideas);
       const dailyMemory = Context.get(requestServices, DailyMemory.DailyMemory);
       const help = Context.get(requestServices, Help.Help);
+      const liveTarget = Context.get(requestServices, LiveTarget.LiveTarget);
       const handlers: WsRpcHandlers = {
         [WS_METHODS.helpGetContext]: () => help.getContext,
         [WS_METHODS.helpAsk]: (input) => help.ask(input),
+        [WS_METHODS.liveSelectTarget]: (input) => liveTarget.selectTarget(input),
+        [WS_METHODS.liveAsk]: (input) => liveTarget.ask(input),
+        [WS_METHODS.liveStep]: (input) => liveTarget.step(input),
         [WS_METHODS.issuesList]: (input) => issues.list(input),
         [WS_METHODS.issuesDetail]: (input) => issues.detail(input),
         [WS_METHODS.issuesComments]: (input) => issues.comments(input),

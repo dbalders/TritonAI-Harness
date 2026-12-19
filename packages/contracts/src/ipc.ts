@@ -16,6 +16,7 @@ import { ExecutionEnvironmentDescriptor } from "./environment.ts";
 import { type ClientSettings, type QuitConfirmationMode, SnapShotShortcut } from "./settings.ts";
 import type { EditorId } from "./editor.ts";
 import { KeybindingShortcut, type PreviewForwardedShortcut } from "./keybindings.ts";
+import { LiveAnswer, LiveCandidate } from "./live.ts";
 
 import type {
   DesktopAppActivationRequest,
@@ -708,6 +709,113 @@ export const DesktopSkillRecordingControl = Schema.Struct({
 });
 export type DesktopSkillRecordingControl = typeof DesktopSkillRecordingControl.Type;
 
+/** Why Live cannot be used on this computer right now. Absent when the cause is unknown. */
+export const DesktopLiveUnavailableReason = Schema.Literals([
+  "unsupported-platform",
+  /** Live is an experiment, and the person has not turned it on in Settings > Labs. */
+  "turned-off",
+  "computer-use-off",
+  "permissions",
+  "not-in-this-build",
+]);
+export type DesktopLiveUnavailableReason = typeof DesktopLiveUnavailableReason.Type;
+
+export const DesktopLiveState = Schema.Struct({
+  available: Schema.Boolean,
+  reason: Schema.optionalKey(DesktopLiveUnavailableReason),
+  /** Whether the person has turned Live on in Settings > Labs. Absent from older shells. */
+  enabled: Schema.optionalKey(Schema.Boolean),
+  active: Schema.Boolean,
+  /** The window Live points into: the one in front when Live was turned on. */
+  target: Schema.optionalKey(
+    Schema.Struct({ app: Schema.String, windowTitle: Schema.optionalKey(Schema.String) }),
+  ),
+  /** The global shortcut as an Electron accelerator. */
+  shortcut: Schema.String,
+  /** True while a ring or numbered labels are on screen. */
+  highlighted: Schema.optionalKey(Schema.Boolean),
+  /** True while Live is carrying out a task in the target app. */
+  acting: Schema.optionalKey(Schema.Boolean),
+});
+export type DesktopLiveState = typeof DesktopLiveState.Type;
+
+const DesktopLivePlace = {
+  name: Schema.String,
+  /** Where the control sits, outermost first. */
+  where: Schema.optionalKey(Schema.String),
+};
+
+/** What Live put on screen. Every `reason` is a finished sentence in the app's language. */
+export const DesktopLiveShown = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("highlight"), ...DesktopLivePlace }),
+  Schema.Struct({
+    kind: Schema.Literal("choices"),
+    options: Schema.Array(Schema.Struct({ number: Schema.Int, ...DesktopLivePlace })),
+  }),
+  /** A written answer. `steps` are the controls it numbers, in order; it may point at none. */
+  Schema.Struct({
+    kind: Schema.Literal("reply"),
+    text: Schema.String,
+    steps: Schema.Array(Schema.Struct({ number: Schema.Int, ...DesktopLivePlace })),
+  }),
+  /**
+   * A task Live carried out has ended. `text` is its last word on it, in the person's
+   * language; `log` is what it said at each step. `finished` is false when it gave up.
+   */
+  Schema.Struct({
+    kind: Schema.Literal("done"),
+    text: Schema.String,
+    log: Schema.Array(Schema.String),
+    finished: Schema.Boolean,
+  }),
+  Schema.Struct({ kind: Schema.Literal("nothing"), reason: Schema.String }),
+]);
+export type DesktopLiveShown = typeof DesktopLiveShown.Type;
+
+export const DesktopLiveLocateResult = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("shown"), shown: DesktopLiveShown, ms: Schema.Number }),
+  /**
+   * No single control name matched. The desktop keeps which control each key stands for.
+   * `question` says what to ask: which one control (`target`), a written answer (`reply`),
+   * or the next step of a task Live is carrying out (`step`). Only a `step` has `task`,
+   * `windows`, `history` and `log`; `log` is what Live has said at each step so far.
+   */
+  Schema.Struct({
+    kind: Schema.Literal("needs-model"),
+    question: Schema.Literals(["target", "reply", "step"]),
+    requestId: Schema.String,
+    app: Schema.String,
+    windowTitle: Schema.optionalKey(Schema.String),
+    candidates: Schema.Array(LiveCandidate),
+    task: Schema.optionalKey(Schema.String),
+    windows: Schema.optionalKey(Schema.Array(LiveCandidate)),
+    history: Schema.optionalKey(Schema.Array(Schema.String)),
+    log: Schema.optionalKey(Schema.Array(Schema.String)),
+  }),
+  /**
+   * Live will not take this step of a task until the person allows it. `action` is a
+   * finished sentence saying what it would do. Answer with `liveConfirm`.
+   */
+  Schema.Struct({
+    kind: Schema.Literal("needs-confirm"),
+    requestId: Schema.String,
+    action: Schema.String,
+    log: Schema.Array(Schema.String),
+  }),
+  Schema.Struct({ kind: Schema.Literal("unavailable"), reason: Schema.String }),
+]);
+export type DesktopLiveLocateResult = typeof DesktopLiveLocateResult.Type;
+
+export const DesktopLiveResolveInput = Schema.Struct({
+  requestId: Schema.String,
+  answer: LiveAnswer,
+});
+
+export const DesktopLiveConfirmInput = Schema.Struct({
+  requestId: Schema.String,
+  allow: Schema.Boolean,
+});
+
 export interface PickFolderOptions {
   initialPath?: string | null;
   targetEnvironmentId?: string;
@@ -1386,6 +1494,32 @@ export interface DesktopBridge {
   onSkillRecordingControl?: (
     listener: (control: DesktopSkillRecordingControl) => void,
   ) => () => void;
+  // Live members are optional while older desktop shells can host a newer web client.
+  getLiveState?: () => Promise<DesktopLiveState>;
+  /** Turns the Live experiment on or off for this computer. Off releases its shortcut. */
+  setLiveEnabled?: (enabled: boolean) => Promise<DesktopLiveState>;
+  onLiveState?: (listener: (state: DesktopLiveState) => void) => () => void;
+  /** Finds the control the command names in the target window. Read-only: nothing is clicked. */
+  liveLocate?: (command: string) => Promise<DesktopLiveLocateResult>;
+  /**
+   * Hands back the server's answer to a `needs-model` result. A stale answer shows nothing.
+   * It may ask for one more answer: a written reply when no one control fit.
+   */
+  liveResolve?: (requestId: string, answer: LiveAnswer) => Promise<DesktopLiveLocateResult>;
+  /**
+   * Starts carrying out a task in the target window: Live presses, types and switches
+   * windows itself, one step at a time. It answers like `liveLocate`, and each `needs-model`
+   * it returns asks for the next step. `liveClear` stops it.
+   */
+  liveAct?: (command: string) => Promise<DesktopLiveLocateResult>;
+  /** Answers a `needs-confirm` result: take the step, or stop the task. */
+  liveConfirm?: (requestId: string, allow: boolean) => Promise<DesktopLiveLocateResult>;
+  /** Picks one of the numbered controls. */
+  liveChoose?: (number: number) => Promise<DesktopLiveShown>;
+  /** Removes the highlight and keeps Live on. */
+  liveClear?: () => Promise<void>;
+  /** Turns Live off and hides its bar and highlight. */
+  liveClose?: () => Promise<void>;
   getWslState: () => Promise<DesktopWslState>;
   setWslBackendEnabled: (enabled: boolean) => Promise<DesktopWslState>;
   setWslDistro: (distro: string | null) => Promise<DesktopWslState>;

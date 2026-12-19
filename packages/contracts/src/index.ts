@@ -8,6 +8,7 @@ export * from "./auth.ts";
 export * from "./account.ts";
 export * from "./environment.ts";
 export * from "./help.ts";
+export * from "./live.ts";
 export * from "./environmentHttp.ts";
 export * from "./relayClient.ts";
 export * from "./desktopBootstrap.ts";

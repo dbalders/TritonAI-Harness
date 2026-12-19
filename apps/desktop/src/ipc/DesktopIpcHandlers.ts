@@ -14,6 +14,17 @@ import { getClientSettings, setClientSettings } from "./methods/clientSettings.t
 import { getConnectionCatalog, setConnectionCatalog } from "./methods/connectionCatalog.ts";
 import { getComputerUseState, setComputerUseEnabled } from "./methods/computerUse.ts";
 import {
+  getLiveState,
+  liveAct,
+  liveChoose,
+  liveClear,
+  liveClose,
+  liveConfirm,
+  liveLocate,
+  liveResolve,
+  setLiveEnabled,
+} from "./methods/live.ts";
+import {
   cancelSkillRecording,
   requestSkillRecordingPermission,
   startSkillRecording,
@@ -171,6 +182,16 @@ export const installDesktopIpcHandlers = Effect.fn("desktop.ipc.installHandlers"
 
   yield* ipc.handle(getComputerUseState);
   yield* ipc.handle(setComputerUseEnabled);
+
+  yield* ipc.handle(getLiveState);
+  yield* ipc.handle(setLiveEnabled);
+  yield* ipc.handle(liveLocate);
+  yield* ipc.handle(liveResolve);
+  yield* ipc.handle(liveAct);
+  yield* ipc.handle(liveConfirm);
+  yield* ipc.handle(liveChoose);
+  yield* ipc.handle(liveClear);
+  yield* ipc.handle(liveClose);
 
   yield* ipc.handle(requestSkillRecordingPermission);
   yield* ipc.handle(startSkillRecording);

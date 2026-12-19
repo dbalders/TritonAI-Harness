@@ -1,5 +1,6 @@
 import type {
   DesktopBridge,
+  DesktopLiveState,
   DesktopPreviewAnnotationVoiceEvent,
   DesktopPreviewFindResultEvent,
   DesktopPreviewOpenLinkEvent,
@@ -263,6 +264,27 @@ contextBridge.exposeInMainWorld("desktopBridge", {
       ipcRenderer.removeListener(IpcChannels.SKILL_RECORDING_CONTROL_CHANNEL, wrappedListener);
     };
   },
+  getLiveState: () => ipcRenderer.invoke(IpcChannels.GET_LIVE_STATE_CHANNEL),
+  setLiveEnabled: (enabled) => ipcRenderer.invoke(IpcChannels.SET_LIVE_ENABLED_CHANNEL, enabled),
+  onLiveState: (listener) => {
+    const wrappedListener = (_event: Electron.IpcRendererEvent, state: unknown) => {
+      if (typeof state !== "object" || state === null) return;
+      listener(state as DesktopLiveState);
+    };
+    ipcRenderer.on(IpcChannels.LIVE_STATE_CHANNEL, wrappedListener);
+    return () => {
+      ipcRenderer.removeListener(IpcChannels.LIVE_STATE_CHANNEL, wrappedListener);
+    };
+  },
+  liveLocate: (command) => ipcRenderer.invoke(IpcChannels.LIVE_LOCATE_CHANNEL, command),
+  liveResolve: (requestId, answer) =>
+    ipcRenderer.invoke(IpcChannels.LIVE_RESOLVE_CHANNEL, { requestId, answer }),
+  liveAct: (command) => ipcRenderer.invoke(IpcChannels.LIVE_ACT_CHANNEL, command),
+  liveConfirm: (requestId, allow) =>
+    ipcRenderer.invoke(IpcChannels.LIVE_CONFIRM_CHANNEL, { requestId, allow }),
+  liveChoose: (number) => ipcRenderer.invoke(IpcChannels.LIVE_CHOOSE_CHANNEL, number),
+  liveClear: () => ipcRenderer.invoke(IpcChannels.LIVE_CLEAR_CHANNEL),
+  liveClose: () => ipcRenderer.invoke(IpcChannels.LIVE_CLOSE_CHANNEL),
   getWslState: () => ipcRenderer.invoke(IpcChannels.GET_WSL_STATE_CHANNEL),
   setWslBackendEnabled: (enabled) =>
     ipcRenderer.invoke(IpcChannels.SET_WSL_BACKEND_ENABLED_CHANNEL, enabled),

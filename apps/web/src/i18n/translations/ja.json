@@ -6219,6 +6219,96 @@
   "c9cae7bac5f42342": "さらに読み込む",
   "54f59582f641cbaf": "Issue",
   "01e7836447bcad93": "自分に割り当てられた Issue",
+  "1109a9475f9b06e7": "{app} について質問するか、Live にしてほしいことを伝えてください",
+  "84c44f74fdcf858d": "質問するか、Live にしてほしいことを伝えてください",
+  "4db0049520007416": "Live への質問または依頼",
+  "b9d5c71805720437": "Live が行った手順",
+  "70fcddd28309fe27": "Live はデスクトップアプリで使えます。",
+  "76c7db717571ae61": "考えています…",
+  "bcc18c1ad41bba99": "探しています…",
+  "4ded69266072369e": "処理中…",
+  "9c64a09c75d689b5": "この操作を許可しますか？",
+  "3851eab396d4c93b": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "1"
+    },
+    "–",
+    {
+      "t": "Kbd",
+      "i": 2,
+      "c": "9"
+    },
+    " で選択"
+  ],
+  "36581a927764f808": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Enter"
+    },
+    " で許可"
+  ],
+  "70945a1bfde682a5": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Enter"
+    },
+    " で検索"
+  ],
+  "050f869f05710137": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " で停止"
+  ],
+  "06701bec85cae3ab": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " で拒否"
+  ],
+  "79ff9d7c26c04533": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " で閉じる"
+  ],
+  "db0cd88fd9d163b3": [
+    {
+      "t": "Kbd",
+      "i": 1,
+      "c": "Esc"
+    },
+    " でクリア"
+  ],
+  "1a9093cf01d12e9e": "ここで音声入力するには、設定 > 音声で音声モデルをダウンロードしてください。",
+  "db1efc95a921b772": "音声入力が設定されていません。設定 > 音声で文字起こしの方法を選ぶか、入力してください。",
+  "1d6b8d5e54e1470f": "Harness はまだサーバーに接続されていません。しばらくしてからもう一度お試しください。",
+  "017ec447d9c73452": "Harness サーバーに接続できませんでした。もう一度お試しください。",
+  "3835b39f56c6431f": "画面上に一致するものがありません。",
+  "4d01cbbcb40749ac": "Live is off. Turn it on in Settings > Labs.",
+  "0fda267154bedabe": "設定 > 一般でコンピューター操作をオンにしてから、もう一度 {shortcut} を押してください。",
+  "da754e1a47c2a82c": "Live にはアクセシビリティと画面収録へのアクセスが必要です。設定 > 一般で両方を許可してから、もう一度 {shortcut} を押してください。",
+  "d384539fbc3a28d9": "このビルドには Live が含まれていません。開発ビルドまたは Nightly ビルドを使ってください。",
+  "691089efca7ad4d1": "現在、Live は macOS でのみ使えます。",
+  "f2f2ee5d5cfc6107": "Live は現在利用できません。",
+  "19716fdaca23d08e": "考えています…",
+  "3e5f2077b4288bf8": "探しています…",
+  "ad2428faa7409613": "{name} が見つかりました({where})。",
+  "dc81cea3ad436a04": "{name} が見つかりました。",
+  "18e7efbd94ea1682": "{count, plural, other {{count} 件の候補}}。番号を押して選んでください。",
+  "86522c53dd8e09d1": "処理中…",
+  "7156e31b398e44ba": "{action}許可するには Enter キー、拒否するには Esc キーを押してください。",
+  "68bdbf739dfe0edf": "Live が応答しなくなりました。Enter キーを押してもう一度お試しください。",
   "3a883fbaed8d7561": "アプリ",
   "3cc7159b902f36ec": "アクセス",
   "a6615c82020deb59": "接続",
@@ -9347,6 +9437,10 @@
   "130e51beb6cf5aad": "環境をリンク",
   "122c3e355699e69d": "これで、ここのエージェントがそこでスレッドを起動し、メッセージを送り、完了を待てるようになります。リンクはその環境の「共有とアクセス」の「承認済みクライアント」に表示され、そこで取り消せます。",
   "dc9a0b68d101e904": "すでにリンクされています。再度リンクすると、選択したアクセス権で更新されます。",
+  "56b8c0bc27f1be3f": "Live is on. Press {shortcut} in any app to open it.",
+  "b86e9270bbb0c225": "A floating bar that points out controls in other apps and carries out typed tasks there, using campus models. It stays out of password fields and terminals, and asks before steps that look destructive or reach someone else.",
+  "cd1c348dd5df2714": "Live (experimental)",
+  "28b05c17747f76b0": "Could not change Live. Try again.",
   "2fbcbe2d8c56a245": "優先",
   "479a7eeae96511fc": "通常",
   "fd16014a2f23dea9": "低頻度",
@@ -11053,7 +11147,6 @@
   "75b1a7d1af613c5d": "後で完了",
   "06980ca0b81bf3b7": "ヘルパーを更新",
   "08f57e9a43ad6b5a": "ヘルパーをインストール",
-  "86522c53dd8e09d1": "処理中…",
   "f3c63f198627f0dd": "拡張機能を更新",
   "df1a5ac47a9530a6": "拡張機能をインストール",
   "e0616a924f8405cb": "拡張機能を有効にする",
@@ -12213,6 +12306,7 @@
   "b2e3ba5a4f63d093": "Sync memory with OneDrive",
   "5bfb443a627fe463": "onedrive microsoft sync memory other computers devices sign in",
   "da30e5f0b5c0f0ea": "onboarding getting started tutorial walkthrough first run beta experimental",
+  "3d893090bdc25132": "screen assistant point click type control other apps computer shortcut bar beta",
   "0fb2fc4614efb2fa": "GitHub accounts and token",
   "2fe7b5ec31729682": "github gh account login user host enterprise ghes switch multiple accounts disable sign in token personal access token pat api key credential",
   "3fb26801e2482bc1": "UC San Diego account",
