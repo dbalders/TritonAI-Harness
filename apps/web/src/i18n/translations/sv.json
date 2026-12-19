@@ -8228,73 +8228,71 @@
       "v": "v"
     }
   ],
-  "b98fdb02fdc2a63d": "Could not check Chrome browser status.",
-  "670826ec8659bf4f": "Could not update Chrome browser setting.",
-  "89a1b3e8c6cd8569": "Enable Chrome background browser before copying a connection code.",
-  "6145e886cec62622": "Could not copy connection code.",
-  "7adba77ba6b4ca7d": "Could not copy extension folder path.",
-  "c40f4f64cd4d2110": "Could not open the TritonAI Browser extension folder.",
-  "c89c7d13daef04f7": "Could not open extension folder.",
-  "1a3b926e089887bf": "Chrome connection test failed.",
-  "22138ab5e2422011": "Could not stop Chrome browser tasks.",
-  "048b187e6c53e5c5": "Updating Chrome bridge…",
-  "521da74dec1490b2": "Checking status…",
+  "b98fdb02fdc2a63d": "Det gick inte att kontrollera Chrome-webbläsarens status.",
+  "670826ec8659bf4f": "Det gick inte att uppdatera inställningen för Chrome-webbläsaren.",
+  "89a1b3e8c6cd8569": "Aktivera Chrome-bakgrundswebbläsaren innan du kopierar en anslutningskod.",
+  "6145e886cec62622": "Det gick inte att kopiera anslutningskoden.",
+  "7adba77ba6b4ca7d": "Det gick inte att kopiera sökvägen till tilläggsmappen.",
+  "c40f4f64cd4d2110": "Det gick inte att öppna tilläggsmappen för TritonAI Browser.",
+  "c89c7d13daef04f7": "Det gick inte att öppna tilläggsmappen.",
+  "1a3b926e089887bf": "Anslutningstestet för Chrome misslyckades.",
+  "22138ab5e2422011": "Det gick inte att stoppa Chrome-webbläsaruppgifterna.",
+  "048b187e6c53e5c5": "Uppdaterar Chrome-bryggan…",
+  "521da74dec1490b2": "Kontrollerar status…",
   "90a258fff61fd77e": "Av",
-  "69d96b835de031c8": "Connected to {browser}",
-  "8445d6e9effe3503": "Waiting for Chrome extension on port {port}",
-  "0e1021f1cc9b5e8d": "Bridge not running",
-  "81e6484a8dc7b9ae": "Let agents work quietly in background tabs in your signed-in Chrome without hijacking your screen or active tab. Works across all providers.",
-  "551c318bdc4f482f": "Chrome background browser",
-  "ad2959492887bf33": "{count} active",
-  "5311c78c61f0cf7e": "{count} site approval waiting in Chrome",
-  "c7ba9f1e0878cbe4": "Open extension folder",
-  "10e7eda01c119acc": "Path copied",
-  "e80d4bf3e5752965": "Copy extension path",
-  "8f9872a214729d9f": "Code copied",
-  "b4b89d2e31ebd2a6": "Copy connection code",
-  "ab6b806a25a8c6bf": "Testing…",
-  "572af69aabb3da72": "Test connection",
-  "972ff8b30b63409e": "Stop all tasks",
+  "69d96b835de031c8": "Ansluten till {browser}",
+  "8445d6e9effe3503": "Väntar på Chrome-tillägget på port {port}",
+  "0e1021f1cc9b5e8d": "Bryggan körs inte",
+  "81e6484a8dc7b9ae": "Låt agenter arbeta tyst i bakgrundsflikar i din inloggade Chrome utan att ta över skärmen eller den aktiva fliken. Fungerar med alla leverantörer.",
+  "551c318bdc4f482f": "Chrome-bakgrundswebbläsare",
+  "ad2959492887bf33": "{count} aktiva",
+  "5311c78c61f0cf7e": "{count} webbplatsgodkännande väntar i Chrome",
+  "c7ba9f1e0878cbe4": "Öppna tilläggsmapp",
+  "10e7eda01c119acc": "Sökväg kopierad",
+  "e80d4bf3e5752965": "Kopiera tilläggssökväg",
+  "8f9872a214729d9f": "Kod kopierad",
+  "b4b89d2e31ebd2a6": "Kopiera anslutningskod",
+  "ab6b806a25a8c6bf": "Testar…",
+  "572af69aabb3da72": "Testa anslutning",
+  "972ff8b30b63409e": "Stoppa alla uppgifter",
   "533458271df1c2a4": [
-    "Open ",
+    "Öppna ",
     {
       "t": "span",
       "i": 1,
       "c": "chrome://extensions"
     },
-    " in Chrome and turn on ",
+    " i Chrome och aktivera ",
     {
       "t": "strong",
       "i": 2,
-      "c": "Developer mode"
+      "c": "Utvecklarläge"
     },
     "."
   ],
   "ebae5fc85180a9cf": [
-    "Click ",
+    "Klicka på ",
     {
       "t": "strong",
       "i": 1,
-      "c": "Load unpacked"
+      "c": "Läs in okomprimerat tillägg"
     },
-    " and select the",
-    " ",
+    " och välj mappen ",
     {
       "t": "strong",
       "i": 2,
       "c": "TritonAI Browser"
     },
-    " folder."
+    "."
   ],
   "aaed2783128272f6": [
-    "Open the ",
+    "Öppna popup-fönstret för tillägget ",
     {
       "t": "strong",
       "i": 1,
       "c": "TritonAI Browser"
     },
-    " extension popup, enter Port",
-    " ",
+    ", ange port ",
     {
       "t": "span",
       "i": 2,
@@ -8304,8 +8302,7 @@
         "v": "v"
       }
     },
-    ", paste your connection code, and click",
-    " ",
+    ", klistra in din anslutningskod och klicka på ",
     {
       "t": "strong",
       "i": 4,
@@ -8313,7 +8310,7 @@
     },
     "."
   ],
-  "f97909f3e48a5008": "Agents will use background Chrome tabs first for interactive and signed-in web work, leaving your active tab undisturbed. Website access starts in ask-first mode inside the Chrome extension popup.",
+  "f97909f3e48a5008": "Agenter använder bakgrundsflikar i Chrome först för interaktiva och inloggade webbuppgifter och lämnar din aktiva flik ostörd. Webbplatsåtkomst börjar i läget fråga först i Chrome-tilläggets popup.",
   "d0e747ae0c4f68a5": "Kunde inte installera t3",
   "ba3ac338f36cba74": "Kunde inte ta bort t3",
   "9c942b53b58119b8": "Kunde inte lägga till t3 i PATH",
@@ -12509,7 +12506,7 @@
   "f2b07faba1229ce7": "Intervall för hälsokontroll",
   "5c9dc9970db79fe2": "uppdatera tillgänglighet versioner autentiseringsstatus modeller bakgrundskontroller sekunder av",
   "056ba6a180d114b5": "tillåt inaktivera aktivera öppna styr förhandsvisning verktyg sessioner projekt åsidosätt",
-  "52bbc6a55632d2cd": "chrome extension background signed-in browser bridge pairing tabs",
+  "52bbc6a55632d2cd": "chrome tillägg bakgrund inloggad webbläsare brygga parkoppling flikar",
   "345075be6cacc171": "enhetsvärdar ssh fjärr mac mini identitet nyckel anslutning eas expo moln simlock pool gateway lokala simulatorer",
   "a6b742430b05d6cc": "Agenter kan använda enheter",
   "1d5d7418a83575c2": "tillåt simulator emulator ios android styr verktyg sessioner",

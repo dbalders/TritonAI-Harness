@@ -8184,73 +8184,69 @@
     },
     ")"
   ],
-  "b98fdb02fdc2a63d": "Could not check Chrome browser status.",
-  "670826ec8659bf4f": "Could not update Chrome browser setting.",
-  "89a1b3e8c6cd8569": "Enable Chrome background browser before copying a connection code.",
-  "6145e886cec62622": "Could not copy connection code.",
-  "7adba77ba6b4ca7d": "Could not copy extension folder path.",
-  "c40f4f64cd4d2110": "Could not open the TritonAI Browser extension folder.",
-  "c89c7d13daef04f7": "Could not open extension folder.",
-  "1a3b926e089887bf": "Chrome connection test failed.",
-  "22138ab5e2422011": "Could not stop Chrome browser tasks.",
-  "048b187e6c53e5c5": "Updating Chrome bridge…",
-  "521da74dec1490b2": "Checking status…",
+  "b98fdb02fdc2a63d": "Chrome 브라우저 상태를 확인할 수 없습니다.",
+  "670826ec8659bf4f": "Chrome 브라우저 설정을 업데이트할 수 없습니다.",
+  "89a1b3e8c6cd8569": "연결 코드를 복사하기 전에 Chrome 백그라운드 브라우저를 활성화하세요.",
+  "6145e886cec62622": "연결 코드를 복사할 수 없습니다.",
+  "7adba77ba6b4ca7d": "확장 프로그램 폴더 경로를 복사할 수 없습니다.",
+  "c40f4f64cd4d2110": "TritonAI Browser 확장 프로그램 폴더를 열 수 없습니다.",
+  "c89c7d13daef04f7": "확장 프로그램 폴더를 열 수 없습니다.",
+  "1a3b926e089887bf": "Chrome 연결 테스트에 실패했습니다.",
+  "22138ab5e2422011": "Chrome 브라우저 작업을 중지할 수 없습니다.",
+  "048b187e6c53e5c5": "Chrome 브리지 업데이트 중…",
+  "521da74dec1490b2": "상태 확인 중…",
   "90a258fff61fd77e": "끔",
-  "69d96b835de031c8": "Connected to {browser}",
-  "8445d6e9effe3503": "Waiting for Chrome extension on port {port}",
-  "0e1021f1cc9b5e8d": "Bridge not running",
-  "81e6484a8dc7b9ae": "Let agents work quietly in background tabs in your signed-in Chrome without hijacking your screen or active tab. Works across all providers.",
-  "551c318bdc4f482f": "Chrome background browser",
-  "ad2959492887bf33": "{count} active",
-  "5311c78c61f0cf7e": "{count} site approval waiting in Chrome",
-  "c7ba9f1e0878cbe4": "Open extension folder",
-  "10e7eda01c119acc": "Path copied",
-  "e80d4bf3e5752965": "Copy extension path",
-  "8f9872a214729d9f": "Code copied",
-  "b4b89d2e31ebd2a6": "Copy connection code",
-  "ab6b806a25a8c6bf": "Testing…",
-  "572af69aabb3da72": "Test connection",
-  "972ff8b30b63409e": "Stop all tasks",
+  "69d96b835de031c8": "{browser}에 연결됨",
+  "8445d6e9effe3503": "포트 {port}에서 Chrome 확장 프로그램 대기 중",
+  "0e1021f1cc9b5e8d": "브리지가 실행 중이지 않음",
+  "81e6484a8dc7b9ae": "화면이나 활성 탭을 방해하지 않고 로그인된 Chrome의 백그라운드 탭에서 에이전트가 조용히 작업하도록 합니다. 모든 공급자에서 작동합니다.",
+  "551c318bdc4f482f": "Chrome 백그라운드 브라우저",
+  "ad2959492887bf33": "{count}개 활성",
+  "5311c78c61f0cf7e": "Chrome에서 사이트 승인 {count}건 대기 중",
+  "c7ba9f1e0878cbe4": "확장 프로그램 폴더 열기",
+  "10e7eda01c119acc": "경로 복사됨",
+  "e80d4bf3e5752965": "확장 프로그램 경로 복사",
+  "8f9872a214729d9f": "코드 복사됨",
+  "b4b89d2e31ebd2a6": "연결 코드 복사",
+  "ab6b806a25a8c6bf": "테스트 중…",
+  "572af69aabb3da72": "연결 테스트",
+  "972ff8b30b63409e": "모든 작업 중지",
   "533458271df1c2a4": [
-    "Open ",
+    "Chrome에서 ",
     {
       "t": "span",
       "i": 1,
       "c": "chrome://extensions"
     },
-    " in Chrome and turn on ",
+    "을 열고 ",
     {
       "t": "strong",
       "i": 2,
-      "c": "Developer mode"
+      "c": "개발자 모드"
     },
-    "."
+    "를 켜세요."
   ],
   "ebae5fc85180a9cf": [
-    "Click ",
     {
       "t": "strong",
       "i": 1,
-      "c": "Load unpacked"
+      "c": "압축해제된 확장 프로그램을 로드합니다"
     },
-    " and select the",
-    " ",
+    "를 클릭하고 ",
     {
       "t": "strong",
       "i": 2,
       "c": "TritonAI Browser"
     },
-    " folder."
+    " 폴더를 선택하세요."
   ],
   "aaed2783128272f6": [
-    "Open the ",
     {
       "t": "strong",
       "i": 1,
       "c": "TritonAI Browser"
     },
-    " extension popup, enter Port",
-    " ",
+    " 확장 프로그램 팝업을 열고 포트 ",
     {
       "t": "span",
       "i": 2,
@@ -8260,16 +8256,15 @@
         "v": "v"
       }
     },
-    ", paste your connection code, and click",
-    " ",
+    "을 입력한 뒤 연결 코드를 붙여넣고 ",
     {
       "t": "strong",
       "i": 4,
       "c": "Connect"
     },
-    "."
+    "를 클릭하세요."
   ],
-  "f97909f3e48a5008": "Agents will use background Chrome tabs first for interactive and signed-in web work, leaving your active tab undisturbed. Website access starts in ask-first mode inside the Chrome extension popup.",
+  "f97909f3e48a5008": "에이전트는 대화형 및 로그인된 웹 작업에 Chrome 백그라운드 탭을 우선 사용하며 활성 탭을 방해하지 않습니다. 웹사이트 액세스는 Chrome 확장 프로그램 팝업에서 사전 승인 모드로 시작합니다.",
   "d0e747ae0c4f68a5": "t3를 설치할 수 없습니다",
   "ba3ac338f36cba74": "t3를 제거할 수 없습니다",
   "9c942b53b58119b8": "t3를 PATH에 추가할 수 없습니다",
@@ -12442,7 +12437,7 @@
   "f2b07faba1229ce7": "상태 확인 간격",
   "5c9dc9970db79fe2": "새로 고침 가용성 버전 인증 상태 모델 백그라운드 검사 초 끔",
   "056ba6a180d114b5": "허용 끄기 켜기 열기 조작 미리 보기 도구 세션 프로젝트 재정의",
-  "52bbc6a55632d2cd": "chrome extension background signed-in browser bridge pairing tabs",
+  "52bbc6a55632d2cd": "chrome 확장 프로그램 백그라운드 로그인 브라우저 브리지 페어링 탭",
   "345075be6cacc171": "기기 호스트 ssh 원격 mac mini ID 키 연결 eas expo 클라우드 simlock 풀 게이트웨이 로컬 시뮬레이터",
   "a6b742430b05d6cc": "에이전트가 기기를 사용할 수 있음",
   "1d5d7418a83575c2": "허용 시뮬레이터 에뮬레이터 iOS Android 조작 도구 세션",

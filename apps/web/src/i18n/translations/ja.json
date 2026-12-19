@@ -8183,73 +8183,69 @@
     },
     ")"
   ],
-  "b98fdb02fdc2a63d": "Could not check Chrome browser status.",
-  "670826ec8659bf4f": "Could not update Chrome browser setting.",
-  "89a1b3e8c6cd8569": "Enable Chrome background browser before copying a connection code.",
-  "6145e886cec62622": "Could not copy connection code.",
-  "7adba77ba6b4ca7d": "Could not copy extension folder path.",
-  "c40f4f64cd4d2110": "Could not open the TritonAI Browser extension folder.",
-  "c89c7d13daef04f7": "Could not open extension folder.",
-  "1a3b926e089887bf": "Chrome connection test failed.",
-  "22138ab5e2422011": "Could not stop Chrome browser tasks.",
-  "048b187e6c53e5c5": "Updating Chrome bridge…",
-  "521da74dec1490b2": "Checking status…",
+  "b98fdb02fdc2a63d": "Chrome ブラウザーの状態を確認できませんでした。",
+  "670826ec8659bf4f": "Chrome ブラウザー設定を更新できませんでした。",
+  "89a1b3e8c6cd8569": "接続コードをコピーする前に Chrome バックグラウンドブラウザーを有効にしてください。",
+  "6145e886cec62622": "接続コードをコピーできませんでした。",
+  "7adba77ba6b4ca7d": "拡張機能フォルダーのパスをコピーできませんでした。",
+  "c40f4f64cd4d2110": "TritonAI Browser 拡張機能フォルダーを開けませんでした。",
+  "c89c7d13daef04f7": "拡張機能フォルダーを開けませんでした。",
+  "1a3b926e089887bf": "Chrome 接続テストに失敗しました。",
+  "22138ab5e2422011": "Chrome ブラウザーのタスクを停止できませんでした。",
+  "048b187e6c53e5c5": "Chrome ブリッジを更新中…",
+  "521da74dec1490b2": "状態を確認中…",
   "90a258fff61fd77e": "オフ",
-  "69d96b835de031c8": "Connected to {browser}",
-  "8445d6e9effe3503": "Waiting for Chrome extension on port {port}",
-  "0e1021f1cc9b5e8d": "Bridge not running",
-  "81e6484a8dc7b9ae": "Let agents work quietly in background tabs in your signed-in Chrome without hijacking your screen or active tab. Works across all providers.",
-  "551c318bdc4f482f": "Chrome background browser",
-  "ad2959492887bf33": "{count} active",
-  "5311c78c61f0cf7e": "{count} site approval waiting in Chrome",
-  "c7ba9f1e0878cbe4": "Open extension folder",
-  "10e7eda01c119acc": "Path copied",
-  "e80d4bf3e5752965": "Copy extension path",
-  "8f9872a214729d9f": "Code copied",
-  "b4b89d2e31ebd2a6": "Copy connection code",
-  "ab6b806a25a8c6bf": "Testing…",
-  "572af69aabb3da72": "Test connection",
-  "972ff8b30b63409e": "Stop all tasks",
+  "69d96b835de031c8": "{browser} に接続済み",
+  "8445d6e9effe3503": "ポート {port} で Chrome 拡張機能を待機中",
+  "0e1021f1cc9b5e8d": "ブリッジは停止中",
+  "81e6484a8dc7b9ae": "画面やアクティブなタブを邪魔せず、ログイン済み Chrome のバックグラウンドタブでエージェントが静かに作業できるようにします。すべてのプロバイダーで動作します。",
+  "551c318bdc4f482f": "Chrome バックグラウンドブラウザー",
+  "ad2959492887bf33": "{count} 件実行中",
+  "5311c78c61f0cf7e": "Chrome で {count} 件のサイト承認待ち",
+  "c7ba9f1e0878cbe4": "拡張機能フォルダーを開く",
+  "10e7eda01c119acc": "パスをコピーしました",
+  "e80d4bf3e5752965": "拡張機能のパスをコピー",
+  "8f9872a214729d9f": "コードをコピーしました",
+  "b4b89d2e31ebd2a6": "接続コードをコピー",
+  "ab6b806a25a8c6bf": "テスト中…",
+  "572af69aabb3da72": "接続をテスト",
+  "972ff8b30b63409e": "すべてのタスクを停止",
   "533458271df1c2a4": [
-    "Open ",
+    "Chrome で ",
     {
       "t": "span",
       "i": 1,
       "c": "chrome://extensions"
     },
-    " in Chrome and turn on ",
+    " を開き、",
     {
       "t": "strong",
       "i": 2,
-      "c": "Developer mode"
+      "c": "デベロッパー モード"
     },
-    "."
+    " をオンにします。"
   ],
   "ebae5fc85180a9cf": [
-    "Click ",
     {
       "t": "strong",
       "i": 1,
-      "c": "Load unpacked"
+      "c": "パッケージ化されていない拡張機能を読み込む"
     },
-    " and select the",
-    " ",
+    " をクリックし、",
     {
       "t": "strong",
       "i": 2,
       "c": "TritonAI Browser"
     },
-    " folder."
+    " フォルダーを選択します。"
   ],
   "aaed2783128272f6": [
-    "Open the ",
     {
       "t": "strong",
       "i": 1,
       "c": "TritonAI Browser"
     },
-    " extension popup, enter Port",
-    " ",
+    " 拡張機能のポップアップを開き、ポート ",
     {
       "t": "span",
       "i": 2,
@@ -8259,16 +8255,15 @@
         "v": "v"
       }
     },
-    ", paste your connection code, and click",
-    " ",
+    " を入力して接続コードを貼り付け、",
     {
       "t": "strong",
       "i": 4,
       "c": "Connect"
     },
-    "."
+    " をクリックします。"
   ],
-  "f97909f3e48a5008": "Agents will use background Chrome tabs first for interactive and signed-in web work, leaving your active tab undisturbed. Website access starts in ask-first mode inside the Chrome extension popup.",
+  "f97909f3e48a5008": "エージェントは対話型やログイン済みの Web 作業で最初に Chrome のバックグラウンドタブを使用し、アクティブなタブを妨げません。サイトアクセスは Chrome 拡張機能のポップアップで確認モードから開始します。",
   "d0e747ae0c4f68a5": "t3 をインストールできませんでした",
   "ba3ac338f36cba74": "t3 を削除できませんでした",
   "9c942b53b58119b8": "t3 を PATH に追加できませんでした",
@@ -12446,7 +12441,7 @@
   "f2b07faba1229ce7": "ヘルスチェックの間隔",
   "5c9dc9970db79fe2": "更新 可用性 バージョン 認証状態 モデル バックグラウンド プローブ 秒 オフ refresh",
   "056ba6a180d114b5": "許可 無効 有効 開く 操作 プレビュー ツール セッション プロジェクト 上書き preview",
-  "52bbc6a55632d2cd": "chrome extension background signed-in browser bridge pairing tabs",
+  "52bbc6a55632d2cd": "chrome 拡張機能 バックグラウンド ログイン ブラウザー ブリッジ ペアリング タブ",
   "345075be6cacc171": "デバイス ホスト SSH リモート Mac mini ID キー 接続 EAS Expo クラウド simlock プール ゲートウェイ ローカル シミュレーター device hosts",
   "a6b742430b05d6cc": "エージェントによるデバイスの使用",
   "1d5d7418a83575c2": "許可 シミュレーター エミュレーター iOS Android 操作 ツール セッション simulator",

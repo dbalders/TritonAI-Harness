@@ -8220,73 +8220,71 @@
       "v": "v"
     }
   ],
-  "b98fdb02fdc2a63d": "Could not check Chrome browser status.",
-  "670826ec8659bf4f": "Could not update Chrome browser setting.",
-  "89a1b3e8c6cd8569": "Enable Chrome background browser before copying a connection code.",
-  "6145e886cec62622": "Could not copy connection code.",
-  "7adba77ba6b4ca7d": "Could not copy extension folder path.",
-  "c40f4f64cd4d2110": "Could not open the TritonAI Browser extension folder.",
-  "c89c7d13daef04f7": "Could not open extension folder.",
-  "1a3b926e089887bf": "Chrome connection test failed.",
-  "22138ab5e2422011": "Could not stop Chrome browser tasks.",
-  "048b187e6c53e5c5": "Updating Chrome bridge…",
-  "521da74dec1490b2": "Checking status…",
+  "b98fdb02fdc2a63d": "Не удалось проверить состояние браузера Chrome.",
+  "670826ec8659bf4f": "Не удалось обновить настройку браузера Chrome.",
+  "89a1b3e8c6cd8569": "Включите фоновый браузер Chrome перед копированием кода подключения.",
+  "6145e886cec62622": "Не удалось скопировать код подключения.",
+  "7adba77ba6b4ca7d": "Не удалось скопировать путь к папке расширения.",
+  "c40f4f64cd4d2110": "Не удалось открыть папку расширения TritonAI Browser.",
+  "c89c7d13daef04f7": "Не удалось открыть папку расширения.",
+  "1a3b926e089887bf": "Проверка подключения Chrome завершилась с ошибкой.",
+  "22138ab5e2422011": "Не удалось остановить задачи браузера Chrome.",
+  "048b187e6c53e5c5": "Обновление моста Chrome…",
+  "521da74dec1490b2": "Проверка состояния…",
   "90a258fff61fd77e": "Выкл.",
-  "69d96b835de031c8": "Connected to {browser}",
-  "8445d6e9effe3503": "Waiting for Chrome extension on port {port}",
-  "0e1021f1cc9b5e8d": "Bridge not running",
-  "81e6484a8dc7b9ae": "Let agents work quietly in background tabs in your signed-in Chrome without hijacking your screen or active tab. Works across all providers.",
-  "551c318bdc4f482f": "Chrome background browser",
-  "ad2959492887bf33": "{count} active",
-  "5311c78c61f0cf7e": "{count} site approval waiting in Chrome",
-  "c7ba9f1e0878cbe4": "Open extension folder",
-  "10e7eda01c119acc": "Path copied",
-  "e80d4bf3e5752965": "Copy extension path",
-  "8f9872a214729d9f": "Code copied",
-  "b4b89d2e31ebd2a6": "Copy connection code",
-  "ab6b806a25a8c6bf": "Testing…",
-  "572af69aabb3da72": "Test connection",
-  "972ff8b30b63409e": "Stop all tasks",
+  "69d96b835de031c8": "Подключено к {browser}",
+  "8445d6e9effe3503": "Ожидание расширения Chrome на порту {port}",
+  "0e1021f1cc9b5e8d": "Мост не запущен",
+  "81e6484a8dc7b9ae": "Позволяет агентам тихо работать в фоновых вкладках вашего авторизованного Chrome, не перехватывая экран и активную вкладку. Работает со всеми провайдерами.",
+  "551c318bdc4f482f": "Фоновый браузер Chrome",
+  "ad2959492887bf33": "Активно: {count}",
+  "5311c78c61f0cf7e": "В Chrome ожидает подтверждение сайта: {count}",
+  "c7ba9f1e0878cbe4": "Открыть папку расширения",
+  "10e7eda01c119acc": "Путь скопирован",
+  "e80d4bf3e5752965": "Копировать путь к расширению",
+  "8f9872a214729d9f": "Код скопирован",
+  "b4b89d2e31ebd2a6": "Копировать код подключения",
+  "ab6b806a25a8c6bf": "Проверка…",
+  "572af69aabb3da72": "Проверить подключение",
+  "972ff8b30b63409e": "Остановить все задачи",
   "533458271df1c2a4": [
-    "Open ",
+    "Откройте ",
     {
       "t": "span",
       "i": 1,
       "c": "chrome://extensions"
     },
-    " in Chrome and turn on ",
+    " в Chrome и включите ",
     {
       "t": "strong",
       "i": 2,
-      "c": "Developer mode"
+      "c": "Режим разработчика"
     },
     "."
   ],
   "ebae5fc85180a9cf": [
-    "Click ",
+    "Нажмите ",
     {
       "t": "strong",
       "i": 1,
-      "c": "Load unpacked"
+      "c": "Загрузить распакованное расширение"
     },
-    " and select the",
-    " ",
+    " и выберите папку ",
     {
       "t": "strong",
       "i": 2,
       "c": "TritonAI Browser"
     },
-    " folder."
+    "."
   ],
   "aaed2783128272f6": [
-    "Open the ",
+    "Откройте всплывающее окно расширения ",
     {
       "t": "strong",
       "i": 1,
       "c": "TritonAI Browser"
     },
-    " extension popup, enter Port",
-    " ",
+    ", введите порт ",
     {
       "t": "span",
       "i": 2,
@@ -8296,8 +8294,7 @@
         "v": "v"
       }
     },
-    ", paste your connection code, and click",
-    " ",
+    ", вставьте код подключения и нажмите ",
     {
       "t": "strong",
       "i": 4,
@@ -8305,7 +8302,7 @@
     },
     "."
   ],
-  "f97909f3e48a5008": "Agents will use background Chrome tabs first for interactive and signed-in web work, leaving your active tab undisturbed. Website access starts in ask-first mode inside the Chrome extension popup.",
+  "f97909f3e48a5008": "Агенты будут сначала использовать фоновые вкладки Chrome для интерактивных и авторизованных веб-задач, не мешая вашей активной вкладке. Доступ к сайтам начинается в режиме подтверждения во всплывающем окне расширения Chrome.",
   "d0e747ae0c4f68a5": "Не удалось установить t3",
   "ba3ac338f36cba74": "Не удалось удалить t3",
   "9c942b53b58119b8": "Не удалось добавить t3 в PATH",
@@ -12500,7 +12497,7 @@
   "f2b07faba1229ce7": "Интервал проверки состояния",
   "5c9dc9970db79fe2": "обновить доступность версии состояние входа модели фоновые проверки секунды выкл",
   "056ba6a180d114b5": "разрешить отключить включить открыть управлять предпросмотр инструменты сеансы переопределение проекта",
-  "52bbc6a55632d2cd": "chrome extension background signed-in browser bridge pairing tabs",
+  "52bbc6a55632d2cd": "chrome расширение фоновый браузер мост сопряжение вкладки",
   "345075be6cacc171": "хосты устройств ssh удалённый mac mini идентификатор ключ подключение eas expo облако simlock пул шлюз локальные симуляторы",
   "a6b742430b05d6cc": "Агенты могут использовать устройства",
   "1d5d7418a83575c2": "разрешить симулятор эмулятор ios android управлять инструменты сеансы",

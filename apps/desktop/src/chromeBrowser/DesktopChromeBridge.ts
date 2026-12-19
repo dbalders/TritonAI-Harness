@@ -117,6 +117,7 @@ interface ExtensionConnection {
 
 interface PendingCommand {
   readonly connection: ExtensionConnection;
+  readonly sessionId: string;
   readonly timer: ReturnType<typeof setTimeout>;
   readonly resolve: (value: unknown) => void;
   readonly reject: (error: ChromeBridgeProtocolError) => void;
@@ -145,7 +146,7 @@ export interface RunningChromeBridge {
     readonly args?: Record<string, unknown>;
     readonly deadlineMs?: number;
   }) => Promise<unknown>;
-  readonly markStopped: (sessionId: string) => void;
+  readonly stopAllSessions: () => Promise<void>;
   readonly close: () => Promise<void>;
 }
 
@@ -340,6 +341,7 @@ export async function startChromeBridgeServer(
 
   const pending = new Map<string, PendingCommand>();
   const stoppedSessions = new Set<string>();
+  const handshakingConnections = new Set<ExtensionConnection>();
   let extension: ExtensionConnection | undefined;
   let closing = false;
   let boundPort = requestedPort;
@@ -349,6 +351,7 @@ export async function startChromeBridgeServer(
 
   function dropConnection(connection: ExtensionConnection, code: string, message: string): void {
     clearTimeout(connection.helloTimer);
+    handshakingConnections.delete(connection);
     if (extension === connection) extension = undefined;
     for (const [id, command] of pending) {
       if (command.connection !== connection) continue;
@@ -358,8 +361,20 @@ export async function startChromeBridgeServer(
     }
   }
 
+  function rememberStopped(sessionId: string): void {
+    if (stoppedSessions.size >= 256) {
+      const oldest = stoppedSessions.values().next().value;
+      if (oldest !== undefined) stoppedSessions.delete(oldest);
+    }
+    stoppedSessions.add(sessionId);
+  }
+
   function executeCommand(command: ChromeBridgeCommand): Promise<unknown> {
-    if (command.operation !== "session.end" && stoppedSessions.has(command.sessionId)) {
+    if (
+      command.operation !== "session.end" &&
+      command.operation !== "session.stop" &&
+      stoppedSessions.has(command.sessionId)
+    ) {
       return Promise.reject(
         bridgeProtocolError(
           "SESSION_STOPPED",
@@ -399,7 +414,13 @@ export async function startChromeBridgeServer(
           ),
         );
       }, remainingMs);
-      pending.set(command.id, { connection, timer, resolve, reject });
+      pending.set(command.id, {
+        connection,
+        sessionId: command.sessionId,
+        timer,
+        resolve,
+        reject,
+      });
       connection.socket.send(JSON.stringify(command), (error) => {
         if (!error) return;
         dropConnection(
@@ -526,7 +547,8 @@ export async function startChromeBridgeServer(
     if (queryTokens.length > 0 && !authenticatedOnUpgrade) {
       return rejectUpgrade(socket, 401, "Unauthorized");
     }
-    if (extension) return rejectUpgrade(socket, 409, "Conflict");
+    if (extension || handshakingConnections.size >= 8)
+      return rejectUpgrade(socket, 409, "Conflict");
 
     sockets.handleUpgrade(request, socket, head, (websocket) => {
       const connection: ExtensionConnection = {
@@ -540,7 +562,7 @@ export async function startChromeBridgeServer(
           websocket.close(1008, "Handshake required");
         }, 5_000),
       };
-      extension = connection;
+      handshakingConnections.add(connection);
       let isAuthenticated = authenticatedOnUpgrade;
 
       websocket.on("error", () => {
@@ -600,7 +622,17 @@ export async function startChromeBridgeServer(
             }
             isAuthenticated = true;
           }
-          if (extension !== connection) return invalidMessage();
+          if (extension && extension !== connection) {
+            dropConnection(
+              connection,
+              "CONFLICT",
+              "Another extension connection is already active.",
+            );
+            websocket.close(1008, "Conflict");
+            return;
+          }
+          handshakingConnections.delete(connection);
+          extension = connection;
           connection.hello = {
             type: "hello",
             version: value.version,
@@ -697,16 +729,68 @@ export async function startChromeBridgeServer(
           ...(input.deadlineMs === undefined ? {} : { deadlineMs: input.deadlineMs }),
         }),
       ),
-    markStopped: (sessionId) => {
-      if (stoppedSessions.size >= 256) {
-        const oldest = stoppedSessions.values().next().value;
-        if (oldest !== undefined) stoppedSessions.delete(oldest);
+    stopAllSessions: async () => {
+      // Immediately reject any in-flight commands in the bridge and mark their sessions stopped.
+      for (const [id, command] of pending) {
+        rememberStopped(command.sessionId);
+        clearTimeout(command.timer);
+        pending.delete(id);
+        command.reject(
+          bridgeProtocolError(
+            "SESSION_STOPPED",
+            "The user stopped this Chrome browser task. Ask the user before resuming.",
+          ),
+        );
       }
-      stoppedSessions.add(sessionId);
+      if (!extension?.hello || extension.socket.readyState !== WebSocket.OPEN) return;
+      const sessions = await executeCommand(
+        parseCommand({
+          sessionId: "harness-desktop-control",
+          operation: "session.list",
+          args: {},
+          deadlineMs: Date.now() + 5_000,
+        }),
+      ).catch(() => null);
+      const activeIds: string[] = [];
+      if (Array.isArray(sessions)) {
+        for (const entry of sessions) {
+          if (isRecord(entry) && entry.ended !== true && typeof entry.sessionId === "string") {
+            rememberStopped(entry.sessionId);
+            activeIds.push(entry.sessionId);
+          }
+        }
+      }
+      try {
+        await executeCommand({
+          type: "command",
+          id: NodeCrypto.randomUUID(),
+          sessionId: "harness-desktop-control",
+          operation: "session.stop",
+          args: {},
+          deadlineMs: Date.now() + 20_000,
+        });
+      } catch {
+        // Fallback for older extension builds without immediate `session.stop`.
+        await Promise.all(
+          activeIds.map((sessionId) =>
+            executeCommand(
+              parseCommand({
+                sessionId,
+                operation: "session.end",
+                args: {},
+                deadlineMs: Date.now() + 15_000,
+              }),
+            ).catch(() => undefined),
+          ),
+        );
+      }
     },
     close: () => {
       closePromise ??= (async () => {
         closing = true;
+        for (const candidate of handshakingConnections) {
+          dropConnection(candidate, "BRIDGE_CLOSED", "The browser bridge is closing.");
+        }
         if (extension) {
           dropConnection(extension, "BRIDGE_CLOSED", "The browser bridge is closing.");
         }
@@ -831,22 +915,27 @@ const make = Effect.gen(function* () {
           ...(previous?.token !== undefined ? { token: previous.token } : {}),
           fallbackToEphemeralPort: true,
         });
-        await writePrivateJsonFile(
-          persistedFile,
-          {
-            port: started.port,
-            token: started.token,
-          },
-          environment.platform,
-        );
-        await writePrivateJsonFile(
-          runtimeBridgeFilePath,
-          {
-            port: started.port,
-            token: started.token,
-          },
-          environment.platform,
-        );
+        try {
+          await writePrivateJsonFile(
+            persistedFile,
+            {
+              port: started.port,
+              token: started.token,
+            },
+            environment.platform,
+          );
+          await writePrivateJsonFile(
+            runtimeBridgeFilePath,
+            {
+              port: started.port,
+              token: started.token,
+            },
+            environment.platform,
+          );
+        } catch (writeError) {
+          await started.close().catch(() => undefined);
+          throw writeError;
+        }
         return started;
       },
       catch: (cause) => new DesktopChromeBridgeError({ operation: "start", cause }),
@@ -956,32 +1045,9 @@ const make = Effect.gen(function* () {
     enabled: boolean,
   ) {
     const bridge = yield* Ref.get(runningRef);
-    if (bridge && bridge.getStatus().connected) {
-      const now = yield* Clock.currentTimeMillis;
+    if (bridge) {
       yield* Effect.tryPromise({
-        try: async () => {
-          const sessions = await bridge.execute({
-            sessionId: "harness-desktop-control",
-            operation: "session.list",
-            args: {},
-            deadlineMs: now + 5_000,
-          });
-          if (!Array.isArray(sessions)) return;
-          for (const entry of sessions) {
-            if (!isRecord(entry) || entry.ended === true || typeof entry.sessionId !== "string") {
-              continue;
-            }
-            bridge.markStopped(entry.sessionId);
-            await bridge
-              .execute({
-                sessionId: entry.sessionId,
-                operation: "session.end",
-                args: {},
-                deadlineMs: now + 5_000,
-              })
-              .catch(() => undefined);
-          }
-        },
+        try: () => bridge.stopAllSessions(),
         catch: (cause) => new DesktopChromeBridgeError({ operation: "command", cause }),
       }).pipe(Effect.ignore);
     }

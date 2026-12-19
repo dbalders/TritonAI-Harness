@@ -233,6 +233,7 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const platform = yield* HostProcess.Platform;
   const sessionsRef = yield* Ref.make(new Map<ThreadId, ThreadChromeSession>());
+  const pendingCleanupRef = yield* Ref.make(new Set<string>());
 
   const readConnection = Effect.gen(function* () {
     const filePath = config.chromeBrowserBridgeFile;
@@ -338,10 +339,54 @@ const make = Effect.gen(function* () {
 
   const isConfigured = readConnection.pipe(Effect.map((connection) => connection !== null));
 
+  const enqueuePendingCleanup = (sessionId: string) =>
+    Ref.update(pendingCleanupRef, (current) => {
+      if (current.has(sessionId)) return current;
+      const next = new Set(current);
+      if (next.size >= 64) {
+        const oldest = next.values().next().value;
+        if (oldest !== undefined) next.delete(oldest);
+      }
+      next.add(sessionId);
+      return next;
+    });
+
+  const removePendingCleanup = (sessionId: string) =>
+    Ref.update(pendingCleanupRef, (current) => {
+      if (!current.has(sessionId)) return current;
+      const next = new Set(current);
+      next.delete(sessionId);
+      return next;
+    });
+
+  const drainPendingCleanups = Effect.fn("ChromeBrowserService.drainPendingCleanups")(function* (
+    connection: BridgeConnection,
+  ) {
+    const queued = Array.from(yield* Ref.get(pendingCleanupRef));
+    for (const sessionId of queued) {
+      const outcome = yield* Effect.exit(
+        runCommand(connection, sessionId, "session.end", {}, 5_000),
+      );
+      if (
+        outcome._tag === "Success" ||
+        (outcome._tag === "Failure" &&
+          outcome.cause.reasons.some(
+            (reason) =>
+              reason._tag === "Fail" &&
+              isChromeBrowserToolError(reason.error) &&
+              reason.error.code === "SESSION_INACTIVE",
+          ))
+      ) {
+        yield* removePendingCleanup(sessionId);
+      }
+    }
+  });
+
   const execute: ChromeBrowserService["Service"]["execute"] = Effect.fn(
     "ChromeBrowserService.execute",
   )(function* (input) {
     const connection = yield* requireConnection;
+    yield* drainPendingCleanups(connection).pipe(Effect.ignore);
     const session =
       input.autoStart === false
         ? yield* getOrCreateSession(input.threadId)
@@ -394,6 +439,7 @@ const make = Effect.gen(function* () {
           "Bridge is running, waiting for the TritonAI Browser Chrome extension to connect in Chrome.",
       };
     }
+    yield* drainPendingCleanups(connection).pipe(Effect.ignore);
     const sessions = yield* Ref.get(sessionsRef);
     const session = sessions.get(threadId);
     const access = session?.started
@@ -500,6 +546,10 @@ const make = Effect.gen(function* () {
   )(function* (input) {
     const sessions = yield* Ref.get(sessionsRef);
     const session = sessions.get(input.threadId);
+    if (session?.stopped) {
+      // Preserve the user-initiated stop state until turn/thread cleanup clears it.
+      return { finished: true, stoppedByUser: true, closedTabs: 0 };
+    }
     if (!session?.started) {
       yield* resetSession(input.threadId);
       return { finished: true, closedTabs: 0 };
@@ -535,10 +585,25 @@ const make = Effect.gen(function* () {
       return;
     }
     const connection = yield* readConnection;
-    if (connection) {
-      yield* runCommand(connection, session.sessionId, "session.end", {}, 5_000).pipe(
-        Effect.ignore,
-      );
+    if (!connection) {
+      yield* enqueuePendingCleanup(session.sessionId);
+      yield* resetSession(threadId);
+      return;
+    }
+    const outcome = yield* Effect.exit(
+      runCommand(connection, session.sessionId, "session.end", {}, 5_000),
+    );
+    const cleaned =
+      outcome._tag === "Success" ||
+      (outcome._tag === "Failure" &&
+        outcome.cause.reasons.some(
+          (reason) =>
+            reason._tag === "Fail" &&
+            isChromeBrowserToolError(reason.error) &&
+            reason.error.code === "SESSION_INACTIVE",
+        ));
+    if (!cleaned) {
+      yield* enqueuePendingCleanup(session.sessionId);
     }
     yield* resetSession(threadId);
   });

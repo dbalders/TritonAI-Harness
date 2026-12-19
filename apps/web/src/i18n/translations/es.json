@@ -8221,73 +8221,71 @@
       "v": "v"
     }
   ],
-  "b98fdb02fdc2a63d": "Could not check Chrome browser status.",
-  "670826ec8659bf4f": "Could not update Chrome browser setting.",
-  "89a1b3e8c6cd8569": "Enable Chrome background browser before copying a connection code.",
-  "6145e886cec62622": "Could not copy connection code.",
-  "7adba77ba6b4ca7d": "Could not copy extension folder path.",
-  "c40f4f64cd4d2110": "Could not open the TritonAI Browser extension folder.",
-  "c89c7d13daef04f7": "Could not open extension folder.",
-  "1a3b926e089887bf": "Chrome connection test failed.",
-  "22138ab5e2422011": "Could not stop Chrome browser tasks.",
-  "048b187e6c53e5c5": "Updating Chrome bridge…",
-  "521da74dec1490b2": "Checking status…",
+  "b98fdb02fdc2a63d": "No se pudo comprobar el estado del navegador Chrome.",
+  "670826ec8659bf4f": "No se pudo actualizar la configuración del navegador Chrome.",
+  "89a1b3e8c6cd8569": "Activa el navegador Chrome en segundo plano antes de copiar un código de conexión.",
+  "6145e886cec62622": "No se pudo copiar el código de conexión.",
+  "7adba77ba6b4ca7d": "No se pudo copiar la ruta de la carpeta de la extensión.",
+  "c40f4f64cd4d2110": "No se pudo abrir la carpeta de la extensión TritonAI Browser.",
+  "c89c7d13daef04f7": "No se pudo abrir la carpeta de la extensión.",
+  "1a3b926e089887bf": "Falló la prueba de conexión de Chrome.",
+  "22138ab5e2422011": "No se pudieron detener las tareas del navegador Chrome.",
+  "048b187e6c53e5c5": "Actualizando el puente de Chrome…",
+  "521da74dec1490b2": "Comprobando estado…",
   "90a258fff61fd77e": "Desactivado",
-  "69d96b835de031c8": "Connected to {browser}",
-  "8445d6e9effe3503": "Waiting for Chrome extension on port {port}",
-  "0e1021f1cc9b5e8d": "Bridge not running",
-  "81e6484a8dc7b9ae": "Let agents work quietly in background tabs in your signed-in Chrome without hijacking your screen or active tab. Works across all providers.",
-  "551c318bdc4f482f": "Chrome background browser",
-  "ad2959492887bf33": "{count} active",
-  "5311c78c61f0cf7e": "{count} site approval waiting in Chrome",
-  "c7ba9f1e0878cbe4": "Open extension folder",
-  "10e7eda01c119acc": "Path copied",
-  "e80d4bf3e5752965": "Copy extension path",
-  "8f9872a214729d9f": "Code copied",
-  "b4b89d2e31ebd2a6": "Copy connection code",
-  "ab6b806a25a8c6bf": "Testing…",
-  "572af69aabb3da72": "Test connection",
-  "972ff8b30b63409e": "Stop all tasks",
+  "69d96b835de031c8": "Conectado a {browser}",
+  "8445d6e9effe3503": "Esperando a la extensión de Chrome en el puerto {port}",
+  "0e1021f1cc9b5e8d": "El puente no está en ejecución",
+  "81e6484a8dc7b9ae": "Permite que los agentes trabajen discretamente en pestañas en segundo plano en tu Chrome con sesión iniciada sin interrumpir tu pantalla ni tu pestaña activa. Funciona con todos los proveedores.",
+  "551c318bdc4f482f": "Navegador Chrome en segundo plano",
+  "ad2959492887bf33": "{count} activas",
+  "5311c78c61f0cf7e": "{count} aprobación de sitio pendiente en Chrome",
+  "c7ba9f1e0878cbe4": "Abrir carpeta de extensión",
+  "10e7eda01c119acc": "Ruta copiada",
+  "e80d4bf3e5752965": "Copiar ruta de extensión",
+  "8f9872a214729d9f": "Código copiado",
+  "b4b89d2e31ebd2a6": "Copiar código de conexión",
+  "ab6b806a25a8c6bf": "Probando…",
+  "572af69aabb3da72": "Probar conexión",
+  "972ff8b30b63409e": "Detener todas las tareas",
   "533458271df1c2a4": [
-    "Open ",
+    "Abre ",
     {
       "t": "span",
       "i": 1,
       "c": "chrome://extensions"
     },
-    " in Chrome and turn on ",
+    " en Chrome y activa el ",
     {
       "t": "strong",
       "i": 2,
-      "c": "Developer mode"
+      "c": "Modo de desarrollador"
     },
     "."
   ],
   "ebae5fc85180a9cf": [
-    "Click ",
+    "Haz clic en ",
     {
       "t": "strong",
       "i": 1,
-      "c": "Load unpacked"
+      "c": "Cargar extensión sin empaquetar"
     },
-    " and select the",
-    " ",
+    " y selecciona la carpeta ",
     {
       "t": "strong",
       "i": 2,
       "c": "TritonAI Browser"
     },
-    " folder."
+    "."
   ],
   "aaed2783128272f6": [
-    "Open the ",
+    "Abre la ventana emergente de la extensión ",
     {
       "t": "strong",
       "i": 1,
       "c": "TritonAI Browser"
     },
-    " extension popup, enter Port",
-    " ",
+    ", introduce el puerto ",
     {
       "t": "span",
       "i": 2,
@@ -8297,16 +8295,15 @@
         "v": "v"
       }
     },
-    ", paste your connection code, and click",
-    " ",
+    ", pega tu código de conexión y haz clic en ",
     {
       "t": "strong",
       "i": 4,
-      "c": "Connect"
+      "c": "Conectar"
     },
     "."
   ],
-  "f97909f3e48a5008": "Agents will use background Chrome tabs first for interactive and signed-in web work, leaving your active tab undisturbed. Website access starts in ask-first mode inside the Chrome extension popup.",
+  "f97909f3e48a5008": "Los agentes usarán primero pestañas en segundo plano de Chrome para tareas web interactivas y con sesión iniciada, sin molestar tu pestaña activa. El acceso a sitios web comienza en modo de preguntar primero dentro de la extensión de Chrome.",
   "d0e747ae0c4f68a5": "No se pudo instalar t3",
   "ba3ac338f36cba74": "No se pudo quitar t3",
   "9c942b53b58119b8": "No se pudo añadir t3 al PATH",
@@ -12495,7 +12492,7 @@
   "f2b07faba1229ce7": "Intervalo de comprobación de estado",
   "5c9dc9970db79fe2": "actualizar disponibilidad versiones estado de autenticación modelos sondeos en segundo plano segundos desactivado",
   "056ba6a180d114b5": "permitir desactivar activar abrir controlar herramientas de vista previa sesiones proyecto anulación",
-  "52bbc6a55632d2cd": "chrome extension background signed-in browser bridge pairing tabs",
+  "52bbc6a55632d2cd": "chrome extensión segundo plano sesión iniciada navegador puente vinculación pestañas",
   "345075be6cacc171": "hosts de dispositivos ssh remoto mac mini identidad clave conexión eas expo nube simlock grupo gateway simuladores locales",
   "a6b742430b05d6cc": "Los agentes pueden usar dispositivos",
   "1d5d7418a83575c2": "permitir simulador emulador ios android controlar herramientas sesiones",

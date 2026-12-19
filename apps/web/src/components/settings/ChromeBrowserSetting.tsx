@@ -60,9 +60,8 @@ export function ChromeBrowserSetting() {
       setError(
         cause instanceof Error ? cause.message : gt("Could not update Chrome browser setting."),
       );
-    } finally {
-      setPending(false);
     }
+    setPending(false);
   };
 
   const copyConnectionCode = async () => {
@@ -122,9 +121,8 @@ export function ChromeBrowserSetting() {
       setTestResult(await bridge.testChromeBrowserConnection());
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : gt("Chrome connection test failed."));
-    } finally {
-      setTesting(false);
     }
+    setTesting(false);
   };
 
   const stopTasks = async () => {

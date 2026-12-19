@@ -286,6 +286,11 @@ export class BrowserController {
     if (command.deadlineMs !== undefined && (typeof command.deadlineMs !== 'number' || !Number.isFinite(command.deadlineMs))) fail('INVALID_COMMAND', 'deadlineMs must be a finite timestamp.');
     const generation = this.generation;
     const { sessionId, operation, args } = command;
+    if (operation === 'session.stop') {
+      this.current(generation); this.deadline(command.deadlineMs);
+      await this.stop(typeof args.sessionId === 'string' ? args.sessionId : undefined);
+      return { stopped: true };
+    }
     const barrier = ['session.start', 'session.end', 'groups.update'].includes(operation);
     const observation = ['status', 'session.list'].includes(operation);
     const tabOperation = operation.startsWith('page.') || (operation.startsWith('tabs.') && !['tabs.list', 'tabs.open'].includes(operation));

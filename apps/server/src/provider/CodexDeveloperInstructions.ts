@@ -9,6 +9,7 @@ import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeI
 import {
   T3_CODE_CHROME_BROWSER_TOOL_INSTRUCTIONS,
   T3_CODE_ORCHESTRATION_SECTIONS,
+  T3_CODE_ORCHESTRATION_SECTIONS_WITH_CHROME,
 } from "@t3tools/provider-core/server/orchestrationInstructions";
 
 /** Codex silently truncates additionalContext values over 1,000 tokens, counted as UTF-8 bytes / 4. */
@@ -75,11 +76,16 @@ export function buildCodexAdditionalContext(
   toolsAvailable: boolean | T3CodeToolAvailability = true,
   computerUseState?: DesktopComputerUseState,
 ): Record<string, V2TurnStartParams__AdditionalContextEntry> {
-  const tools = toolInstructions(toolsAvailable);
+  const normalized = normalizeAvailability(toolsAvailable);
+  const tools = toolInstructions(normalized);
+  const orchestrationSections =
+    normalized.chrome === true
+      ? T3_CODE_ORCHESTRATION_SECTIONS_WITH_CHROME
+      : T3_CODE_ORCHESTRATION_SECTIONS;
   // Split values to fit per-entry caps; number keys because Codex emits them in key order.
   return {
     ...Object.fromEntries(
-      T3_CODE_ORCHESTRATION_SECTIONS.map((section, index) => [
+      orchestrationSections.map((section, index) => [
         `t3_code_orchestration_${String(index + 1).padStart(2, "0")}`,
         { kind: "application" as const, value: section },
       ]),

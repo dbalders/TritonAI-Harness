@@ -8241,73 +8241,71 @@
       "v": "v"
     }
   ],
-  "b98fdb02fdc2a63d": "Could not check Chrome browser status.",
-  "670826ec8659bf4f": "Could not update Chrome browser setting.",
-  "89a1b3e8c6cd8569": "Enable Chrome background browser before copying a connection code.",
-  "6145e886cec62622": "Could not copy connection code.",
-  "7adba77ba6b4ca7d": "Could not copy extension folder path.",
-  "c40f4f64cd4d2110": "Could not open the TritonAI Browser extension folder.",
-  "c89c7d13daef04f7": "Could not open extension folder.",
-  "1a3b926e089887bf": "Chrome connection test failed.",
-  "22138ab5e2422011": "Could not stop Chrome browser tasks.",
-  "048b187e6c53e5c5": "Updating Chrome bridge…",
-  "521da74dec1490b2": "Checking status…",
+  "b98fdb02fdc2a63d": "无法检查 Chrome 浏览器状态。",
+  "670826ec8659bf4f": "无法更新 Chrome 浏览器设置。",
+  "89a1b3e8c6cd8569": "请先启用 Chrome 后台浏览器，再复制连接码。",
+  "6145e886cec62622": "无法复制连接码。",
+  "7adba77ba6b4ca7d": "无法复制扩展文件夹路径。",
+  "c40f4f64cd4d2110": "无法打开 TritonAI Browser 扩展文件夹。",
+  "c89c7d13daef04f7": "无法打开扩展文件夹。",
+  "1a3b926e089887bf": "Chrome 连接测试失败。",
+  "22138ab5e2422011": "无法停止 Chrome 浏览器任务。",
+  "048b187e6c53e5c5": "正在更新 Chrome 桥接…",
+  "521da74dec1490b2": "正在检查状态…",
   "90a258fff61fd77e": "关闭",
-  "69d96b835de031c8": "Connected to {browser}",
-  "8445d6e9effe3503": "Waiting for Chrome extension on port {port}",
-  "0e1021f1cc9b5e8d": "Bridge not running",
-  "81e6484a8dc7b9ae": "Let agents work quietly in background tabs in your signed-in Chrome without hijacking your screen or active tab. Works across all providers.",
-  "551c318bdc4f482f": "Chrome background browser",
-  "ad2959492887bf33": "{count} active",
-  "5311c78c61f0cf7e": "{count} site approval waiting in Chrome",
-  "c7ba9f1e0878cbe4": "Open extension folder",
-  "10e7eda01c119acc": "Path copied",
-  "e80d4bf3e5752965": "Copy extension path",
-  "8f9872a214729d9f": "Code copied",
-  "b4b89d2e31ebd2a6": "Copy connection code",
-  "ab6b806a25a8c6bf": "Testing…",
-  "572af69aabb3da72": "Test connection",
-  "972ff8b30b63409e": "Stop all tasks",
+  "69d96b835de031c8": "已连接到 {browser}",
+  "8445d6e9effe3503": "正在端口 {port} 等待 Chrome 扩展连接",
+  "0e1021f1cc9b5e8d": "桥接未运行",
+  "81e6484a8dc7b9ae": "让智能体在已登录的 Chrome 后台标签页中安静工作，不会接管您的屏幕或当前标签页。支持所有模型提供商。",
+  "551c318bdc4f482f": "Chrome 后台浏览器",
+  "ad2959492887bf33": "{count} 个进行中",
+  "5311c78c61f0cf7e": "Chrome 中有 {count} 项网站授权待处理",
+  "c7ba9f1e0878cbe4": "打开扩展文件夹",
+  "10e7eda01c119acc": "路径已复制",
+  "e80d4bf3e5752965": "复制扩展路径",
+  "8f9872a214729d9f": "连接码已复制",
+  "b4b89d2e31ebd2a6": "复制连接码",
+  "ab6b806a25a8c6bf": "正在测试…",
+  "572af69aabb3da72": "测试连接",
+  "972ff8b30b63409e": "停止所有任务",
   "533458271df1c2a4": [
-    "Open ",
+    "在 Chrome 中打开 ",
     {
       "t": "span",
       "i": 1,
       "c": "chrome://extensions"
     },
-    " in Chrome and turn on ",
+    " 并开启",
     {
       "t": "strong",
       "i": 2,
-      "c": "Developer mode"
+      "c": "开发者模式"
     },
-    "."
+    "。"
   ],
   "ebae5fc85180a9cf": [
-    "Click ",
+    "点击",
     {
       "t": "strong",
       "i": 1,
-      "c": "Load unpacked"
+      "c": "加载已解压的扩展程序"
     },
-    " and select the",
-    " ",
+    "并选择 ",
     {
       "t": "strong",
       "i": 2,
       "c": "TritonAI Browser"
     },
-    " folder."
+    " 文件夹。"
   ],
   "aaed2783128272f6": [
-    "Open the ",
+    "打开 ",
     {
       "t": "strong",
       "i": 1,
       "c": "TritonAI Browser"
     },
-    " extension popup, enter Port",
-    " ",
+    " 扩展弹窗，输入端口 ",
     {
       "t": "span",
       "i": 2,
@@ -8317,16 +8315,15 @@
         "v": "v"
       }
     },
-    ", paste your connection code, and click",
-    " ",
+    "，粘贴连接码并点击",
     {
       "t": "strong",
       "i": 4,
       "c": "Connect"
     },
-    "."
+    "。"
   ],
-  "f97909f3e48a5008": "Agents will use background Chrome tabs first for interactive and signed-in web work, leaving your active tab undisturbed. Website access starts in ask-first mode inside the Chrome extension popup.",
+  "f97909f3e48a5008": "智能体在执行交互式和已登录网页任务时会优先使用 Chrome 后台标签页，不会打扰您当前的标签页。网站访问默认在 Chrome 扩展弹窗中以先询问模式启动。",
   "d0e747ae0c4f68a5": "无法安装 t3",
   "ba3ac338f36cba74": "无法移除 t3",
   "9c942b53b58119b8": "无法将 t3 添加到 PATH",
@@ -12528,7 +12525,7 @@
   "f2b07faba1229ce7": "健康检查间隔",
   "5c9dc9970db79fe2": "刷新 可用性 版本 认证状态 模型 后台 探测 秒 关闭",
   "056ba6a180d114b5": "允许 禁用 启用 打开 操控 预览 工具 智能体会话 项目 覆盖",
-  "52bbc6a55632d2cd": "chrome extension background signed-in browser bridge pairing tabs",
+  "52bbc6a55632d2cd": "chrome 扩展 后台 已登录 浏览器 桥接 配对 标签页",
   "345075be6cacc171": "设备 主机 ssh 远程 mac mini 身份 密钥 连接 eas expo 云 simlock 池 网关 本地 模拟器",
   "a6b742430b05d6cc": "允许智能体使用设备",
   "1d5d7418a83575c2": "允许 模拟器 ios android 操控 工具 智能体会话",

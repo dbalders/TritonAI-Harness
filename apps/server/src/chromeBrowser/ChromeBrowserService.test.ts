@@ -168,7 +168,7 @@ it.effect(
           );
           assert.equal(stoppedExit._tag, "Failure");
 
-          // After user stops the session, follow-up execute must NOT auto-start a new session.
+          // After user stops the session, neither direct execute nor chrome_finish -> execute may auto-restart.
           const callCountBeforeRetry = bridge.received.length;
           const retryExit = yield* Effect.exit(
             service.execute({
@@ -178,6 +178,20 @@ it.effect(
             }),
           );
           assert.equal(retryExit._tag, "Failure");
+          const finishAfterStop = yield* service.finishThread({ threadId: THREAD_ID });
+          assert.deepEqual(finishAfterStop, {
+            finished: true,
+            stoppedByUser: true,
+            closedTabs: 0,
+          });
+          const retryAfterFinishExit = yield* Effect.exit(
+            service.execute({
+              threadId: THREAD_ID,
+              operation: "tabs.open",
+              args: { url: "https://example.com", background: true },
+            }),
+          );
+          assert.equal(retryAfterFinishExit._tag, "Failure");
           assert.equal(bridge.received.length, callCountBeforeRetry);
 
           // Cleanup clears the stopped state so a subsequent turn can start fresh.
