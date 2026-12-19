@@ -33,6 +33,16 @@ interface ThreadChromeSession {
   stopped: boolean;
 }
 
+function threadSessionPrefix(threadId: ThreadId): string {
+  const digest = NodeCrypto.createHash("sha256").update(threadId).digest("hex").slice(0, 20);
+  return `t3-${digest}`;
+}
+
+function matchesThreadSession(sessionId: string, threadId: ThreadId): boolean {
+  const prefix = threadSessionPrefix(threadId);
+  return sessionId === prefix || sessionId.startsWith(`${prefix}-`);
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -264,7 +274,7 @@ const make = Effect.gen(function* () {
       const existing = sessions.get(threadId);
       if (existing) return [existing, sessions] as const;
       const created: ThreadChromeSession = {
-        sessionId: `t3-${NodeCrypto.randomUUID().slice(0, 16)}`,
+        sessionId: threadSessionPrefix(threadId),
         started: false,
         stopped: false,
       };
@@ -328,7 +338,13 @@ const make = Effect.gen(function* () {
       const existing = sessions.get(threadId);
       if (!existing?.stopped) return sessions;
       const next = new Map(sessions);
-      next.delete(threadId);
+      // Use a fresh suffix under the deterministic thread prefix so it never collides with
+      // a tombstoned stopped session ID in Chrome while remaining discoverable on restart cleanup.
+      next.set(threadId, {
+        sessionId: `${threadSessionPrefix(threadId)}-${NodeCrypto.randomUUID().slice(0, 8)}`,
+        started: false,
+        stopped: false,
+      });
       return next;
     });
   });
@@ -347,7 +363,17 @@ const make = Effect.gen(function* () {
     }
     if (session.started) return session;
     const taskName = (threadTitle?.trim() || "Harness task").slice(0, 80);
-    yield* runCommand(connection, session.sessionId, "session.start", { name: taskName }, 15_000);
+    yield* runCommand(
+      connection,
+      session.sessionId,
+      "session.start",
+      { name: taskName },
+      15_000,
+    ).pipe(
+      Effect.tapError((error) =>
+        error.code === "SESSION_STOPPED" ? markSessionStopped(threadId) : Effect.void,
+      ),
+    );
     session.started = true;
     return session;
   });
@@ -556,6 +582,31 @@ const make = Effect.gen(function* () {
     } satisfies ChromeBrowserScreenshotResult;
   });
 
+  const findActiveThreadSessionIds = Effect.fn("ChromeBrowserService.findActiveThreadSessionIds")(
+    function* (connection: BridgeConnection, threadId: ThreadId) {
+      const listed = yield* runCommand(
+        connection,
+        threadSessionPrefix(threadId),
+        "session.list",
+        {},
+        5_000,
+      ).pipe(Effect.orElseSucceed(() => null));
+      if (!Array.isArray(listed)) return [] as ReadonlyArray<string>;
+      const ids: string[] = [];
+      for (const entry of listed) {
+        if (
+          isRecord(entry) &&
+          entry.ended !== true &&
+          typeof entry.sessionId === "string" &&
+          matchesThreadSession(entry.sessionId, threadId)
+        ) {
+          ids.push(entry.sessionId);
+        }
+      }
+      return ids;
+    },
+  );
+
   const finishThread: ChromeBrowserService["Service"]["finishThread"] = Effect.fn(
     "ChromeBrowserService.finishThread",
   )(function* (input) {
@@ -565,27 +616,31 @@ const make = Effect.gen(function* () {
       // Preserve the user-initiated stop state until an explicit user-initiated turn (`clearUserStop`) or thread cleanup clears it.
       return { finished: true, stoppedByUser: true, closedTabs: 0 };
     }
-    if (!session?.started) {
+    const connection = yield* requireConnection;
+    const targetSessionId =
+      session?.started === true
+        ? session.sessionId
+        : (yield* findActiveThreadSessionIds(connection, input.threadId))[0];
+    if (!targetSessionId) {
       yield* resetSession(input.threadId);
       return { finished: true, closedTabs: 0 };
     }
-    const connection = yield* requireConnection;
     for (const keep of input.keepTabs ?? []) {
       yield* runCommand(
         connection,
-        session.sessionId,
+        targetSessionId,
         "tabs.mark",
         { tabId: keep.tabId, disposition: keep.disposition },
         10_000,
       );
     }
     for (const tabId of input.releaseTabIds ?? []) {
-      yield* runCommand(connection, session.sessionId, "tabs.release", { tabId }, 10_000);
+      yield* runCommand(connection, targetSessionId, "tabs.release", { tabId }, 10_000);
     }
     for (const tabId of input.closeTabIds ?? []) {
-      yield* runCommand(connection, session.sessionId, "tabs.close", { tabId }, 10_000);
+      yield* runCommand(connection, targetSessionId, "tabs.close", { tabId }, 10_000);
     }
-    const result = yield* runCommand(connection, session.sessionId, "session.end", {}, 15_000);
+    const result = yield* runCommand(connection, targetSessionId, "session.end", {}, 15_000);
     yield* resetSession(input.threadId);
     return result;
   });
@@ -595,30 +650,39 @@ const make = Effect.gen(function* () {
   )(function* (threadId) {
     const sessions = yield* Ref.get(sessionsRef);
     const session = sessions.get(threadId);
-    if (!session?.started) {
-      yield* resetSession(threadId);
-      return;
-    }
     const connection = yield* readConnection;
     if (!connection) {
-      yield* enqueuePendingCleanup(session.sessionId);
+      if (session?.started) {
+        yield* enqueuePendingCleanup(session.sessionId);
+      }
       yield* resetSession(threadId);
       return;
     }
-    const outcome = yield* Effect.exit(
-      runCommand(connection, session.sessionId, "session.end", {}, 5_000),
-    );
-    const cleaned =
-      outcome._tag === "Success" ||
-      (outcome._tag === "Failure" &&
-        outcome.cause.reasons.some(
-          (reason) =>
-            reason._tag === "Fail" &&
-            isChromeBrowserToolError(reason.error) &&
-            reason.error.code === "SESSION_INACTIVE",
-        ));
-    if (!cleaned) {
-      yield* enqueuePendingCleanup(session.sessionId);
+    const idsToEnd = new Set<string>();
+    if (session?.started) {
+      idsToEnd.add(session.sessionId);
+    } else {
+      // Recover and end any orphaned session left active in Chrome across a prior server restart.
+      for (const activeId of yield* findActiveThreadSessionIds(connection, threadId)) {
+        idsToEnd.add(activeId);
+      }
+    }
+    for (const sessionId of idsToEnd) {
+      const outcome = yield* Effect.exit(
+        runCommand(connection, sessionId, "session.end", {}, 5_000),
+      );
+      const cleaned =
+        outcome._tag === "Success" ||
+        (outcome._tag === "Failure" &&
+          outcome.cause.reasons.some(
+            (reason) =>
+              reason._tag === "Fail" &&
+              isChromeBrowserToolError(reason.error) &&
+              reason.error.code === "SESSION_INACTIVE",
+          ));
+      if (!cleaned) {
+        yield* enqueuePendingCleanup(sessionId);
+      }
     }
     yield* resetSession(threadId);
   });
