@@ -24,7 +24,7 @@ import { ServerSettingsService } from "./serverSettings.ts";
 
 // raw.githubusercontent.com avoids the GitHub API's per-IP limit, which campus
 // networks share across every Harness install behind the same address.
-const SKILL_SOURCE_URL = `https://raw.githubusercontent.com/dbalders/UCSD-Skills-Library/main/tritonai/${TRITONAI_FEEDBACK_SKILL_NAME}`;
+const SKILL_SOURCE_URL = `https://raw.githubusercontent.com/UCSD/UCSD-Skills-Library/main/tritonai/${TRITONAI_FEEDBACK_SKILL_NAME}`;
 const SKILL_FILES = ["SKILL.md", "LICENSE"] as const;
 const REQUEST_TIMEOUT = Duration.seconds(15);
 const REFRESH_INTERVAL = Duration.hours(6);

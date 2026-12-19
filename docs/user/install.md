@@ -6,7 +6,7 @@ desktop, web, or mobile app. Set up the machine where the agents will work first
 ## Requirements
 
 Install TritonAI Harness with the
-[latest TritonAI Installer release](https://github.com/dbalders/TritonAI-Installer/releases/latest).
+[latest TritonAI Installer release](https://github.com/UCSD/TritonAI-Installer/releases/latest).
 The Installer sets up the desktop app, the UCSD-managed Codex runtime and its Node.js runtime,
 TritonAI provider settings, and UCSD skills. Rerun it to repair the managed runtime.
 

@@ -58,7 +58,7 @@ remain separate release gates; green packaging checks do not prove those service
 
 Run `vp run gitlinks:check` after updating vendored reference repositories. Every tracked
 gitlink must have exactly one matching path and URL in the root `.gitmodules`; remove stale
-mappings when references move or disappear. Upstream sync defaults, local preflight, and CI enforce this, and CI's
+mappings when references move or disappear. Upstream sync defaults, `vp run gitlinks:check`, and CI enforce this, and CI's
 Preflight checkout uses the same immediate credential cleanup as Nightly. Excluding `.repos`
 with sparse checkout does not exclude its gitlinks from that cleanup.
 
@@ -205,6 +205,34 @@ second requirement check with `code failed to satisfy specified code requirement
 A compatible replacement must pass both. This fixture does not replace the subsequent
 in-app download, quit, installation, and relaunch test.
 
+That requirement also names the signing team, so an update signed by a different Apple team
+is rejected the same way. Mac releases therefore accept updates from every team in
+`MAC_UPDATE_SIGNING_TEAM_IDS` in `.github/scripts/finalize-macos-release.cjs`. Finalization
+refuses an unlisted signer. It also fails if the signed app, the app in the DMG or the app in the
+updater ZIP lacks that requirement. To move signing to another team:
+
+1. Add the team ID to the list. Ship that release on Nightly and Stable with the current signer.
+   Stable macOS builds starting with the bridge read `latest-ucsd-mac.yml`, while pre-bridge
+   installs (`v0.4.3` and earlier) continue reading `latest-mac.yml`. While Stable is still signed
+   by `DTZW32QN7F`, finalization writes identical content to both manifests.
+2. After the personally-signed Stable bridge release ships, commit its verified updater metadata to
+   `.github/release/macos-legacy-bridge-manifest.yml` pointing `files[].url` and `path` at
+   `../v<bridge-version>/TritonAI-Harness-<bridge-version>-arm64.zip` with
+   `releaseName: v<bridge-version>` and `releaseNotes`. Also switch `TritonAI-Installer`'s macOS
+   release pipeline from `latest-mac.yml` to `latest-ucsd-mac.yml` before flipping Stable signing.
+3. Replace the Mac certificate, `NIGHTLY_DEVELOPER_ID_APPLICATION` and notarization secrets.
+   Finalization then writes the UCSD-signed release to `latest-ucsd-mac.yml` and emits the committed
+   bridge pin as `latest-mac.yml` (verified byte-for-byte in `verify-desktop-assets.ts`), so
+   pre-bridge Stable installs step through the bridge automatically in two updates instead of
+   failing signature verification.
+4. Remove the old team and `.github/release/macos-legacy-bridge-manifest.yml` in a later release
+   once the new signer is established. If any install later hits a code-signature verification
+   rejection on macOS or Windows, Harness marks the update as requiring reinstall and links the
+   user to `https://tritonai.ucsd.edu/developer-apis/start.html#harness`.
+
+The first update from the new team may ask once for Keychain access to the app's saved
+safe-storage key. Some macOS privacy permissions may need to be granted again.
+
 Manual dispatch of the stable release workflow rejects Nightly versions. The dedicated hosted
 workflow below owns scheduling and nightly publication. The current
 local Installer runner still accepts stable versions only; the Harness Mac finalizer separately accepts
@@ -327,7 +355,7 @@ does not prove the complete download, quit, replacement, and relaunch sequence.
 
 ### First hosted proof
 
-[Run 34678772820](https://github.com/dbalders/TritonAI-Harness/actions/runs/34678772820) proved the
+[Run 34678772820](https://github.com/UCSD/TritonAI-Harness/actions/runs/34678772820) proved the
 unsigned Mac ARM64 package on a standard hosted runner: approximately 5m09s total, including a
 3m28s artifact build. This is not a signed/full-release benchmark. Initial checkout failed due
 to an unmapped vendored gitlink; the root `.gitmodules` mapping fixes credential cleanup without
@@ -376,7 +404,7 @@ again into an empty directory, compare the recorded test hashes, and run
 Then publish the stable release:
 
 ```sh
-gh release edit v0.3.4 --repo dbalders/TritonAI-Harness --draft=false --prerelease=false --latest
+gh release edit v0.3.4 --repo UCSD/TritonAI-Harness --draft=false --prerelease=false --latest
 ```
 
 Manual promotion does not execute this workflow's version-finalization or Discord jobs. Reconcile

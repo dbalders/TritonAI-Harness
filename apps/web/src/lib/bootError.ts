@@ -3,9 +3,9 @@ import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts";
 // This page renders when every other module failed to load, so it cannot import shared branding.
 const PRODUCT_NAME = "TritonAI Harness";
 const FALLBACK_TRIAGE_COMMAND = "t3 triage";
-const INSTALLER_URL = "https://github.com/dbalders/TritonAI-Installer/releases/latest";
-const NIGHTLY_RELEASES_URL = "https://github.com/dbalders/TritonAI-Harness/releases";
-const ISSUE_URL = "https://github.com/dbalders/TritonAI-Harness/issues/new";
+const INSTALLER_URL = "https://github.com/UCSD/TritonAI-Installer/releases/latest";
+const NIGHTLY_RELEASES_URL = "https://github.com/UCSD/TritonAI-Harness/releases";
+const ISSUE_URL = "https://github.com/UCSD/TritonAI-Harness/issues/new";
 const LAST_FAILURE_KEY = "t3code:boot-failed-at";
 const REPEAT_FAILURE_MS = 5 * 60_000;
 const MAX_CAUSES = 3;

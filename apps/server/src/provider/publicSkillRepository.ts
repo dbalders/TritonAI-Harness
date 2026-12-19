@@ -29,9 +29,9 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { writeFileStringAtomically } from "../atomicWrite.ts";
 import * as ServerConfig from "../config.ts";
 
-const PUBLIC_SKILLS_REPOSITORY_URL = "https://github.com/dbalders/UCSD-Skills-Library";
-const PUBLIC_SKILLS_API_URL = "https://api.github.com/repos/dbalders/UCSD-Skills-Library";
-const PUBLIC_SKILLS_RAW_URL = "https://raw.githubusercontent.com/dbalders/UCSD-Skills-Library";
+const PUBLIC_SKILLS_REPOSITORY_URL = "https://github.com/UCSD/UCSD-Skills-Library";
+const PUBLIC_SKILLS_API_URL = "https://api.github.com/repos/UCSD/UCSD-Skills-Library";
+const PUBLIC_SKILLS_RAW_URL = "https://raw.githubusercontent.com/UCSD/UCSD-Skills-Library";
 const PUBLIC_SKILLS_DEFAULT_BRANCH = "main";
 const MAX_CATALOG_SKILLS = 200;
 const MAX_SKILL_FILE_COUNT = 200;

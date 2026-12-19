@@ -132,7 +132,7 @@ function repositoryLayer(input?: {
             commit: { tree: { sha: input?.currentTree?.() ?? TREE_SHA } },
           });
         }
-      } else if (url.pathname.includes("/repos/dbalders/UCSD-Skills-Library/git/trees/")) {
+      } else if (url.pathname.includes("/repos/UCSD/UCSD-Skills-Library/git/trees/")) {
         response = Response.json({ truncated: input?.truncated ?? false, tree });
       } else if (url.pathname.endsWith("/tritonai/tritonai-feedback/SKILL.md")) {
         response = new Response(AI_TEAM_SKILL);
@@ -161,7 +161,7 @@ function publicSkillRepositoryLayer(
 
 const SAVED_CATALOG: ServerProviderSkillCatalog = {
   version: 1,
-  repositoryUrl: "https://github.com/dbalders/UCSD-Skills-Library",
+  repositoryUrl: "https://github.com/UCSD/UCSD-Skills-Library",
   revision: SECOND_REVISION,
   fetchedAt: "2026-10-01T00:00:00.000Z",
   entries: [],
@@ -207,13 +207,13 @@ describe("public skill repository", () => {
       ]);
       expect(catalog.entries[1]?.maintainer).toBe("Jane Triton");
       expect(calls.map((call) => call.url)).toContain(
-        "https://api.github.com/repos/dbalders/UCSD-Skills-Library/commits/main",
+        "https://api.github.com/repos/UCSD/UCSD-Skills-Library/commits/main",
       );
       expect(calls.map((call) => call.url)).toContain(
-        `https://api.github.com/repos/dbalders/UCSD-Skills-Library/git/trees/${TREE_SHA}?recursive=1`,
+        `https://api.github.com/repos/UCSD/UCSD-Skills-Library/git/trees/${TREE_SHA}?recursive=1`,
       );
       expect(calls.map((call) => call.url)).toContain(
-        `https://raw.githubusercontent.com/dbalders/UCSD-Skills-Library/${REVISION}/tritonai/tritonai-feedback/SKILL.md`,
+        `https://raw.githubusercontent.com/UCSD/UCSD-Skills-Library/${REVISION}/tritonai/tritonai-feedback/SKILL.md`,
       );
     }).pipe(Effect.provide(publicSkillRepositoryLayer({ calls })));
   });

@@ -28,7 +28,11 @@ import {
   shouldShowArm64IntelBuildWarning,
   shouldToastDesktopUpdateActionResult,
 } from "../desktopUpdate.logic";
-import { showDesktopUpdateDownloadedToast } from "../desktopUpdate.toast";
+import {
+  openDesktopUpdateReinstallPage,
+  showDesktopUpdateDownloadedToast,
+  showDesktopUpdateReinstallToast,
+} from "../desktopUpdate.toast";
 import { useCheckProviderUpdates } from "../ProviderUpdatesAction";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -60,7 +64,11 @@ function shouldUseSidebarUpdateReleaseNotesPopover(
   showUpdateDetails: boolean,
   state: DesktopUpdateState | null,
 ): boolean {
-  return showUpdateDetails && (state?.releaseNotes.length ?? 0) > 0;
+  return (
+    showUpdateDetails &&
+    state?.reinstallRequired === undefined &&
+    (state?.releaseNotes.length ?? 0) > 0
+  );
 }
 
 function handleSidebarUpdateReleaseNotesPopoverOpenChange(
@@ -104,11 +112,13 @@ function resolveSidebarUpdatePresentation({
           : "everything"
         : showsEverything
           ? "everything"
-          : action === "install"
-            ? "downloaded"
-            : action === "download"
-              ? "available"
-              : "idle";
+          : action === "reinstall"
+            ? "reinstall"
+            : action === "install"
+              ? "downloaded"
+              : action === "download"
+                ? "available"
+                : "idle";
 
   return {
     iconStatus,
@@ -157,6 +167,22 @@ export async function downloadLocalUpdate(
     if (result.completed && notifyDownloaded) {
       showDesktopUpdateDownloadedToast(bridge, result.state);
     }
+    if (result.state.reinstallRequired !== undefined) {
+      if (reportError === toastUpdateError) {
+        showDesktopUpdateReinstallToast(bridge);
+      } else {
+        reportError(
+          m(msg("Reinstall required")),
+          getDesktopUpdateActionError(result) ??
+            m(
+              msg(
+                "Harness could not verify this update, so it was not installed. Reinstall from the TritonAI site; your threads and settings stay.",
+              ),
+            ),
+        );
+      }
+      return false;
+    }
     const actionError = shouldToastDesktopUpdateActionResult(result)
       ? getDesktopUpdateActionError(result)
       : null;
@@ -178,6 +204,22 @@ async function installLocalUpdate(
 ): Promise<boolean> {
   try {
     const result = await installDesktopUpdate(bridge, expectedVersion);
+    if (result.state.reinstallRequired !== undefined) {
+      if (reportError === toastUpdateError) {
+        showDesktopUpdateReinstallToast(bridge);
+      } else {
+        reportError(
+          m(msg("Reinstall required")),
+          getDesktopUpdateActionError(result) ??
+            m(
+              msg(
+                "Harness could not verify this update, so it was not installed. Reinstall from the TritonAI site; your threads and settings stay.",
+              ),
+            ),
+        );
+      }
+      return false;
+    }
     if (!result.accepted) {
       showDesktopUpdateDownloadedToast(bridge, result.state);
       return false;
@@ -238,10 +280,12 @@ function SidebarUpdateControl() {
   const action = state ? resolveDesktopUpdateButtonAction(state) : "none";
   const isDownloading = state?.status === "downloading";
   const localUpdateVersion =
-    state && action !== "none" ? getDesktopUpdateDownloadedVersion(state) : null;
+    state && action !== "none" && action !== "reinstall"
+      ? getDesktopUpdateDownloadedVersion(state)
+      : null;
   const everything = useUpdateEverything(localUpdateVersion);
   const checkProviderUpdates = useCheckProviderUpdates();
-  const runsEverything = everything.hasUpdates && !isDownloading;
+  const runsEverything = everything.hasUpdates && !isDownloading && action !== "reinstall";
   const run = useUpdateEverythingRun();
   const isRunningEverything = run !== null;
   const showCheckIcon = shouldShowDesktopUpdateCheckIcon({
@@ -304,6 +348,11 @@ function SidebarUpdateControl() {
 
     if (!bridge || !state) return;
     setIsActionPending(true);
+
+    if (action === "reinstall") {
+      void openDesktopUpdateReinstallPage(bridge).finally(() => setIsActionPending(false));
+      return;
+    }
 
     if (action === "download") {
       void downloadLocalUpdate(bridge, { notifyDownloaded: true }).finally(() =>
@@ -383,7 +432,7 @@ function SidebarUpdateControl() {
                 downloadLocalUpdate(bridge, { notifyDownloaded: false, reportError }),
             }
           : {}),
-        ...(bridge && action !== "none"
+        ...(bridge && (action === "download" || action === "install")
           ? { installLocal: (reportError) => installLocalUpdate(bridge, reportError) }
           : {}),
       }),

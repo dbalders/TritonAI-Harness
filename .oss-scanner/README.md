@@ -74,9 +74,9 @@ submitted as `projects/tritonai-harness/project.yaml` in
 must exist on the submitted ref before that enrollment can work:
 
 ```yaml
-repo: https://github.com/dbalders/TritonAI-Harness#main
+repo: https://github.com/UCSD/TritonAI-Harness#main
 primary_contact: tritonai@ucsd.edu
-homepage: https://github.com/dbalders/TritonAI-Harness
+homepage: https://github.com/UCSD/TritonAI-Harness
 dockerfile: .oss-scanner/Dockerfile
 threat_model: .oss-scanner/threat_model.md
 ```

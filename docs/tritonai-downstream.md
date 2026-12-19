@@ -76,9 +76,10 @@ For now, use GLM 5.3 Flash as the review model if your Codex config exposes it. 
 
 ## Release Control
 
-Installer and updater changes should consume GitHub Release assets from `dbalders/TritonAI-Harness` only after the Harness repo publishes compatible Electron assets:
+Installer and updater changes should consume GitHub Release assets from `UCSD/TritonAI-Harness` only after the Harness repo publishes compatible Electron assets:
 
 - `latest-mac.yml`
+- `latest-ucsd-mac.yml`
 - `latest.yml`
 - macOS `.dmg`
 - Windows `.exe`
@@ -91,7 +92,7 @@ the TritonAI Harness release repository. Set the repository for each isolated pl
 not rely on an ambient fork or upstream remote:
 
 ```sh
-export T3CODE_DESKTOP_UPDATE_REPOSITORY="dbalders/TritonAI-Harness"
+export T3CODE_DESKTOP_UPDATE_REPOSITORY="UCSD/TritonAI-Harness"
 node scripts/build-desktop-artifact.ts --platform mac --target dmg --arch arm64
 node scripts/build-desktop-artifact.ts --platform win --target nsis --arch x64
 ```

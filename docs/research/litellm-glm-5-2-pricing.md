@@ -25,7 +25,7 @@ Primary evidence:
 - Z.AI's [GLM-5.2 guide](https://docs.z.ai/guides/llm/glm-5.2) identifies the model as `glm-5.2`, documents its 1M context and 128K maximum output, and provides live API examples.
 - Z.AI's [Chat Completion reference](https://docs.z.ai/api-reference/llm/chat-completion) currently lists `glm-5.2` among the available model values.
 - LiteLLM's cost map at reviewed main commit [`10631eb8`](https://github.com/BerriAI/litellm/blob/10631eb834c7802aa61611e807474170b8a4d425/model_prices_and_context_window.json#L44835-L44895) jumps from direct-Z.AI `zai/glm-5` to `zai/glm-5.3`, then `zai/glm-5.1`; it contains no direct `zai/glm-5.2` entry.
-- TritonAI's [managed config](https://github.com/dbalders/TritonAI-Harness/blob/6697b6112a9f95b57560f2c096627943a61b3aa9/config/tritonai-managed-config.json#L27-L47) sets `api-glm-5.3` as the default and maps `api-glm-5.2` to it. This is a routing/catalog replacement, not a historical-pricing alias.
+- TritonAI's [managed config](https://github.com/UCSD/TritonAI-Harness/blob/6697b6112a9f95b57560f2c096627943a61b3aa9/config/tritonai-managed-config.json#L27-L47) sets `api-glm-5.3` as the default and maps `api-glm-5.2` to it. This is a routing/catalog replacement, not a historical-pricing alias.
 
 GLM-5.2 therefore has not been removed from Z.AI's model API. It has been retired from TritonAI's current managed catalog, while LiteLLM independently has a missing direct-Z.AI cost-map entry.
 
