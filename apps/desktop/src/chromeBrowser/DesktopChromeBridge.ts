@@ -897,21 +897,19 @@ async function syncDirectoryContents(sourceDir: string, targetDir: string): Prom
 async function syncStableChromeExtensionDirectory(
   sourceDir: string,
   targetDir: string,
-): Promise<string | null> {
+): Promise<{ readonly path: string; readonly synced: boolean } | null> {
   if (!(await isRegularFile(NodePath.join(sourceDir, "manifest.json")))) {
     return null;
   }
   try {
     await syncDirectoryContents(sourceDir, targetDir);
     if (await isRegularFile(NodePath.join(targetDir, "manifest.json"))) {
-      return targetDir;
+      return { path: targetDir, synced: true };
     }
   } catch {
-    if (await isRegularFile(NodePath.join(targetDir, "manifest.json"))) {
-      return targetDir;
-    }
+    return { path: sourceDir, synced: false };
   }
-  return sourceDir;
+  return { path: sourceDir, synced: false };
 }
 
 export function resolveChromeBridgeRuntimeFile(
@@ -985,8 +983,14 @@ const make = Effect.gen(function* () {
           syncStableChromeExtensionDirectory(bundledExtensionDirectory, stableExtensionDirectory),
         catch: () => null,
       }).pipe(Effect.orElseSucceed(() => null));
-      yield* Ref.set(syncedExtensionPathRef, resolved);
-      return resolved;
+      if (resolved === null) {
+        yield* Ref.set(syncedExtensionPathRef, null);
+        return null;
+      }
+      if (resolved.synced) {
+        yield* Ref.set(syncedExtensionPathRef, resolved.path);
+      }
+      return resolved.path;
     }),
   );
 

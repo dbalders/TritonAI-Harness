@@ -485,12 +485,15 @@ const make = Effect.gen(function* () {
   const clearUserStop: ChromeBrowserService["Service"]["clearUserStop"] = Effect.fn(
     "ChromeBrowserService.clearUserStop",
   )(function* (threadId) {
+    // Retire any cached session entry (stopped or started) so the next Chrome call re-inspects
+    // Chrome: still-active sessions reattach seamlessly, while an unobserved user Stop is
+    // acknowledged immediately on this user-initiated turn.
     const clearedStoppedSessionId = yield* Ref.modify(sessionsRef, (sessions) => {
       const existing = sessions.get(threadId);
-      if (!existing?.stopped) return [null, sessions] as const;
+      if (!existing) return [null, sessions] as const;
       const next = new Map(sessions);
       next.delete(threadId);
-      return [existing.sessionId, next] as const;
+      return [existing.stopped ? existing.sessionId : null, next] as const;
     });
     const changed = yield* Ref.modify(stopResumeStateRef, (states) => {
       const existing = states.get(threadId);

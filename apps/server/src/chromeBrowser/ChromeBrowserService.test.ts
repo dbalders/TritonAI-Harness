@@ -408,17 +408,15 @@ it.effect(
           );
           assert.equal(blockedAgainExit._tag, "Failure");
 
-          // User resumes and starts a new active session, then sends a follow-up turn (`clearUserStop`),
-          // then stops the active session before `chrome_finish`. `chrome_finish` must detect the stop
-          // and block any automatic restart afterwards.
+          // User resumes and starts a new active session, then stops it before `chrome_finish`.
+          // `chrome_finish` must detect the stop and block any automatic restart afterwards.
           yield* service.clearUserStop(THREAD_ID);
           yield* service.execute({
             threadId: THREAD_ID,
-            threadTitle: "Active before follow-up stop",
+            threadTitle: "Active before mid-turn stop",
             operation: "tabs.open",
             args: { url: "https://example.com", background: true },
           });
-          yield* service.clearUserStop(THREAD_ID);
           const activeBeforeFinish = Array.from(sessions.values()).find((entry) => !entry.stopped);
           assert.isDefined(activeBeforeFinish);
           activeBeforeFinish.stopped = true;
@@ -440,14 +438,37 @@ it.effect(
             }),
           );
           assert.equal(restartAfterFinishExit._tag, "Failure");
+
+          // If the user stops an active session in Chrome and immediately sends a new user turn
+          // (`clearUserStop`) before the server observes `SESSION_STOPPED`, the very next Chrome
+          // call in that turn must resume immediately with a fresh session ID.
+          yield* service.clearUserStop(THREAD_ID);
+          yield* service.execute({
+            threadId: THREAD_ID,
+            threadTitle: "Active before unobserved stop",
+            operation: "tabs.open",
+            args: { url: "https://example.com", background: true },
+          });
+          const unobservedStopped = Array.from(sessions.values()).find((entry) => !entry.stopped);
+          assert.isDefined(unobservedStopped);
+          unobservedStopped.stopped = true;
+          unobservedStopped.ended = true;
+
+          yield* service.clearUserStop(THREAD_ID);
+          yield* service.execute({
+            threadId: THREAD_ID,
+            threadTitle: "Immediate resume on first user message",
+            operation: "tabs.open",
+            args: { url: "https://example.com", background: true },
+          });
           yield* service.cleanupThread(THREAD_ID);
         }).pipe(Effect.provide(makeLayer()));
 
         const startIds = received
           .filter((entry) => entry.operation === "session.start")
           .map((entry) => entry.sessionId);
-        assert.equal(startIds.length, 4);
-        assert.equal(new Set(startIds).size, 4);
+        assert.equal(startIds.length, 6);
+        assert.equal(new Set(startIds).size, 6);
       } finally {
         yield* Effect.promise(() => new Promise<void>((resolve) => server.close(() => resolve())));
         yield* Effect.promise(() => NodeFSP.rm(dir, { recursive: true, force: true }));
