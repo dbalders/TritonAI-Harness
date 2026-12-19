@@ -996,6 +996,7 @@ it.live.each([
         }),
         Layer.mock(SessionStore.SessionStore)({
           cookieName: "compression-test",
+          streamChanges: Stream.empty,
           legacyCookieName: undefined,
           markConnected: () => Effect.void,
           markDisconnected: () => Effect.void,

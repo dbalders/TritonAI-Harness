@@ -1637,6 +1637,7 @@ export const layerWsRpc = (
   serverBrowser: ServerBrowser.ServerBrowser["Service"],
   reportProfiles: ServerBrowser.ProfileReporter,
   settingsClient: ServerSettings.SettingsClient,
+  sessionRenewals: readonly AuthSessionId[] = [],
 ): Layer.Layer<Rpc.ToHandler<ServerWsRpc>, never, WsRpcHandlerServices> =>
   Layer.effectContext(
     Effect.gen(function* () {
@@ -1864,6 +1865,17 @@ export const layerWsRpc = (
         WorkspaceFileSystem.WorkspaceFileSystem,
       );
       const serverEnvironment = Context.get(requestServices, ServerEnvironment.ServerEnvironment);
+      const pluginSignInContext = Effect.gen(function* () {
+        return config.mode === "desktop" && currentSession.subject === "desktop-bootstrap"
+          ? { localDesktop: true as const }
+          : {
+              caller: {
+                sessionId: currentSessionId,
+                subject: currentSession.subject,
+                environmentId: yield* serverEnvironment.getEnvironmentId,
+              },
+            };
+      });
       const backgroundPolicy = Context.get(requestServices, BackgroundPolicy.BackgroundPolicy);
       const nativeChildWork = Context.get(
         requestServices,
@@ -4165,17 +4177,31 @@ export const layerWsRpc = (
             Integrations.getIntegrationRegistry().setServiceEnvironment(id, serviceEnvironment),
           ),
         [WS_METHODS.integrationsConnect]: ({ id, submission, serviceEnvironment }) =>
-          integrationRpcEffect((signal) =>
-            Integrations.getIntegrationRegistry().connect(id, submission, {
-              signal,
-              ...(serviceEnvironment === undefined
-                ? {}
-                : { expectedServiceEnvironment: serviceEnvironment }),
-            }),
+          Effect.flatMap(pluginSignInContext, (identity) =>
+            integrationRpcEffect((signal) =>
+              Integrations.getIntegrationRegistry().connect(id, submission, {
+                ...identity,
+                signal,
+                ...(serviceEnvironment === undefined
+                  ? {}
+                  : { expectedServiceEnvironment: serviceEnvironment }),
+              }),
+            ),
           ),
-        [WS_METHODS.integrationsPoll]: ({ id, flowId }) =>
-          integrationRpcEffect((signal) =>
-            Integrations.getIntegrationRegistry().poll(id, flowId, { signal }),
+        [WS_METHODS.integrationsPoll]: ({ id, flowId, cancel }) =>
+          Effect.flatMap(pluginSignInContext, (identity) =>
+            integrationRpcEffect((signal) =>
+              Integrations.getIntegrationRegistry().poll(id, flowId, {
+                ...identity,
+                signal,
+                cancel: cancel === true,
+                sessionActive: (admissionSignal) =>
+                  Effect.runPromiseWith(requestServices)(
+                    sessions.isSessionActive(currentSessionId, sessionRenewals),
+                    { signal: admissionSignal },
+                  ),
+              }),
+            ),
           ),
         [WS_METHODS.integrationsDisconnect]: ({ id, serviceEnvironment }) =>
           integrationRpcEffect((signal) =>
@@ -4220,6 +4246,17 @@ export const layer = Layer.unwrap(
     const peerClientPairing = yield* PeerClientPairing.PeerClientPairing;
     const sql = yield* SqlClient.SqlClient;
     const account = yield* Account.AccountService;
+    const sessionStore = yield* SessionStore.SessionStore;
+    // A session may be revoked while the browser is away completing sign-in.
+    yield* sessionStore.streamChanges.pipe(
+      Stream.runForEach((change) =>
+        Effect.sync(() => {
+          if (change.type === "clientRemoved")
+            Integrations.getIntegrationRegistryOptional()?.invalidateSignIns(change.sessionId);
+        }),
+      ),
+      Effect.forkScoped,
+    );
     return HttpRouter.add(
       "GET",
       "/ws",
@@ -4259,6 +4296,7 @@ export const layer = Layer.unwrap(
         const clientAnalyticsProps = readClientAnalyticsProps(request);
         yield* analytics.record("client.connected", clientAnalyticsProps);
         const reportProfiles = yield* serverBrowser.profileReporter;
+        const sessionRenewals: AuthSessionId[] = [];
         const rpcWebSocketHttpEffect = yield* Effect.gen(function* () {
           const { protocol, httpEffect } = yield* RpcServer.makeProtocolWithHttpEffectWebsocket;
           yield* RpcServer.make<ServerWsRpc>(ServerWsRpcGroup, WS_RPC_SERVER_OPTIONS).pipe(
@@ -4294,6 +4332,7 @@ export const layer = Layer.unwrap(
               serverBrowser,
               reportProfiles,
               readSettingsClient(url.value),
+              sessionRenewals,
             ).pipe(
               Layer.provideMerge(RpcSerialization.layerJson),
               // Handler-context reporters see only request defects, not server-wide defects.
@@ -4364,13 +4403,24 @@ export const layer = Layer.unwrap(
           () =>
             Effect.raceFirst(
               framedRpcWebSocketHttpEffect,
-              sessions.awaitInvalidation(session.sessionId, session.proofKeyThumbprint).pipe(
-                Effect.as(HttpServerResponse.empty()),
-                Effect.catchTags({
-                  SessionCredentialVerificationError: (error) =>
-                    failEnvironmentInternal("internal_error", error),
-                }),
-              ),
+              sessions
+                .awaitInvalidation(session.sessionId, session.proofKeyThumbprint, (successor) => {
+                  sessionRenewals.push(successor);
+                })
+                .pipe(
+                  Effect.tap(() =>
+                    Effect.sync(() =>
+                      Integrations.getIntegrationRegistryOptional()?.invalidateSignIns(
+                        session.sessionId,
+                      ),
+                    ),
+                  ),
+                  Effect.as(HttpServerResponse.empty()),
+                  Effect.catchTags({
+                    SessionCredentialVerificationError: (error) =>
+                      failEnvironmentInternal("internal_error", error),
+                  }),
+                ),
             ),
           () => sessions.markDisconnected(session.sessionId),
         );

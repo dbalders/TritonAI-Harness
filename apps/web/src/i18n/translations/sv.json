@@ -9493,6 +9493,10 @@
   "9268a10862868fe5": "Spela upp förhandsvisningen av panelanimeringen igen",
   "5e18f0df7636f315": "Clipboard API is unavailable while copying the device code.",
   "8c9399ee0458153d": "Failed to copy the device code to the clipboard.",
+  "75295f7becda3d86": "Det gick inte att bekräfta att inloggningen avbröts. Försöker igen…",
+  "cad31f48dba52439": "Det gick inte att bekräfta att inloggningen avbröts. Kontrollera det anslutna kontot och behörigheterna innan du försöker igen.",
+  "7f44357df6c48770": "Avbryter inloggningen…",
+  "0838429cb8f0c5f1": "Öppna inloggningssidan",
   "1c16849175c9fdd3": "Skicka {signal}",
   "3e2c2cacab23110c": [
     "Skicka ",
@@ -12174,6 +12178,7 @@
   "14914b47296ba6b7": "Flera värdar matchar det här SSH-målet. Välj miljön för att redigera dess värdar.",
   "e3ec7b94218b8fe7": "Expo-simulatorer",
   "608db1513cc8c165": "Upp till {sessions, plural, one {{sessions} session} other {{sessions} sessioner}} samtidigt, var och en stoppas efter {maxMinutes} min eller {idleMinutes} inaktiva min",
+  "a3a5d56639b08104": "Det gick inte att bekräfta inloggningen. Kontrollera det anslutna kontot och åtkomstbehörigheterna innan du försöker igen.",
   "28a4cd11ce51865e": "Anpassad API-slutpunkt",
   "49c009661b1e91d6": "Kontrollerar leverantörsstatus",
   "9c52dc73cc75980f": "Väntar på att servern rapporterar detaljer om installation och autentisering.",

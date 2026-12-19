@@ -4,7 +4,8 @@ export const PLUGIN_SDK_API_MAJOR = 1;
 // Level 2 adds bounded API-key setup instructions and an HTTPS setup deep link.
 // Level 3 adds plugin-declared service environments (such as Prod and Dev): the user picks one in
 // Harness, and every provider operation receives the selection as `serviceEnvironment`.
-export const PLUGIN_SDK_HOST_CONTRACT_LEVEL = 3;
+// Level 4 lets an OAuth provider accept a grant from the host's authenticated sign-in broker.
+export const PLUGIN_SDK_HOST_CONTRACT_LEVEL = 4;
 const PLUGIN_SDK_SERVICE_ENVIRONMENTS_CONTRACT_LEVEL = 3;
 
 const API_VERSION = "tritonai.plugin/v1";

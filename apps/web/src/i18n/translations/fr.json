@@ -9485,6 +9485,10 @@
   "9268a10862868fe5": "Rejouer l’aperçu de l’animation du panneau",
   "5e18f0df7636f315": "Clipboard API is unavailable while copying the device code.",
   "8c9399ee0458153d": "Failed to copy the device code to the clipboard.",
+  "75295f7becda3d86": "Impossible de confirmer l’annulation. Nouvelle tentative…",
+  "cad31f48dba52439": "Impossible de confirmer l’annulation. Vérifiez le compte connecté et les droits d’accès avant de réessayer.",
+  "7f44357df6c48770": "Annulation de la connexion…",
+  "0838429cb8f0c5f1": "Ouvrir la page de connexion",
   "1c16849175c9fdd3": "Envoyer {signal}",
   "3e2c2cacab23110c": [
     "Envoyer ",
@@ -12164,6 +12168,7 @@
   "14914b47296ba6b7": "Plusieurs hôtes correspondent à cette destination SSH. Sélectionnez l’environnement pour modifier ses hôtes.",
   "e3ec7b94218b8fe7": "Expo Simulators",
   "608db1513cc8c165": "Jusqu’à {sessions, plural, one {{sessions} session} other {{sessions} sessions}} à la fois, chacune arrêtée après {maxMinutes} min ou {idleMinutes} min d’inactivité",
+  "a3a5d56639b08104": "Impossible de confirmer cette connexion. Vérifiez le compte connecté et les droits d’accès avant de réessayer.",
   "28a4cd11ce51865e": "API personnalisée",
   "49c009661b1e91d6": "Vérification du statut du fournisseur",
   "9c52dc73cc75980f": "En attente des détails d’installation et d’authentification du serveur.",

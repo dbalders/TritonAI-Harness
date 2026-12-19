@@ -76,12 +76,13 @@ export const readBootstrapEnvelope = Effect.fn("readBootstrapEnvelope")(function
   fd: number,
   options?: {
     timeoutMs?: number;
+    consumeFd?: boolean;
   },
 ): Effect.fn.Return<Option.Option<A>, BootstrapError> {
   const fdReady = yield* isFdReady(fd);
   if (!fdReady) return Option.none();
 
-  const stream = yield* makeBootstrapInputStream(fd);
+  const stream = yield* makeBootstrapInputStream(fd, options?.consumeFd);
 
   const timeoutMs = options?.timeoutMs ?? 1000;
 
@@ -168,9 +169,10 @@ const isFdReady = (fd: number) =>
 
 const makeBootstrapInputStream = Effect.fn("bootstrap.makeBootstrapInputStream")(function* (
   fd: number,
+  consumeFd = false,
 ) {
   const platform = yield* HostProcess.Platform;
-  const fdPath = resolveFdPath(fd, platform);
+  const fdPath = consumeFd ? undefined : resolveFdPath(fd, platform);
   return yield* Effect.try<NodeStream.Readable, BootstrapInputStreamOpenError>({
     try: () => {
       if (fdPath === undefined) {

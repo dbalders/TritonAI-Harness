@@ -1,6 +1,9 @@
-import type { IntegrationConnectResult } from "@t3tools/contracts";
+import { type IntegrationConnectResult, type IntegrationSummary } from "@t3tools/contracts";
+import { msg } from "gt-react";
 
-export type PollingIntegrationFlow = Extract<
+import { m } from "../../i18n/messages";
+
+type PollingIntegrationFlow = Extract<
   IntegrationConnectResult,
   { readonly kind: "device_code" | "authorization_url" }
 >;
@@ -40,11 +43,61 @@ export function integrationFlowIsActive(
   return Number.isFinite(expiresAt) && expiresAt > nowMilliseconds;
 }
 
+export function isHostedSignIn(flow: IntegrationConnectResult | undefined) {
+  return flow?.kind === "authorization_url" && flow.hosted === true;
+}
+
 export function integrationFlowCanRetryAfterPollError(
   flow: PollingIntegrationFlow,
   nowMilliseconds: number,
+  cause?: unknown,
 ): boolean {
-  return flow.kind === "device_code" && integrationFlowIsActive(flow, nowMilliseconds);
+  if (!integrationFlowIsActive(flow, nowMilliseconds)) return false;
+  if (flow.kind === "device_code") return true;
+  // A phone can lose its socket while the browser or MFA app is in front.
+  return (
+    isHostedSignIn(flow) &&
+    !(
+      typeof cause === "object" &&
+      cause !== null &&
+      "_tag" in cause &&
+      cause._tag === "IntegrationOperationError"
+    )
+  );
+}
+
+export function isInactiveSignInError(cause: unknown): boolean {
+  return (
+    typeof cause === "object" &&
+    cause !== null &&
+    "_tag" in cause &&
+    cause._tag === "IntegrationOperationError" &&
+    "code" in cause &&
+    cause.code === "invalid_input"
+  );
+}
+
+export function signInFailureMessage(
+  updated: IntegrationSummary | undefined,
+  cause: unknown,
+  message: string,
+): string {
+  return updated?.connectionState === "connected" && isInactiveSignInError(cause)
+    ? m(
+        msg(
+          "This sign-in could not be confirmed. Check the connected account and access before trying again.",
+        ),
+      )
+    : message;
+}
+
+// Inventory can show the grant saved while offline, but cannot identify the flow that saved it.
+export async function refreshHostedIntegration(
+  flow: PollingIntegrationFlow,
+  read: () => Promise<IntegrationSummary | undefined>,
+) {
+  if (!isHostedSignIn(flow)) return undefined;
+  return read().catch(() => undefined);
 }
 
 export function integrationConnectResultNeedsPolling(

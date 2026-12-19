@@ -9487,6 +9487,10 @@
   "9268a10862868fe5": "Repetir a pré-visualização da animação do painel",
   "5e18f0df7636f315": "Clipboard API is unavailable while copying the device code.",
   "8c9399ee0458153d": "Failed to copy the device code to the clipboard.",
+  "75295f7becda3d86": "Não foi possível confirmar o cancelamento. Tentando novamente…",
+  "cad31f48dba52439": "Não foi possível confirmar o cancelamento. Verifique a conta conectada e as permissões de acesso antes de tentar novamente.",
+  "7f44357df6c48770": "Cancelando o login…",
+  "0838429cb8f0c5f1": "Abrir a página de login",
   "1c16849175c9fdd3": "Enviar {signal}",
   "3e2c2cacab23110c": [
     "Enviar ",
@@ -12167,6 +12171,7 @@
   "14914b47296ba6b7": "Vários hosts correspondem a este destino SSH. Selecione o ambiente para editar os hosts dele.",
   "e3ec7b94218b8fe7": "Expo Simulators",
   "608db1513cc8c165": "Até {sessions, plural, one {{sessions} sessão} other {{sessions} sessões}} simultâneas, cada uma encerrada após {maxMinutes} min ou {idleMinutes} min de inatividade",
+  "a3a5d56639b08104": "Não foi possível confirmar este login. Verifique a conta conectada e as permissões de acesso antes de tentar novamente.",
   "28a4cd11ce51865e": "Endpoint de API personalizado",
   "49c009661b1e91d6": "Verificando o status do provedor",
   "9c52dc73cc75980f": "Aguardando o servidor informar os detalhes de instalação e autenticação.",

@@ -9505,6 +9505,10 @@
   "9268a10862868fe5": "重播面板动画预览",
   "5e18f0df7636f315": "Clipboard API is unavailable while copying the device code.",
   "8c9399ee0458153d": "Failed to copy the device code to the clipboard.",
+  "75295f7becda3d86": "无法确认是否已取消。正在重试…",
+  "cad31f48dba52439": "无法确认是否已取消。请先检查已连接的账户和访问权限，然后重试。",
+  "7f44357df6c48770": "正在取消登录…",
+  "0838429cb8f0c5f1": "打开登录页面",
   "1c16849175c9fdd3": "发送 {signal}",
   "3e2c2cacab23110c": [
     "发送 ",
@@ -12193,6 +12197,7 @@
   "14914b47296ba6b7": "多个主机匹配这个 SSH 目标。请选择要编辑其主机的环境。",
   "e3ec7b94218b8fe7": "Expo 模拟器",
   "608db1513cc8c165": "最多同时 {sessions, plural, other {{sessions} 个模拟器会话}}，每个在 {maxMinutes} 分钟后或空闲 {idleMinutes} 分钟后停止",
+  "a3a5d56639b08104": "无法确认本次登录。请检查已连接的账号和访问权限，然后重试。",
   "28a4cd11ce51865e": "自定义 API 端点",
   "49c009661b1e91d6": "正在检查提供方状态",
   "9c52dc73cc75980f": "正在等待服务器返回安装和认证信息。",

@@ -44,6 +44,7 @@ interface PluginSdkOperationContext {
 }
 
 interface PluginSdkLifecycleContext extends PluginSdkOperationContext {
+  readonly hostedCredentials?: IntegrationLifecycleContext["hostedCredentials"];
   beginCommit(): Promise<AbortSignal>;
 }
 
@@ -67,6 +68,7 @@ interface PluginSdkProvider {
     context: PluginSdkLifecycleContext,
     submission?: IntegrationConnectionSubmission,
   ): Promise<IntegrationConnectResult>;
+  completeHostedSignIn?(grant: string, context: PluginSdkLifecycleContext): Promise<void>;
   poll?(flowId: string, context: PluginSdkLifecycleContext): Promise<IntegrationProviderPollResult>;
   disconnect?(context: PluginSdkLifecycleContext): Promise<void>;
   invoke(
@@ -271,6 +273,7 @@ function lifecycleContext(
 ): PluginSdkLifecycleContext {
   return {
     ...operationContext(context),
+    ...(context?.hostedCredentials ? { hostedCredentials: context.hostedCredentials } : {}),
     beginCommit: beginCommit(context),
   };
 }
@@ -342,6 +345,15 @@ function adaptProvider(
             ),
         }
       : {}),
+    ...(provider.completeHostedSignIn
+      ? {
+          completeHostedSignIn: (grant, context) =>
+            invokeBoundary(
+              () => provider.completeHostedSignIn!(grant, lifecycleContext(context)),
+              validateVoidResult,
+            ),
+        }
+      : {}),
     ...(provider.poll
       ? {
           poll: (flowId, context) =>
@@ -379,6 +391,7 @@ function admitProvider(
   value: Record<string, unknown>,
   expectedId: string,
   requiresConnection: boolean,
+  contractLevel: number,
 ): PluginSdkProvider {
   const id = value.id;
   const status = value.status;
@@ -388,16 +401,23 @@ function admitProvider(
   }
   const prepare = value.prepare;
   const connect = value.connect;
+  const completeHostedSignIn = value.completeHostedSignIn;
   const poll = value.poll;
   const disconnect = value.disconnect;
   const close = value.close;
-  for (const hook of [prepare, connect, poll, disconnect, close]) {
+  for (const hook of [prepare, connect, completeHostedSignIn, poll, disconnect, close]) {
     if (hook !== undefined && typeof hook !== "function") {
       throw new Error("Invalid optional provider hook.");
     }
   }
   const hasConnect = typeof connect === "function";
   const hasDisconnect = typeof disconnect === "function";
+  if (
+    completeHostedSignIn !== undefined &&
+    (contractLevel < 4 || !hasConnect || typeof prepare !== "function")
+  ) {
+    throw new Error("Hosted sign-in requires a level 4 connection lifecycle.");
+  }
   if (
     (hasConnect || hasDisconnect || typeof poll === "function" || requiresConnection) &&
     (!hasConnect || !hasDisconnect)
@@ -413,6 +433,13 @@ function admitProvider(
       : {}),
     ...(typeof connect === "function"
       ? { connect: connect.bind(value) as NonNullable<PluginSdkProvider["connect"]> }
+      : {}),
+    ...(typeof completeHostedSignIn === "function"
+      ? {
+          completeHostedSignIn: completeHostedSignIn.bind(value) as NonNullable<
+            PluginSdkProvider["completeHostedSignIn"]
+          >,
+        }
       : {}),
     ...(typeof poll === "function"
       ? { poll: poll.bind(value) as NonNullable<PluginSdkProvider["poll"]> }
@@ -526,6 +553,7 @@ export async function loadPluginSdkIntegration(input: {
       artifact.sdkManifest.provider,
       artifact.manifest.tools.some((tool) => tool.effect === "write") ||
         artifact.manifest.capabilities.some((capability) => capability.access === "authorization"),
+      artifact.sdkManifest.sdk.requiredHostContractLevel,
     );
     return {
       manifest: artifact.manifest,

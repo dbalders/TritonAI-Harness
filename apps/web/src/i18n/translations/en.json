@@ -9494,6 +9494,10 @@
   "9268a10862868fe5": "Replay panel animation preview",
   "5e18f0df7636f315": "Clipboard API is unavailable while copying the device code.",
   "8c9399ee0458153d": "Failed to copy the device code to the clipboard.",
+  "75295f7becda3d86": "Could not confirm cancellation. Retrying…",
+  "cad31f48dba52439": "Cancellation could not be confirmed. Check the connected account and access before trying again.",
+  "7f44357df6c48770": "Cancelling sign-in…",
+  "0838429cb8f0c5f1": "Open the sign-in page",
   "1c16849175c9fdd3": "Send {signal}",
   "3e2c2cacab23110c": [
     "Send ",
@@ -12176,6 +12180,7 @@
   "14914b47296ba6b7": "Multiple hosts match this SSH destination. Select the environment to edit its hosts.",
   "e3ec7b94218b8fe7": "Expo Simulators",
   "608db1513cc8c165": "Up to {sessions, plural, one {{sessions} session} other {{sessions} sessions}} at once, each stopped after {maxMinutes} min or {idleMinutes} idle min",
+  "a3a5d56639b08104": "This sign-in could not be confirmed. Check the connected account and access before trying again.",
   "28a4cd11ce51865e": "Custom API endpoint",
   "49c009661b1e91d6": "Checking provider status",
   "9c52dc73cc75980f": "Waiting for the server to report installation and authentication details.",

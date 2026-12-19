@@ -618,6 +618,48 @@ export function createIntegrationProvider() {
     );
   });
 
+  it("admits hosted grants only for providers implementing the level 4 lifecycle", async () => {
+    const source = providerSource.replace(
+      "async status({ signal })",
+      `async connect() { throw new Error("local only"); },
+       async disconnect() {},
+       async prepare() {},
+       async completeHostedSignIn(grant, context) {
+         if (context.sessionId || context.subject) throw new Error("host identity leaked");
+         await context.beginCommit();
+         await secrets.set(context.serviceEnvironment, grant);
+       },
+       async status({ signal })`,
+    );
+    const stored = new Map<string, string>();
+    const load = (level: number, entry = source) =>
+      loadPluginSdkIntegration({
+        files: artifact(entry, "# Fixture reader\n", { requiredHostContractLevel: level }),
+        secrets: {
+          ...secretStore(),
+          set: (key, bytes) =>
+            Effect.sync(() => {
+              stored.set(key, new TextDecoder().decode(bytes));
+            }),
+        },
+        configuration: { prefix: "fixture" },
+        expected: { id, version: "1.0.0" },
+        hostNodeVersion: "24.13.1",
+      });
+    await expect(load(3)).rejects.toBeInstanceOf(PluginSdkQuarantineError);
+    await expect(load(4, source.replace("async prepare() {},", ""))).rejects.toBeInstanceOf(
+      PluginSdkQuarantineError,
+    );
+    const loaded = await load(4);
+    const signal = new AbortController().signal;
+    await loaded.provider!.completeHostedSignIn!("fixture-grant", {
+      signal,
+      serviceEnvironment: "production",
+      beginCommit: async () => signal,
+    });
+    expect(stored.get("integration-fixture-reader--production")).toBe("fixture-grant");
+  });
+
   it("admits declared service environments and forwards the selection to every operation", async () => {
     const environments = [
       { id: "production", displayName: "Prod", description: "records.example" },
@@ -677,7 +719,7 @@ export function createIntegrationProvider() {
       ),
     ).rejects.toBeInstanceOf(PluginSdkQuarantineError);
     await expect(
-      load(artifact(recordingSource, "# Fixture reader\n", { requiredHostContractLevel: 4 })),
+      load(artifact(recordingSource, "# Fixture reader\n", { requiredHostContractLevel: 5 })),
     ).rejects.toBeInstanceOf(PluginSdkQuarantineError);
     for (const invalid of [
       [environments[0]],

@@ -3,6 +3,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 // exposing the filesystem through its Effect service boundary.
 // @effect-diagnostics nodeBuiltinImport:off globalDate:off globalTimers:off cryptoRandomUUID:off
 import {
+  HOSTED_PLUGIN_FLOW_PREFIX,
   IntegrationConnectResult,
   IntegrationProviderPollResult,
   IntegrationOperationError,
@@ -26,6 +27,11 @@ import * as NodePath from "node:path";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import {
+  configuredPluginAuth,
+  type HostedPluginAuth,
+  type PluginSignInCaller,
+} from "./HostedPluginAuth.ts";
 import { loadBuiltinIntegrations } from "./builtins.ts";
 import {
   isIntegrationId,
@@ -98,7 +104,14 @@ export interface IntegrationInvocationContext {
   beginCommit?(): Promise<AbortSignal>;
 }
 
+interface SignInContext extends IntegrationInvocationContext {
+  /** From the authenticated socket only. Never passed to plugins. */
+  readonly caller?: PluginSignInCaller;
+  readonly localDesktop?: true;
+}
+
 export interface IntegrationLifecycleContext extends IntegrationInvocationContext {
+  readonly hostedCredentials?: ReturnType<HostedPluginAuth["credentials"]>;
   /**
    * Await admission immediately before a bounded external commit tail; recover before rejection.
    * The host rejects prior cancellation and reports a watchdog overrun as an unknown outcome.
@@ -157,6 +170,8 @@ export interface IntegrationProvider {
     context?: IntegrationLifecycleContext,
     submission?: IntegrationConnectionSubmission,
   ): Promise<IntegrationConnectResult>;
+  /** Validate the broker grant and admit its storage through beginCommit. Never return credentials. */
+  completeHostedSignIn?(grant: string, context: IntegrationLifecycleContext): Promise<void>;
   poll?(
     flowId: string,
     context?: IntegrationLifecycleContext,
@@ -291,6 +306,7 @@ export type IntegrationToolAvailability =
     };
 
 export interface RegistryRuntimeOptions {
+  readonly hostedPluginAuth?: HostedPluginAuth | undefined;
   readonly providerStatusTimeoutMs?: number;
   readonly providerOperationTimeoutMs?: number;
   /** Defaults to the isolated `__document-text` process extractor. */
@@ -961,6 +977,7 @@ async function packageTreeDigest(root: string): Promise<string> {
 
 export class RegistryRuntime {
   readonly #root: string;
+  readonly #hostedPluginAuth: HostedPluginAuth | undefined;
   readonly #statePath: string;
   readonly #catalog = new Map<string, IntegrationPackage>();
   #state: PersistedIntegrationState = EMPTY_STATE;
@@ -1023,6 +1040,7 @@ export class RegistryRuntime {
     options: RegistryRuntimeOptions = {},
   ) {
     this.#root = root;
+    this.#hostedPluginAuth = options.hostedPluginAuth;
     this.#statePath = NodePath.join(root, "state.json");
     this.#skills = skills;
     this.#removeInstalledPackage = removeInstalledPackage;
@@ -1789,9 +1807,8 @@ export class RegistryRuntime {
     if (this.#activeProviderLifecycleWork.has(provider)) {
       throw new Error("The integration provider operation is still settling.");
     }
-    if (![...this.#catalog.values()].some(({ provider: candidate }) => candidate === provider)) {
-      throw new Error("Integration provider is not registered.");
-    }
+    const registered = [...this.#catalog.values()].find((item) => item.provider === provider);
+    if (!registered) throw new Error("Integration provider is not registered.");
     this.#invalidateProviderStatus(provider);
     const controller = new AbortController();
     this.#activeLifecycleControllers.add(controller);
@@ -1838,9 +1855,19 @@ export class RegistryRuntime {
       if (controller.signal.aborted || this.#closing) {
         throw new Error("The integration provider operation was cancelled.");
       }
+      const environment = this.#serviceEnvironmentContext(provider);
       return operation({
         signal: controller.signal,
-        ...this.#serviceEnvironmentContext(provider),
+        ...environment,
+        ...(this.#hostedPluginAuth && provider.completeHostedSignIn
+          ? {
+              hostedCredentials: this.#hostedPluginAuth.credentials(
+                registered.manifest.id,
+                environment.serviceEnvironment,
+                () => (commitStarted ? commitController.signal : controller.signal),
+              ),
+            }
+          : {}),
         beginCommit: async () => {
           if (commitStarted) return commitController.signal;
           if (controller.signal.aborted || this.#closing) {
@@ -2000,7 +2027,7 @@ export class RegistryRuntime {
     integration: IntegrationPackage,
     provider: IntegrationProvider,
     options: { readonly adoptGrants?: boolean } = {},
-  ): void {
+  ): Promise<void> {
     const active = [...(this.#activeProviderLifecycleWork.get(provider) ?? [])];
     const refresh = Promise.allSettled(active)
       .then(async () => {
@@ -2023,6 +2050,7 @@ export class RegistryRuntime {
       providerRefreshes.delete(refresh);
       if (providerRefreshes.size === 0) this.#providerSummaryRefreshWork.delete(provider);
     });
+    return refresh;
   }
 
   #createSummary(
@@ -2187,7 +2215,7 @@ export class RegistryRuntime {
     if (provider && this.#activeProviderLifecycleWork.has(provider)) {
       const registered = this.#catalog.get(manifest.id);
       if (registered?.provider === provider) {
-        this.#refreshSummaryAfterProviderSettlement(registered, provider);
+        void this.#refreshSummaryAfterProviderSettlement(registered, provider);
       }
     }
     try {
@@ -2795,6 +2823,8 @@ export class RegistryRuntime {
 
   setEnabled(id: string, enabled: boolean): Promise<IntegrationsListResult> {
     const revocation = enabled ? null : this.#beginRevocation(id);
+    const current = ownRecordValue(this.#state.installed, id);
+    if (current && current.enabled !== enabled) this.#hostedPluginAuth?.interruptPoll(id);
     const operation = this.#serializeIntegration(id, async () => {
       await this.#ready;
       await revocation?.ready;
@@ -2812,6 +2842,7 @@ export class RegistryRuntime {
           installed: { ...state.installed, [id]: { ...installed, enabled } },
         }));
         await this.#summarize(integration, enabled);
+        if (installed.enabled !== enabled) this.#hostedPluginAuth?.invalidate(id);
       } catch (error) {
         let rollbackFailure: unknown;
         try {
@@ -2824,6 +2855,7 @@ export class RegistryRuntime {
         }
         await this.#summarize(integration).catch(() => undefined);
         if (rollbackFailure !== undefined) {
+          this.#hostedPluginAuth?.invalidate(id);
           throw operationError(
             "operation_failed",
             `Enablement change failed and its rollback could not be persisted: ${safeMessage(error)} Rollback failure: ${safeMessage(rollbackFailure)}`,
@@ -2865,6 +2897,11 @@ export class RegistryRuntime {
       );
     }
     const installedForRevocation = ownRecordValue(this.#state.installed, id);
+    const changesAccess = (manifest: IntegrationManifest, installed: InstalledIntegrationState) =>
+      selectedCapabilityIds(manifest, installed).has(capability) !== enabled;
+    if (installedForRevocation && changesAccess(registered.manifest, installedForRevocation)) {
+      this.#hostedPluginAuth?.interruptPoll(id);
+    }
     const revocation = !enabled
       ? this.#beginCapabilityRevocation(registered.manifest, installedForRevocation, capability)
       : null;
@@ -2906,6 +2943,7 @@ export class RegistryRuntime {
           installed: { ...state.installed, [id]: next },
         }));
         await this.#summarize(integration, true);
+        if (changesAccess(manifest, installed)) this.#hostedPluginAuth?.invalidate(id);
       } catch (error) {
         let rollbackFailure: unknown;
         try {
@@ -2918,6 +2956,7 @@ export class RegistryRuntime {
         }
         await this.#summarize(integration).catch(() => undefined);
         if (rollbackFailure !== undefined) {
+          this.#hostedPluginAuth?.invalidate(id);
           throw operationError(
             "operation_failed",
             `Capability access change failed and its rollback could not be persisted: ${safeMessage(error)} Rollback failure: ${safeMessage(rollbackFailure)}`,
@@ -2968,6 +3007,15 @@ export class RegistryRuntime {
     // From here until the switch settles, providers refuse new writes for this plugin.
     this.#serviceEnvironmentSwitches.set(id, (this.#serviceEnvironmentSwitches.get(id) ?? 0) + 1);
     const revocation = this.#beginRevocation(id);
+    // Interrupt a live poll immediately only for an actual switch. Recheck in the queue
+    // because a different switch or a new sign-in may already be ahead of us.
+    const current = ownRecordValue(this.#state.installed, id);
+    if (
+      current &&
+      selectedServiceEnvironmentId(registered.manifest, current) !== serviceEnvironment
+    ) {
+      this.#hostedPluginAuth?.interruptPoll(id);
+    }
     const operation = this.#serializeIntegration(id, async () => {
       await this.#ready;
       await revocation.ready;
@@ -2992,6 +3040,7 @@ export class RegistryRuntime {
           ...state,
           installed: { ...state.installed, [id]: next },
         }));
+        this.#hostedPluginAuth?.invalidate(id);
         if (provider) {
           this.#invalidateProviderStatus(provider);
           this.#providerLastPreparedAt.delete(provider);
@@ -3008,6 +3057,7 @@ export class RegistryRuntime {
         }
         await this.#summarize(integration).catch(() => undefined);
         if (rollbackFailure !== undefined) {
+          this.#hostedPluginAuth?.invalidate(id);
           throw operationError(
             "operation_failed",
             `Environment change failed and its rollback could not be persisted: ${safeMessage(error)} Rollback failure: ${safeMessage(rollbackFailure)}`,
@@ -3060,26 +3110,36 @@ export class RegistryRuntime {
    * After a failed sign-in the provider's status decides: an unclear commit may have landed, so
    * once its work settles, adopt the grants it reports, as a successful sign-in would.
    */
-  async #refreshAfterFailedSignIn(id: string, provider: IntegrationProvider): Promise<void> {
+  async #refreshAfterFailedSignIn(id: string, provider: IntegrationProvider) {
     if (this.#activeProviderLifecycleWork.has(provider)) {
-      this.#refreshSummaryAfterProviderSettlement(this.#package(id), provider, {
-        adoptGrants: true,
-      });
-      return;
+      return {
+        deferred: this.#refreshSummaryAfterProviderSettlement(this.#package(id), provider, {
+          adoptGrants: true,
+        }),
+      };
     }
     await this.#adoptProviderAuthorizedCapabilities(this.#package(id)).catch(() => undefined);
     await this.#summarize(this.#package(id)).catch(() => undefined);
+    return undefined;
   }
 
   connect(
     id: string,
     submission?: IntegrationConnectionSubmission,
-    context?: IntegrationInvocationContext,
+    context?: SignInContext,
   ): Promise<IntegrationConnectResult> {
-    const revocation = this.#beginRevocation(id);
+    if (this.#hostedPluginAuth && !context?.caller && !context?.localDesktop) {
+      return Promise.reject(operationError("invalid_input", "Missing sign-in session."));
+    }
+    const hosted = context?.caller && this.#hostedPluginAuth;
+    // Opening a broker page has no provider side effects. Drain tools only when saving a grant.
+    const native =
+      !hosted ||
+      (hosted.allowsNative(id) && !this.#catalog.get(id)?.provider?.completeHostedSignIn);
+    const revocation = native ? this.#beginRevocation(id) : undefined;
     const operation = this.#serializeIntegration(id, async () => {
       await this.#ready;
-      await revocation.ready;
+      await revocation?.ready;
       const { manifest, provider } = this.#package(id);
       const installed = ownRecordValue(this.#state.installed, id);
       if (!installed) throw operationError("not_installed", `Integration ${id} is not installed.`);
@@ -3100,6 +3160,37 @@ export class RegistryRuntime {
       // are always offered to a fresh sign-in, then become selected only when that explicit flow
       // reports the corresponding grant.
       const capabilities = connectionCapabilityIds(manifest, installed);
+      if (this.#hostedPluginAuth?.occupied(id, context?.caller)) {
+        throw operationError(
+          "operation_failed",
+          "Another session is signing in to this plugin. Finish or cancel there, or wait for it to expire.",
+        );
+      }
+      if (hosted && context?.caller && provider.completeHostedSignIn) {
+        if (this.#closing) throw operationError("disabled", "Integration registry is closing.");
+        if (submission)
+          throw operationError("invalid_input", "Unexpected hosted sign-in submission.");
+        try {
+          return await hosted.start(
+            id,
+            capabilities,
+            context.caller,
+            selectedServiceEnvironmentId(manifest, installed),
+            context.signal,
+          );
+        } catch {
+          throw operationError(
+            "operation_failed",
+            `${manifest.name} authorization could not start. Try again.`,
+          );
+        }
+      }
+      if (hosted && !hosted.allowsNative(id)) {
+        throw operationError(
+          "operation_failed",
+          `${manifest.name} is not set up for remote sign-in. Ask the server administrator to enable it.`,
+        );
+      }
       try {
         const result = await this.#providerOperation<IntegrationConnectResult>(
           provider,
@@ -3110,6 +3201,21 @@ export class RegistryRuntime {
                 onExcessProperty: "error",
               },
             );
+            if (decoded.kind === "authorization_url" && decoded.hosted) {
+              throw new Error("Only the broker can start a hosted sign-in.");
+            }
+            if (
+              this.#hostedPluginAuth &&
+              (decoded.kind === "device_code" || decoded.kind === "authorization_url") &&
+              decoded.flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX)
+            ) {
+              throw new Error("Native provider returned a reserved hosted flow ID.");
+            }
+            if (hosted && decoded.kind === "authorization_url") {
+              throw new IntegrationProviderPublicError(
+                `${manifest.name} needs a plugin update for remote sign-in.`,
+              );
+            }
             if (
               (decoded.kind === "device_code" || decoded.kind === "authorization_url") &&
               !hasPollingLifecycle(provider)
@@ -3138,18 +3244,47 @@ export class RegistryRuntime {
         );
       }
     });
-    return operation.finally(revocation.finish);
+    return revocation ? operation.finally(revocation.finish) : operation;
+  }
+
+  invalidateSignIns(sessionId: string) {
+    this.#hostedPluginAuth?.invalidateSession(sessionId);
   }
 
   poll(
     id: string,
     flowId: string,
-    context?: IntegrationInvocationContext,
+    context?: SignInContext & {
+      readonly cancel?: boolean;
+      /** Recheck the socket session at grant admission, even before removal events arrive. */
+      readonly sessionActive?: (signal: AbortSignal) => Promise<boolean>;
+    },
   ): Promise<IntegrationPollResult> {
-    const revocation = this.#beginRevocation(id);
+    const caller = context?.caller;
+    const broker = this.#hostedPluginAuth;
+    const hosted = broker !== undefined && flowId.startsWith(HOSTED_PLUGIN_FLOW_PREFIX);
+    if (broker && !caller && !context?.localDesktop) {
+      return Promise.reject(operationError("invalid_input", "Missing sign-in session."));
+    }
+    if (hosted && (!caller || !broker?.owns(id, flowId, caller))) {
+      return Promise.reject(
+        operationError("invalid_input", "This sign-in is no longer active. Start again."),
+      );
+    }
+    if (context?.cancel) {
+      if (!hosted)
+        return Promise.reject(
+          operationError("invalid_input", "This flow cannot be cancelled here."),
+        );
+      broker?.invalidate(id);
+    }
+    if (!hosted && caller && broker && !broker.allowsNative(id)) {
+      return Promise.reject(operationError("invalid_input", "Invalid remote sign-in method."));
+    }
+    let revocation = hosted ? undefined : this.#beginRevocation(id);
     const operation = this.#serializeIntegration(id, async () => {
       await this.#ready;
-      await revocation.ready;
+      await revocation?.ready;
       const { manifest, provider } = this.#package(id);
       const installed = ownRecordValue(this.#state.installed, id);
       if (!installed) throw operationError("not_installed", `Integration ${id} is not installed.`);
@@ -3157,38 +3292,105 @@ export class RegistryRuntime {
       if (!installed.enabled) {
         throw operationError("disabled", `${manifest.name} is disabled.`);
       }
-      if (!hasPollingLifecycle(provider)) {
+      if (hosted && !context?.cancel && (!caller || !broker?.owns(id, flowId, caller))) {
+        throw operationError("invalid_input", "This sign-in is no longer active. Start again.");
+      }
+      if (!hasConnectionLifecycle(provider)) {
         throw operationError("operation_failed", `${manifest.name} does not support polling.`);
       }
       try {
-        const result = await this.#providerOperation<IntegrationProviderPollResultType>(
-          provider,
-          async (providerContext) =>
-            decodeProviderPollResult(await provider.poll(flowId, providerContext), {
-              onExcessProperty: "error",
-            }),
-          context ? { signal: context.signal } : {},
-        );
+        let result: IntegrationProviderPollResultType;
+        if (hosted && caller && broker && provider.completeHostedSignIn) {
+          const complete = provider.completeHostedSignIn.bind(provider);
+          result = await broker.poll(
+            id,
+            flowId,
+            caller,
+            selectedServiceEnvironmentId(manifest, installed),
+            async (grant, signal, admit) => {
+              revocation = this.#beginRevocation(id);
+              await revocation.ready;
+              await this.#providerOperation(
+                provider,
+                (lifecycle) =>
+                  complete(grant, {
+                    ...lifecycle,
+                    beginCommit: async () => {
+                      if (
+                        context?.sessionActive &&
+                        !(await context.sessionActive(lifecycle.signal))
+                      ) {
+                        this.invalidateSignIns(caller.sessionId);
+                        throw new Error("Sign-in session ended.");
+                      }
+                      const tail = await lifecycle.beginCommit();
+                      admit();
+                      return tail;
+                    },
+                  }).catch(() => {
+                    throw new Error("Hosted credential could not be saved.");
+                  }),
+                { signal },
+              );
+            },
+          );
+        } else {
+          if (hosted || !hasPollingLifecycle(provider)) {
+            throw new Error("Invalid sign-in method.");
+          }
+          result = await this.#providerOperation(
+            provider,
+            async (providerContext) =>
+              decodeProviderPollResult(await provider.poll(flowId, providerContext), {
+                onExcessProperty: "error",
+              }),
+            context ? { signal: context.signal } : {},
+          );
+        }
         if (result.state === "connected") {
           await this.#adoptProviderAuthorizedCapabilities(this.#package(id));
         }
-        return { ...result, integration: await this.#summarize(this.#package(id)) };
+        const integration = await this.#summarize(this.#package(id));
+        if (hosted && result.state === "connected" && integration.connectionState !== "connected") {
+          throw new Error("The plugin did not confirm the hosted sign-in.");
+        }
+        return { ...result, integration };
       } catch (error) {
-        await this.#refreshAfterFailedSignIn(id, provider);
+        const refresh = await this.#refreshAfterFailedSignIn(id, provider);
+        // A timed-out commit may settle later. Keep the old grant hidden without blocking the RPC.
+        if (hosted && revocation && refresh) {
+          void refresh.deferred.finally(revocation.finish);
+          revocation = undefined;
+        }
         throw operationError(
           "operation_failed",
-          providerPublicMessage(
-            error,
-            `${manifest.name} authorization status could not be checked. Try again.`,
-          ),
+          hosted
+            ? `Check ${manifest.name} in Plugins. Harness could not confirm whether sign-in finished.`
+            : providerPublicMessage(
+                error,
+                `${manifest.name} authorization status could not be checked. Try again.`,
+              ),
         );
       }
     });
-    return operation.finally(revocation.finish);
+    return operation.finally(() => revocation?.finish());
   }
 
-  disconnect(id: string, context?: IntegrationInvocationContext): Promise<IntegrationsListResult> {
+  async disconnect(
+    id: string,
+    context?: IntegrationInvocationContext,
+  ): Promise<IntegrationsListResult> {
+    const assertTarget = () =>
+      assertExpectedServiceEnvironment(
+        this.#package(id).manifest,
+        ownRecordValue(this.#state.installed, id),
+        context?.expectedServiceEnvironment,
+        "disconnect",
+      );
+    // A stale tab must not abort another environment's poll, including one queued ahead of us.
+    if (ownRecordValue(this.#state.installed, id)) assertTarget();
     const revocation = this.#beginRevocation(id);
+    this.#hostedPluginAuth?.invalidate(id);
     const operation = this.#serializeIntegration(id, async () => {
       await this.#ready;
       await revocation.ready;
@@ -3199,12 +3401,8 @@ export class RegistryRuntime {
       if (!hasConnectionLifecycle(provider)) {
         throw operationError("operation_failed", `${manifest.name} does not have a connection.`);
       }
-      assertExpectedServiceEnvironment(
-        manifest,
-        ownRecordValue(this.#state.installed, id),
-        context?.expectedServiceEnvironment,
-        "disconnect",
-      );
+      assertTarget();
+      this.#hostedPluginAuth?.invalidate(id);
       try {
         await this.#syncSkills({ integrationId: id, packageRoot: null, activeSkills: [] });
         await this.#providerOperation(
@@ -3230,7 +3428,9 @@ export class RegistryRuntime {
 
   remove(id: string): Promise<IntegrationsListResult> {
     const revocation = this.#beginRevocation(id);
+    this.#hostedPluginAuth?.invalidate(id);
     const operation = this.#serializeIntegration(id, async () => {
+      this.#hostedPluginAuth?.invalidate(id);
       await this.#ready;
       await revocation.ready;
       const integration = this.#package(id);
@@ -3319,7 +3519,8 @@ export class RegistryRuntime {
   close(): Promise<void> {
     if (!this.#closePromise) {
       this.#closing = true;
-      const closing = this.#closeRuntime();
+      this.#hostedPluginAuth?.cancelPending();
+      const closing = this.#closeRuntime().finally(() => this.#hostedPluginAuth?.close());
       this.#closePromise = closing;
       void closing.then(
         () => undefined,
@@ -3822,6 +4023,10 @@ export const startupLayer = Layer.effectDiscard(
     );
     const runFork = Effect.runForkWith(yield* Effect.context<never>());
     const hostEnvironment = yield* HostProcess.Environment;
+    const hostedPluginAuth = yield* Effect.acquireRelease(
+      configuredPluginAuth(hostEnvironment),
+      (broker) => Effect.sync(() => broker?.close()),
+    );
     const builtinIntegrations = yield* Effect.promise(() =>
       loadBuiltinIntegrations(secrets, {
         includeFixtures: hostEnvironment.TRITONAI_ENABLE_INTEGRATION_FIXTURES === "1",
@@ -3833,6 +4038,7 @@ export const startupLayer = Layer.effectDiscard(
         builtinIntegrations,
         skillMaterializer,
         {
+          hostedPluginAuth,
           onProviderFault: (fault) => {
             runFork(logProviderFault(fault));
           },

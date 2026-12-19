@@ -116,7 +116,9 @@ export const IntegrationDisconnectInput = Schema.Struct({
   /** The service environment the client showed; the server refuses if the selection changed. */
   serviceEnvironment: Schema.optional(IntegrationServiceEnvironmentId),
 });
+export const HOSTED_PLUGIN_FLOW_PREFIX = "hosted.";
 export const IntegrationPollInput = Schema.Struct({
+  cancel: Schema.optional(Schema.Literal(true)),
   id: TrimmedNonEmptyString,
   flowId: TrimmedNonEmptyString,
 });
@@ -144,6 +146,8 @@ const AuthorizationExpiresAt = IsoDateTime.check(
 
 export const IntegrationAuthorizationUrlConnectResult = Schema.Struct({
   kind: Schema.Literal("authorization_url"),
+  /** Only the Harness broker sets this. Native providers own their opaque flow IDs. */
+  hosted: Schema.optional(Schema.Literal(true)),
   flowId: TrimmedNonEmptyString,
   authorizationUrl: TrimmedNonEmptyString.check(
     Schema.isMaxLength(8_192),

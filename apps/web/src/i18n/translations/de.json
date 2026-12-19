@@ -9485,6 +9485,10 @@
   "9268a10862868fe5": "Vorschau der Panel-Animation erneut abspielen",
   "5e18f0df7636f315": "Clipboard API is unavailable while copying the device code.",
   "8c9399ee0458153d": "Failed to copy the device code to the clipboard.",
+  "75295f7becda3d86": "Der Abbruch konnte nicht bestätigt werden. Neuer Versuch…",
+  "cad31f48dba52439": "Der Abbruch konnte nicht bestätigt werden. Prüfe das verbundene Konto und die Zugriffsrechte, bevor du es erneut versuchst.",
+  "7f44357df6c48770": "Anmeldung wird abgebrochen…",
+  "0838429cb8f0c5f1": "Anmeldeseite öffnen",
   "1c16849175c9fdd3": "{signal} senden",
   "3e2c2cacab23110c": [
     {
@@ -12165,6 +12169,7 @@
   "14914b47296ba6b7": "Mehrere Hosts passen zu diesem SSH-Ziel. Wähle die Umgebung, um ihre Hosts zu bearbeiten.",
   "e3ec7b94218b8fe7": "Expo-Simulatoren",
   "608db1513cc8c165": "Bis zu {sessions, plural, one {{sessions} Sitzung} other {{sessions} Sitzungen}} gleichzeitig, jeweils beendet nach {maxMinutes} Min. oder {idleMinutes} Min. Leerlauf",
+  "a3a5d56639b08104": "Diese Anmeldung konnte nicht bestätigt werden. Prüfe das verbundene Konto und die Zugriffsrechte, bevor du es erneut versuchst.",
   "28a4cd11ce51865e": "Eigener API-Endpunkt",
   "49c009661b1e91d6": "Anbieterstatus wird geprüft",
   "9c52dc73cc75980f": "Warte darauf, dass der Server Installations- und Authentifizierungsdetails meldet.",

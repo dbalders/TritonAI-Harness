@@ -190,7 +190,7 @@ JSON escaping expands beyond the ceiling is deliberately replaced by the generic
 Connection results are discriminated by `kind`. The current contract and UI implement
 `kind: "device_code"`, with a verification URL, user code, expiry, and polling interval;
 `kind: "authorization_url"`, with a bounded HTTPS authorization URL, expiry, and polling interval
-for system-browser flows whose local provider owns callback completion; and
+for system-browser flows whose plugin or broker owns callback completion; and
 `kind: "api_key"`, with an opaque, length-bounded submission that goes directly to the provider's
 server-side commit boundary. Host contract level 2 also lets an API-key flow provide a bounded HTTPS
 setup URL and up to six bounded, plain-text setup steps. The client renders the URL as an explicit
@@ -244,6 +244,76 @@ that the user granted it. A declined optional grant does not create a persistent
 action-required state. Device-code/native-browser polling and API-key
 submission are keyed by plugin and flow ID and cannot overwrite another plugin's flow state;
 polling also honors provider retry delays and expiry.
+
+### Hosted sign-in (host contract level 4)
+
+A hosted backend can use a single registered HTTPS callback per provider even when the person
+opens Harness on a different computer. This is opt-in. Without broker configuration, or from the
+local desktop bootstrap session, the existing plugin connection methods run unchanged. No released
+plugin or managed catalog pin changes with the host contract.
+
+Use a separate Harness environment and secret store per owner. Connections belong to the
+environment and serve its clients, just as on desktop. Do not share that environment between
+independent users. A private supervisor sets `TRITONAI_PLUGIN_AUTH_BROKER_URL` to a canonical
+HTTPS origin and `TRITONAI_PLUGIN_AUTH_IDENTITY_FD` to an inherited pipe number. It writes one
+newline-terminated JSON object with `cert` and `key` (a short-lived client certificate and PEM key)
+and `nativePlugins` (IDs reviewed for device-code or API-key sign-in). Harness consumes the pipe
+once. Never put key material in launch arguments, inherited environment variables, composition or
+browser storage. Rotate the certificate by restarting the workload before expiry.
+
+For remote clients, a plugin that implements `completeHostedSignIn` always uses the broker.
+Listing it in `nativePlugins` does not override that choice or enable a fallback during an outage.
+The list permits native sign-in only for plugins without the hosted hook. A desktop client
+must wait for another session's active hosted sign-in to finish, be cancelled or expire.
+
+The broker must authenticate and authorize the workload on **every** backend request, mapping
+the certificate to its owner and deployment, verifying the environment and restricting plugins,
+service environments and capabilities to an explicit catalog. Reject revoked identities. A
+self-reported ID or knowledge of a request ID grants no authority. Keep test and production
+issuers, credentials and grant stores separate. The browser never supplies a redirect target,
+provider endpoint, scope list or workload identity.
+
+All backend requests are JSON POSTs under `/v1/plugin-auth/` with mutual TLS and no redirects.
+Request IDs, state, proofs and opaque grants are independent 32-byte random values encoded as
+unpadded base64url. The browser, provider and backend use separate proofs.
+
+1. `start` receives `requestId`, `state`, `environmentId`, `pluginId`, `serviceEnvironment` (or
+   null), `capabilities`, `codeChallengeMethod: "S256"`, `codeChallenge` and `browserChallenge`.
+   Echo the request ID and state with `expiresInSeconds` (1–600) and `intervalSeconds` (1–30).
+   Harness retains the verifier and binds the flow to the authenticated socket's subject,
+   session, Harness environment, plugin and service environment.
+2. Harness constructs the browser URL at `verify?requestId=…#…` on the configured origin.
+   Serve a no-store, no-referrer page with restrictive CSP, no framing or third-party scripts.
+   Remove the fragment from history and POST the proof before redirecting to sign-in. Verify
+   its SHA-256 digest once and bind it to a Secure, HttpOnly, SameSite=Lax browser cookie.
+   Authenticate the owner and require a CSRF-protected confirmation naming the destination,
+   plugin, environment and access. Use fresh provider state, PKCE where supported and a fixed,
+   registered callback. Verify the browser, state, issuer and tenant before exchanging the code.
+   Show a completion page. Never forward codes to the deployment or log proofs or tokens.
+3. `poll` and `cancel` receive `requestId`, `state` and `codeVerifier`. Validate S256 and the
+   original workload. Poll echoes the request ID and state with `pending: true` (202) or
+   a single-use delivery of `grant` (200). Cancel invalidates the request (204). Expire abandoned
+   requests and unclaimed grants. Serialize redemption and cancellation at the broker.
+4. The trusted plugin implements `completeHostedSignIn(grant, context)` alongside its desktop
+   lifecycle. Validate access and account identity, await `context.beginCommit()`, then store
+   the opaque grant through the plugin secret store under the selected service environment.
+   After admission the plugin owns cleanup, including uncertain writes. Report actual permissions
+   from `status`. Use `context.hostedCredentials.refresh(grant)` during setup and in the required
+   `prepare` hook. Use `revoke(grant)` on disconnect or replacement. Both send
+   `pluginId`, `serviceEnvironment` and `grant`. Refresh returns the matching grant,
+   `accessToken`, granted `scopes` and `expiresInSeconds` (200). A revoked grant (410) maps
+   to `invalid_grant`, a fresh consent requirement (409) to `interaction_required`, and outages
+   or workload authentication errors to `unavailable`. Revoke is idempotent (204). Bind grants to the
+   original owner, deployment, plugin and service environment. Serialize refresh and revocation.
+   Keep upstream refresh tokens and confidential client secrets at the broker.
+
+Enable hosted mode only after deploying the private broker, registering callbacks and shipping
+compatible packages. GitHub device flow and Kuali API-key setup can use the native list. Public
+plugins need no entry. Google Workspace needs a web client for its requested scopes. Microsoft
+needs a registered web redirect and tenant checks. Jira must complete the exchange before its
+loopback relay step. Lucid and n8n need approved service origins and matching registered callbacks
+for each supported service environment. Until then, an unsupported plugin reports that remote
+sign-in is unavailable.
 
 ## Lifecycle
 

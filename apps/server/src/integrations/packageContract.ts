@@ -11,6 +11,8 @@ interface IntegrationPackageContractProvider {
   readonly status?: unknown;
   readonly invoke?: unknown;
   readonly connect?: unknown;
+  readonly completeHostedSignIn?: unknown;
+  readonly prepare?: unknown;
   readonly poll?: unknown;
   readonly disconnect?: unknown;
 }
@@ -67,6 +69,15 @@ export function validateIntegrationPackageContract(
     const hasConnect = typeof provider.connect === "function";
     const hasPoll = typeof provider.poll === "function";
     const hasDisconnect = typeof provider.disconnect === "function";
+    if (
+      provider.completeHostedSignIn !== undefined &&
+      (typeof provider.completeHostedSignIn !== "function" ||
+        typeof provider.prepare !== "function" ||
+        !hasConnect ||
+        !hasDisconnect)
+    ) {
+      throw new Error(`Provider ${provider.id} needs a complete hosted sign-in lifecycle.`);
+    }
     if ((hasConnect || hasPoll || hasDisconnect) && (!hasConnect || !hasDisconnect)) {
       throw new Error(
         `Provider ${provider.id} must implement connect and disconnect together; polling is optional.`,
