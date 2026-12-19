@@ -617,16 +617,23 @@ export type ProviderAdapterV2ResumeTurnInput = Omit<
   "message" | "resume"
 > & {
   readonly messageId: MessageId;
+  readonly createdBy?: ProviderAdapterV2TurnMessage["createdBy"];
 };
 
 export function resumeTurnInput(
   input: ProviderAdapterV2ResumeTurnInput,
 ): ProviderAdapterV2TurnInput {
-  const { messageId, ...turn } = input;
+  const { messageId, createdBy, ...turn } = input;
   return {
     ...turn,
     resume: true,
-    message: { messageId, text: "", attachments: [], createdBy: "user", creationSource: "server" },
+    message: {
+      messageId,
+      text: "",
+      attachments: [],
+      createdBy: createdBy ?? "user",
+      creationSource: "server",
+    },
   };
 }
 

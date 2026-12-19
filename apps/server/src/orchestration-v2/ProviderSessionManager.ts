@@ -2790,7 +2790,9 @@ export const layerWithOptions = (
             : {
                 resumeTurn: (input: ProviderAdapter.ProviderAdapterV2ResumeTurnInput) =>
                   busyTurn(input, () =>
-                    (input.restartContinuationOfRunId === undefined && Option.isSome(chromeBrowser)
+                    (input.createdBy === "user" &&
+                    input.restartContinuationOfRunId === undefined &&
+                    Option.isSome(chromeBrowser)
                       ? chromeBrowser.value.clearUserStop(input.threadId)
                       : Effect.void
                     ).pipe(
