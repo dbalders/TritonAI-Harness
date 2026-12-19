@@ -1,9 +1,9 @@
+import { Image } from "expo-image";
 import { T } from "gt-react-native";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { ComponentProps, ReactNode } from "react";
 import { View } from "react-native";
 
-import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ConnectionEnvironmentRow } from "./ConnectionEnvironmentRow";
 
@@ -30,14 +30,13 @@ export function LocalEnvironmentList({
         collapsable={false}
         className="items-center gap-3 rounded-[24px] bg-grouped-card px-6 py-8"
       >
-        <View className="h-12 w-12 items-center justify-center rounded-[16px] bg-subtle">
-          <SymbolView
-            name="point.3.connected.trianglepath.dotted"
-            size={20}
-            tintColorClassName="accent-icon-muted"
-            type="monochrome"
-          />
-        </View>
+        <Image
+          source={require("../../../assets/triton-ready.png")}
+          accessible={false}
+          accessibilityIgnoresInvertColors
+          contentFit="contain"
+          style={{ width: 104, height: 104 }}
+        />
         <Text className="text-center text-sm leading-normal text-foreground-muted">
           <T>No environments connected yet.</T>
           {"\n"}
