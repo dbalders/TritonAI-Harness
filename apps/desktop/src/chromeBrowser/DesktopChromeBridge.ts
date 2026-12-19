@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
@@ -834,6 +835,85 @@ function resolveChromeExtensionDirectory(
       );
 }
 
+function resolveStableChromeExtensionDirectory(
+  environment: Pick<DesktopEnvironment.DesktopEnvironment["Service"], "stateDir" | "path">,
+): string {
+  return environment.path.join(environment.stateDir, "chrome-extension");
+}
+
+async function isRegularFile(filePath: string): Promise<boolean> {
+  try {
+    const stat = await NodeFSP.stat(filePath);
+    return stat.isFile();
+  } catch {
+    return false;
+  }
+}
+
+async function syncDirectoryContents(sourceDir: string, targetDir: string): Promise<void> {
+  await NodeFSP.mkdir(targetDir, { recursive: true });
+  const sourceEntries = await NodeFSP.readdir(sourceDir, { withFileTypes: true });
+  const expectedNames = new Set<string>();
+
+  for (const entry of sourceEntries) {
+    if (entry.isSymbolicLink()) continue;
+    expectedNames.add(entry.name);
+    const sourcePath = NodePath.join(sourceDir, entry.name);
+    const targetPath = NodePath.join(targetDir, entry.name);
+    if (entry.isDirectory()) {
+      await syncDirectoryContents(sourcePath, targetPath);
+      continue;
+    }
+    if (!entry.isFile()) continue;
+    const sourceBytes = await NodeFSP.readFile(sourcePath);
+    const existingBytes = await NodeFSP.readFile(targetPath).catch(() => null);
+    if (existingBytes !== null && existingBytes.equals(sourceBytes)) {
+      continue;
+    }
+    const temporary = NodePath.join(targetDir, `.tmp-${NodeCrypto.randomUUID()}`);
+    try {
+      const handle = await NodeFSP.open(temporary, "wx", 0o644);
+      try {
+        await handle.writeFile(sourceBytes);
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
+      await NodeFSP.rename(temporary, targetPath);
+    } finally {
+      await NodeFSP.unlink(temporary).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") throw error;
+      });
+    }
+  }
+
+  const targetEntries = await NodeFSP.readdir(targetDir, { withFileTypes: true });
+  for (const entry of targetEntries) {
+    if (expectedNames.has(entry.name) || entry.name.startsWith(".tmp-")) continue;
+    await NodeFSP.rm(NodePath.join(targetDir, entry.name), { recursive: true, force: true });
+  }
+}
+
+async function syncStableChromeExtensionDirectory(
+  sourceDir: string,
+  targetDir: string,
+): Promise<string | null> {
+  if (!(await isRegularFile(NodePath.join(sourceDir, "manifest.json")))) {
+    return null;
+  }
+  try {
+    await syncDirectoryContents(sourceDir, targetDir);
+    if (await isRegularFile(NodePath.join(targetDir, "manifest.json"))) {
+      return targetDir;
+    }
+  } catch {
+    if (await isRegularFile(NodePath.join(targetDir, "manifest.json"))) {
+      return targetDir;
+    }
+  }
+  return sourceDir;
+}
+
 export function resolveChromeBridgeRuntimeFile(
   environment: Pick<DesktopEnvironment.DesktopEnvironment["Service"], "baseDir" | "path">,
 ): string {
@@ -864,29 +944,50 @@ export class DesktopChromeBridge extends Context.Service<
   }
 >()("@t3tools/desktop/chromeBrowser/DesktopChromeBridge") {}
 
+const isDesktopChromeBridgeError = Schema.is(DesktopChromeBridgeError);
+
 const make = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
   const runningRef = yield* Ref.make<RunningChromeBridge | undefined>(undefined);
   const lastErrorRef = yield* Ref.make<string | null>(null);
+  const syncedExtensionPathRef = yield* Ref.make<string | null | undefined>(undefined);
+  const lifecycleSemaphore = yield* Semaphore.make(1);
+  const extensionSyncSemaphore = yield* Semaphore.make(1);
   const persistedFile = environment.path.join(
     environment.stateDir,
     CONNECTION_DIRNAME,
     CONNECTION_FILENAME,
   );
   const runtimeBridgeFilePath = resolveChromeBridgeRuntimeFile(environment);
-  const extensionDirectory = resolveChromeExtensionDirectory(environment);
+  const bundledExtensionDirectory = resolveChromeExtensionDirectory(environment);
+  const stableExtensionDirectory = resolveStableChromeExtensionDirectory(environment);
 
-  const checkExtensionAvailable = Effect.tryPromise({
-    try: async () => {
-      const manifestPath = NodePath.join(extensionDirectory, "manifest.json");
-      const stat = await NodeFSP.stat(manifestPath);
-      return stat.isFile();
-    },
-    catch: () => false,
-  }).pipe(Effect.orElseSucceed(() => false));
-
-  const getExtensionPath = checkExtensionAvailable.pipe(
-    Effect.map((available) => (available ? extensionDirectory : null)),
+  const getExtensionPath = extensionSyncSemaphore.withPermits(1)(
+    Effect.gen(function* () {
+      if (!environment.isPackaged) {
+        const available = yield* Effect.tryPromise({
+          try: () => isRegularFile(NodePath.join(bundledExtensionDirectory, "manifest.json")),
+          catch: () => false,
+        }).pipe(Effect.orElseSucceed(() => false));
+        return available ? bundledExtensionDirectory : null;
+      }
+      const cached = yield* Ref.get(syncedExtensionPathRef);
+      if (cached !== undefined) {
+        if (cached === null) return null;
+        const stillExists = yield* Effect.tryPromise({
+          try: () => isRegularFile(NodePath.join(cached, "manifest.json")),
+          catch: () => false,
+        }).pipe(Effect.orElseSucceed(() => false));
+        if (stillExists) return cached;
+      }
+      const resolved = yield* Effect.tryPromise({
+        try: () =>
+          syncStableChromeExtensionDirectory(bundledExtensionDirectory, stableExtensionDirectory),
+        catch: () => null,
+      }).pipe(Effect.orElseSucceed(() => null));
+      yield* Ref.set(syncedExtensionPathRef, resolved);
+      return resolved;
+    }),
   );
 
   const removeRuntimePointer = Effect.tryPromise({
@@ -897,68 +998,101 @@ const make = Effect.gen(function* () {
     catch: () => undefined,
   }).pipe(Effect.ignore);
 
-  const stop = Effect.gen(function* () {
-    const existing = yield* Ref.getAndSet(runningRef, undefined);
-    yield* removeRuntimePointer;
-    if (existing !== undefined) {
-      yield* Effect.tryPromise({
-        try: () => existing.close(),
-        catch: (cause) => new DesktopChromeBridgeError({ operation: "stop", cause }),
-      });
-    }
-    yield* Ref.set(lastErrorRef, null);
-  }).pipe(Effect.withSpan("desktop.chromeBrowser.stop"));
-
-  const start = Effect.gen(function* () {
-    const existing = yield* Ref.get(runningRef);
-    if (existing !== undefined) return;
-    const bridge = yield* Effect.tryPromise({
-      try: async () => {
-        const previous = await readPrivateJsonFile(persistedFile, environment.platform);
-        const started = await startChromeBridgeServer({
-          port: previous?.port ?? DEFAULT_CHROME_BRIDGE_PORT,
-          ...(previous?.token !== undefined ? { token: previous.token } : {}),
-          fallbackToEphemeralPort: true,
-        });
-        try {
-          await writePrivateJsonFile(
-            persistedFile,
-            {
-              port: started.port,
-              token: started.token,
-            },
-            environment.platform,
-          );
-          await writePrivateJsonFile(
-            runtimeBridgeFilePath,
-            {
-              port: started.port,
-              token: started.token,
-            },
-            environment.platform,
-          );
-        } catch (writeError) {
-          await started.close().catch(() => undefined);
-          throw writeError;
+  const stop = lifecycleSemaphore
+    .withPermits(1)(
+      Effect.gen(function* () {
+        const existing = yield* Ref.getAndSet(runningRef, undefined);
+        yield* removeRuntimePointer;
+        if (existing !== undefined) {
+          yield* Effect.tryPromise({
+            try: () => existing.close(),
+            catch: (cause) => new DesktopChromeBridgeError({ operation: "stop", cause }),
+          });
         }
-        return started;
-      },
-      catch: (cause) => new DesktopChromeBridgeError({ operation: "start", cause }),
-    }).pipe(
-      Effect.tapError((error) =>
-        removeRuntimePointer.pipe(
-          Effect.andThen(
-            Ref.set(
-              lastErrorRef,
-              error.cause instanceof Error ? error.cause.message : "Could not start Chrome bridge.",
+        yield* Ref.set(lastErrorRef, null);
+      }),
+    )
+    .pipe(Effect.withSpan("desktop.chromeBrowser.stop"));
+
+  const start = lifecycleSemaphore
+    .withPermits(1)(
+      Effect.uninterruptibleMask((restore) =>
+        Effect.gen(function* () {
+          const existing = yield* Ref.get(runningRef);
+          if (existing !== undefined) return;
+          const started = yield* restore(
+            Effect.tryPromise({
+              try: async () => {
+                const previous = await readPrivateJsonFile(persistedFile, environment.platform);
+                return startChromeBridgeServer({
+                  port: previous?.port ?? DEFAULT_CHROME_BRIDGE_PORT,
+                  ...(previous?.token !== undefined ? { token: previous.token } : {}),
+                  fallbackToEphemeralPort: true,
+                });
+              },
+              catch: (cause) => new DesktopChromeBridgeError({ operation: "start", cause }),
+            }),
+          ).pipe(
+            Effect.tapError((error) =>
+              removeRuntimePointer.pipe(
+                Effect.andThen(
+                  Ref.set(
+                    lastErrorRef,
+                    error.cause instanceof Error
+                      ? error.cause.message
+                      : "Could not start Chrome bridge.",
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
-      ),
-    );
-    yield* Ref.set(runningRef, bridge);
-    yield* Ref.set(lastErrorRef, null);
-  }).pipe(Effect.withSpan("desktop.chromeBrowser.start"));
+          );
+          yield* restore(
+            Effect.tryPromise({
+              try: async () => {
+                await writePrivateJsonFile(
+                  persistedFile,
+                  {
+                    port: started.port,
+                    token: started.token,
+                  },
+                  environment.platform,
+                );
+                await writePrivateJsonFile(
+                  runtimeBridgeFilePath,
+                  {
+                    port: started.port,
+                    token: started.token,
+                  },
+                  environment.platform,
+                );
+              },
+              catch: (cause) => new DesktopChromeBridgeError({ operation: "start", cause }),
+            }),
+          ).pipe(
+            Effect.onExit((exit) => {
+              if (exit._tag === "Success") return Effect.void;
+              const failReason = exit.cause.reasons.find(
+                (reason) => reason._tag === "Fail" && isDesktopChromeBridgeError(reason.error),
+              );
+              const message =
+                failReason &&
+                failReason._tag === "Fail" &&
+                isDesktopChromeBridgeError(failReason.error) &&
+                failReason.error.cause instanceof Error
+                  ? failReason.error.cause.message
+                  : "Could not start Chrome bridge.";
+              return Effect.promise(() => started.close().catch(() => undefined)).pipe(
+                Effect.andThen(removeRuntimePointer),
+                Effect.andThen(Ref.set(lastErrorRef, message)),
+              );
+            }),
+          );
+          yield* Ref.set(runningRef, started);
+          yield* Ref.set(lastErrorRef, null);
+        }),
+      ).pipe(Effect.tap(() => getExtensionPath.pipe(Effect.ignore))),
+    )
+    .pipe(Effect.withSpan("desktop.chromeBrowser.start"));
 
   yield* Effect.addFinalizer(() => stop.pipe(Effect.ignore));
 
@@ -1084,54 +1218,69 @@ const make = Effect.gen(function* () {
         message: `Bridge is listening on port ${bridge.port}, waiting for the TritonAI Browser Chrome extension to connect.`,
       } satisfies DesktopChromeBrowserTestResult;
     }
-    const now = yield* Clock.currentTimeMillis;
-    return yield* Effect.tryPromise({
-      try: async (): Promise<DesktopChromeBrowserTestResult> => {
-        const probeSessionId = `harness-probe-${NodeCrypto.randomUUID().slice(0, 8)}`;
-        try {
-          await bridge.execute({
+    const probeSessionId = `harness-probe-${NodeCrypto.randomUUID().slice(0, 8)}`;
+    const runProbe = Effect.gen(function* () {
+      const startNow = yield* Clock.currentTimeMillis;
+      yield* Effect.tryPromise({
+        try: () =>
+          bridge.execute({
             sessionId: probeSessionId,
             operation: "session.start",
             args: { name: "Connection test" },
-            deadlineMs: now + 5_000,
-          });
-          try {
-            const tabs = await bridge.execute({
+            deadlineMs: startNow + 5_000,
+          }),
+        catch: (cause) => new DesktopChromeBridgeError({ operation: "command", cause }),
+      });
+      return yield* Effect.gen(function* () {
+        const listNow = yield* Clock.currentTimeMillis;
+        const tabs = yield* Effect.tryPromise({
+          try: () =>
+            bridge.execute({
               sessionId: probeSessionId,
               operation: "tabs.list",
               args: { limit: 1 },
-              deadlineMs: now + 5_000,
-            });
-            const total = isRecord(tabs) && typeof tabs.total === "number" ? tabs.total : 0;
-            return {
-              ok: true,
-              connected: true,
-              browser: status.browser ?? "Chrome",
-              tabCount: total,
-              message: `Connected to ${status.browser ?? "Chrome"} (${total} open ${total === 1 ? "tab" : "tabs"}). Ready for background browser tasks.`,
-            };
-          } finally {
-            await bridge
-              .execute({
-                sessionId: probeSessionId,
-                operation: "session.end",
-                args: {},
-                deadlineMs: now + 8_000,
-              })
-              .catch(() => undefined);
-          }
-        } catch (cause) {
-          return {
-            ok: false,
-            connected: true,
-            browser: status.browser,
-            tabCount: null,
-            message: cause instanceof Error ? cause.message : "Chrome connection test failed.",
-          };
-        }
-      },
-      catch: (cause) => new DesktopChromeBridgeError({ operation: "command", cause }),
+              deadlineMs: listNow + 5_000,
+            }),
+          catch: (cause) => new DesktopChromeBridgeError({ operation: "command", cause }),
+        });
+        const total = isRecord(tabs) && typeof tabs.total === "number" ? tabs.total : 0;
+        return {
+          ok: true,
+          connected: true,
+          browser: status.browser ?? "Chrome",
+          tabCount: total,
+          message: `Connected to ${status.browser ?? "Chrome"} (${total} open ${total === 1 ? "tab" : "tabs"}). Ready for background browser tasks.`,
+        } satisfies DesktopChromeBrowserTestResult;
+      }).pipe(
+        Effect.ensuring(
+          Effect.gen(function* () {
+            const endNow = yield* Clock.currentTimeMillis;
+            yield* Effect.tryPromise({
+              try: () =>
+                bridge.execute({
+                  sessionId: probeSessionId,
+                  operation: "session.end",
+                  args: {},
+                  deadlineMs: endNow + 5_000,
+                }),
+              catch: (cause) => new DesktopChromeBridgeError({ operation: "command", cause }),
+            }).pipe(Effect.ignore);
+          }),
+        ),
+      );
     });
+    return yield* runProbe.pipe(
+      Effect.catch((error) =>
+        Effect.succeed({
+          ok: false,
+          connected: true,
+          browser: status.browser,
+          tabCount: null,
+          message:
+            error.cause instanceof Error ? error.cause.message : "Chrome connection test failed.",
+        } satisfies DesktopChromeBrowserTestResult),
+      ),
+    );
   }).pipe(Effect.withSpan("desktop.chromeBrowser.testConnection"));
 
   return DesktopChromeBridge.of({

@@ -1,8 +1,21 @@
 // @effect-diagnostics nodeBuiltinImport:off -- Loopback HTTP test helper for Chrome bridge.
+import * as NodePathService from "@effect/platform-node/NodePath";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { assert, describe, expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as NodeFSP from "node:fs/promises";
 import * as NodeHttp from "node:http";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
 import { WebSocket } from "ws";
-import { CHROME_BRIDGE_PROTOCOL_VERSION, startChromeBridgeServer } from "./DesktopChromeBridge.ts";
+import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
+import {
+  CHROME_BRIDGE_PROTOCOL_VERSION,
+  DesktopChromeBridge,
+  layer as desktopChromeBridgeLayer,
+  startChromeBridgeServer,
+} from "./DesktopChromeBridge.ts";
 
 const EXTENSION_ORIGIN = "chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 
@@ -178,4 +191,102 @@ describe("DesktopChromeBridge", () => {
       await bridge.close();
     }
   });
+
+  it.effect(
+    "serializes concurrent starts and mirrors packaged extension files into a stable stateDir path",
+    () =>
+      Effect.gen(function* () {
+        const tempRoot = yield* Effect.promise(() =>
+          NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "t3-chrome-bridge-layer-")),
+        );
+        const resourcesDir = NodePath.join(tempRoot, "ephemeral-mount");
+        const bundledExtDir = NodePath.join(resourcesDir, "chrome-extension");
+        const baseDir = NodePath.join(tempRoot, "base");
+        const stateDir = NodePath.join(tempRoot, "state");
+
+        try {
+          yield* Effect.promise(async () => {
+            await NodeFSP.mkdir(NodePath.join(bundledExtDir, "icons"), { recursive: true });
+            await NodeFSP.writeFile(
+              NodePath.join(bundledExtDir, "manifest.json"),
+              JSON.stringify({ manifest_version: 3, name: "TritonAI Browser", version: "1.0.0" }),
+              "utf8",
+            );
+            await NodeFSP.writeFile(
+              NodePath.join(bundledExtDir, "icons", "icon.txt"),
+              "icon-bytes",
+              "utf8",
+            );
+            // Pre-populate a stale file inside stateDir/chrome-extension to ensure sync prunes it.
+            await NodeFSP.mkdir(NodePath.join(stateDir, "chrome-extension"), { recursive: true });
+            await NodeFSP.writeFile(
+              NodePath.join(stateDir, "chrome-extension", "obsolete.js"),
+              "stale",
+              "utf8",
+            );
+          });
+
+          const envLayer = Layer.succeed(DesktopEnvironment.DesktopEnvironment, {
+            path: yield* Effect.provide(
+              Effect.gen(function* () {
+                return yield* (yield* Effect.promise(() => import("effect/Path"))).Path;
+              }),
+              NodePathService.layer,
+            ),
+            platform: yield* HostProcess.Platform,
+            isPackaged: true,
+            resourcesPath: resourcesDir,
+            appRoot: tempRoot,
+            baseDir,
+            stateDir,
+          } as unknown as DesktopEnvironment.DesktopEnvironment["Service"]);
+
+          const bridgeLayer = desktopChromeBridgeLayer.pipe(Layer.provide(envLayer));
+
+          yield* Effect.scoped(
+            Effect.gen(function* () {
+              const bridge = yield* DesktopChromeBridge;
+
+              // Trigger concurrent starts; only one server may bind and be retained.
+              yield* Effect.all([bridge.start, bridge.start, bridge.start], {
+                concurrency: "unbounded",
+              });
+
+              const state = yield* bridge.getState(true);
+              assert.isTrue(state.running);
+              assert.isNotNull(state.port);
+              assert.equal(state.extensionPath, NodePath.join(stateDir, "chrome-extension"));
+
+              // Stale files were pruned and bundled files were mirrored into stateDir.
+              const obsoleteExists = yield* Effect.promise(() =>
+                NodeFSP.stat(NodePath.join(stateDir, "chrome-extension", "obsolete.js"))
+                  .then(() => true)
+                  .catch(() => false),
+              );
+              assert.isFalse(obsoleteExists);
+
+              // Simulate an AppImage mount disappearing; the stable stateDir copy remains valid.
+              yield* Effect.promise(() =>
+                NodeFSP.rm(resourcesDir, { recursive: true, force: true }),
+              );
+              const extensionPathAfterUnmount = yield* bridge.getExtensionPath;
+              assert.equal(extensionPathAfterUnmount, NodePath.join(stateDir, "chrome-extension"));
+
+              const stableManifestExists = yield* Effect.promise(() =>
+                NodeFSP.stat(NodePath.join(stateDir, "chrome-extension", "manifest.json"))
+                  .then((stat) => stat.isFile())
+                  .catch(() => false),
+              );
+              assert.isTrue(stableManifestExists);
+
+              yield* bridge.stop;
+              const stoppedState = yield* bridge.getState(false);
+              assert.isFalse(stoppedState.running);
+            }).pipe(Effect.provide(bridgeLayer)),
+          );
+        } finally {
+          yield* Effect.promise(() => NodeFSP.rm(tempRoot, { recursive: true, force: true }));
+        }
+      }),
+  );
 });
