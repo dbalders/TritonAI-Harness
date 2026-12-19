@@ -36,6 +36,37 @@ const T3_CODE_BROWSER_TOOL_INSTRUCTIONS = `
 When browser work was asked, \`preview_*\` is the browser you share with the user: \`preview_status\` first, then \`preview_open\` if no tab can be automated. Prefer snapshot locators over coordinates. Switch browsers only if the tools are absent or \`preview_open\` says unsupported, the user asks, or two preview calls fail on one step. Then quote the error and switch.
 `;
 
+const T3_CODE_CHROME_TOOLS = [
+  "chrome_status",
+  "chrome_tabs",
+  "chrome_open",
+  "chrome_use",
+  "chrome_navigate",
+  "chrome_snapshot",
+  "chrome_read",
+  "chrome_act",
+  "chrome_wait",
+  "chrome_screenshot",
+  "chrome_show",
+  "chrome_finish",
+];
+
+const chromeBrowserToolInstructions = (loadTools: string) => `## Chrome background browser
+
+\`chrome_*\` connects to the user's signed-in Chrome so you can run web tasks quietly in background tabs without hijacking their active tab, window focus, or mouse.${loadTools}
+- **First stop for web work:** Use \`chrome_*\` first for interactive websites, signed-in accounts, existing Chrome tabs, and multi-tab background tasks. Start with \`chrome_status\` or \`chrome_open\` (defaults to \`background: true\` in a collapsed task group) or \`chrome_tabs\` + \`chrome_use\`. Independent background tabs can run concurrently.
+- **Stay out of the user's way:** Keep work in background tabs; call \`chrome_show\` only to show a finished deliverable, hand off for login/MFA, or when the user asks to see it. Prefer \`chrome_snapshot\` and \`chrome_read\` with refs/locators before \`chrome_screenshot\`.
+- **Site approvals:** If a tool returns \`SITE_ACCESS_REQUIRED\`, keep the task alive (do not call \`chrome_finish\`), ask the user to click Allow in the TritonAI Browser Chrome extension popup, and retry once approved.
+- **Cleanup:** Always call \`chrome_finish\` when done (pass \`keepTabs\` for deliverables/handoffs); temporary scratch tabs auto-close and existing user tabs stay open.
+- **Other tools:** Use \`preview_*\` for local dev servers (\`localhost\`), UI previews/annotations/recordings, or if Chrome is disconnected. Keep simple public read-only lookups on web search/fetch when no browser interaction is needed. Reserve Computer Use for native desktop apps, explicit \`/computer-use\` requests, or OS-level fallbacks browser tools cannot reach.`;
+
+export const T3_CODE_CHROME_BROWSER_TOOL_INSTRUCTIONS = chromeBrowserToolInstructions("");
+
+export const T3_CODE_CHROME_BROWSER_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH =
+  chromeBrowserToolInstructions(
+    ` Load them with ToolSearch \`select:${T3_CODE_CHROME_TOOLS.map((tool) => `mcp__t3-code__${tool}`).join(",")}\`.`,
+  );
+
 const T3_CODE_DEVICE_TOOLS = ["device_list", "device_open", "device_screenshot", "device_close"];
 
 const deviceToolInstructions = (loadTools: string) => `## T3 Code devices
@@ -71,6 +102,7 @@ export interface T3AcpInstructionState {
   readonly interactionMode: ProviderInteractionMode;
   readonly hasT3Mcp: boolean;
   readonly hasDeviceTools: boolean;
+  readonly hasChromeTools?: boolean;
 }
 
 /** ACP lacks system/developer fields; inject context on first prompt and tool/mode changes. */
@@ -84,7 +116,8 @@ export function t3AcpPromptWithInstructions(input: {
   if (
     input.previousState?.interactionMode === input.state.interactionMode &&
     input.previousState.hasT3Mcp === input.state.hasT3Mcp &&
-    input.previousState.hasDeviceTools === input.state.hasDeviceTools
+    input.previousState.hasDeviceTools === input.state.hasDeviceTools &&
+    (input.previousState.hasChromeTools === true) === (input.state.hasChromeTools === true)
   ) {
     return input.prompt;
   }
@@ -94,6 +127,9 @@ export function t3AcpPromptWithInstructions(input: {
       : T3_CODE_ACP_DEFAULT_MODE_INSTRUCTIONS,
     ...(input.state.hasT3Mcp
       ? [
+          ...(input.state.hasChromeTools === true
+            ? [T3_CODE_CHROME_BROWSER_TOOL_INSTRUCTIONS]
+            : []),
           T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim(),
           ...(input.state.hasDeviceTools ? [T3_CODE_DEVICE_TOOL_INSTRUCTIONS] : []),
           T3_CODE_ORCHESTRATION_INSTRUCTIONS.trim(),

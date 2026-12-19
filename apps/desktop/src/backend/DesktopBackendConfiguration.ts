@@ -38,6 +38,7 @@ import * as DesktopBackendManager from "./DesktopBackendManager.ts";
 import * as DesktopSecretStoreKey from "./DesktopSecretStoreKey.ts";
 import * as DesktopCliShim from "../app/DesktopCliShim.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
+import { resolveChromeBridgeRuntimeFile } from "../chromeBrowser/DesktopChromeBridge.ts";
 import * as DesktopComputerUse from "../computerUse/DesktopComputerUse.ts";
 import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import * as ElectronSafeStorage from "../electron/ElectronSafeStorage.ts";
@@ -851,6 +852,7 @@ const resolvePrimaryStartConfig = Effect.fn("desktop.backendConfiguration.resolv
       }),
       ...(computerUseMcp === undefined ? {} : { computerUseMcp }),
       ...(computerUseState === undefined ? {} : { computerUseState }),
+      chromeBrowserBridgeFile: resolveChromeBridgeRuntimeFile(environment),
       ...buildObservabilityFragment(input.observabilitySettings),
     };
 

@@ -1,3 +1,4 @@
+import * as DesktopChromeBridge from "../chromeBrowser/DesktopChromeBridge.ts";
 import * as DesktopComputerUse from "../computerUse/DesktopComputerUse.ts";
 import * as DesktopSkillRecording from "../skillRecording/DesktopSkillRecording.ts";
 import * as InstallerUpdates from "../updates/InstallerUpdates.ts";
@@ -98,6 +99,16 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
     const runApp = DesktopApp.program
       .pipe(
         Effect.provide(NodeCrypto.layer),
+        Effect.provideService(DesktopChromeBridge.DesktopChromeBridge, {
+          start: Effect.die("unexpected chrome-browser startup"),
+          stop: Effect.void,
+          runtimeBridgeFilePath: "/isolated/userdata/runtime/chrome-browser-bridge.json",
+          getExtensionPath: Effect.succeed(null),
+          getState: () => Effect.die("unexpected chrome-browser state"),
+          getPairingDetails: Effect.succeed(null),
+          stopAllTasks: () => Effect.die("unexpected chrome-browser stop"),
+          testConnection: Effect.die("unexpected chrome-browser test"),
+        } as DesktopChromeBridge.DesktopChromeBridge["Service"]),
         Effect.provideService(DesktopComputerUse.DesktopComputerUse, {
           acquire: Effect.die("unexpected computer-use startup"),
           getState: () => Effect.die("unexpected computer-use state"),

@@ -1,3 +1,4 @@
+import * as ChromeBrowserService from "../chromeBrowser/ChromeBrowserService.ts";
 import * as WorktreeBranchSync from "./WorktreeBranchSync.ts";
 import * as GuestShareService from "../guest/GuestShareService.ts";
 import * as UsageLimitRecoveryWorker from "./UsageLimitRecoveryWorker.ts";
@@ -321,6 +322,8 @@ const layerThreadLaunchProvided = ThreadLaunchService.layer.pipe(
     ).pipe(Layer.provideMerge(layerProjectService)),
   ),
 );
+const layerChromeBrowser = ChromeBrowserService.layer;
+
 const layerProjectBriefProvided = ProjectBriefService.layer.pipe(
   Layer.provide(
     ProjectBriefRuntime.layer.pipe(
@@ -479,7 +482,12 @@ export const layerProduction = Layer.mergeAll(
   layerAgentSessionImporterProvided,
   EffectOutbox.layerPruneWorker.pipe(Layer.provide(EffectOutbox.layer)),
 ).pipe(
-  Layer.provide(ResourceCleanupService.layer.pipe(Layer.provide(layerScheduledTaskProvided))),
+  Layer.provide(
+    ResourceCleanupService.layer.pipe(
+      Layer.provide(Layer.merge(layerScheduledTaskProvided, layerChromeBrowser)),
+    ),
+  ),
+  Layer.provideMerge(layerChromeBrowser),
   Layer.provideMerge(layerProjectService),
   Layer.provide(Scheduler.layer),
   Layer.provideMerge(layerEventInfrastructure),

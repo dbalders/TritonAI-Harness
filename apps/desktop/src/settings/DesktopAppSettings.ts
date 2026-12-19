@@ -28,6 +28,7 @@ import { desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import { isValidDistroName } from "../wsl/wslPathParsing.ts";
 
 export interface DesktopSettings {
+  readonly chromeBrowserEnabled: boolean;
   readonly computerUseEnabled: boolean;
   readonly localEnvironmentEnabled: boolean;
   readonly linuxPasswordStore: LinuxPasswordStorePreference;
@@ -70,6 +71,7 @@ export const DEFAULT_MAIN_WINDOW_SIZE = {
 } as const;
 
 export const DEFAULT_DESKTOP_SETTINGS: DesktopSettings = {
+  chromeBrowserEnabled: false,
   computerUseEnabled: false,
   localEnvironmentEnabled: true,
   linuxPasswordStore: DEFAULT_LINUX_PASSWORD_STORE,
@@ -98,6 +100,7 @@ const optionalReadableKey = <S extends Schema.Top>(schema: S) =>
   Schema.optionalKey(schema.pipe(Schema.catchDecoding(() => Effect.succeedNone)));
 
 const DesktopSettingsDocument = Schema.Struct({
+  chromeBrowserEnabled: optionalReadableKey(Schema.Boolean),
   computerUseEnabled: optionalReadableKey(Schema.Boolean),
   localEnvironmentEnabled: optionalReadableKey(Schema.Boolean),
   linuxPasswordStore: optionalReadableKey(Schema.Unknown),
@@ -162,6 +165,9 @@ export class DesktopAppSettings extends Context.Service<
     readonly setMainWindowBounds: (
       bounds: DesktopWindowBounds,
       isMaximized: boolean,
+    ) => Effect.Effect<DesktopSettingsChange, DesktopSettingsWriteError>;
+    readonly setChromeBrowserEnabled: (
+      enabled: boolean,
     ) => Effect.Effect<DesktopSettingsChange, DesktopSettingsWriteError>;
     readonly setComputerUseEnabled: (
       enabled: boolean,
@@ -231,6 +237,7 @@ function normalizeDesktopSettingsDocument(
     (parsed.wslBackendEnabled === undefined && parsed.wslMode === "wsl");
 
   return {
+    chromeBrowserEnabled: parsed.chromeBrowserEnabled === true,
     computerUseEnabled: parsed.computerUseEnabled === true,
     localEnvironmentEnabled: parsed.localEnvironmentEnabled !== false,
     linuxPasswordStore: normalizeLinuxPasswordStorePreference(parsed.linuxPasswordStore),
@@ -256,6 +263,9 @@ function toDesktopSettingsDocument(
 ): DesktopSettingsDocument {
   const document: Mutable<DesktopSettingsDocument> = {};
 
+  if (settings.chromeBrowserEnabled !== defaults.chromeBrowserEnabled) {
+    document.chromeBrowserEnabled = settings.chromeBrowserEnabled;
+  }
   if (settings.computerUseEnabled !== defaults.computerUseEnabled) {
     document.computerUseEnabled = settings.computerUseEnabled;
   }
@@ -309,6 +319,15 @@ function setServerExposureMode(
     : {
         ...settings,
         serverExposureMode: requestedMode,
+      };
+}
+
+function setChromeBrowserEnabled(settings: DesktopSettings, enabled: boolean): DesktopSettings {
+  return settings.chromeBrowserEnabled === enabled
+    ? settings
+    : {
+        ...settings,
+        chromeBrowserEnabled: enabled,
       };
 }
 
@@ -568,6 +587,11 @@ export const make = Effect.gen(function* () {
       );
       return yield* SynchronizedRef.setAndGet(settingsRef, settings);
     }).pipe(Effect.withSpan("desktop.settings.load")),
+    setChromeBrowserEnabled: Effect.fn("DesktopAppSettings.setChromeBrowserEnabled")((enabled) =>
+      persist((settings) => setChromeBrowserEnabled(settings, enabled)).pipe(
+        Effect.withSpan("desktop.settings.setChromeBrowserEnabled", { attributes: { enabled } }),
+      ),
+    ),
     setComputerUseEnabled: Effect.fn("DesktopAppSettings.setComputerUseEnabled")((enabled) =>
       persist((settings) => setComputerUseEnabled(settings, enabled)).pipe(
         Effect.withSpan("desktop.settings.setComputerUseEnabled", { attributes: { enabled } }),
@@ -658,6 +682,9 @@ export const layerTest = (initialSettings: DesktopSettings = DEFAULT_DESKTOP_SET
       return DesktopAppSettings.of({
         get: SynchronizedRef.get(settingsRef),
         load: SynchronizedRef.get(settingsRef),
+        setChromeBrowserEnabled: Effect.fn("DesktopAppSettings.setChromeBrowserEnabled")(
+          (enabled) => update((settings) => setChromeBrowserEnabled(settings, enabled)),
+        ),
         setComputerUseEnabled: Effect.fn("DesktopAppSettings.setComputerUseEnabled")((enabled) =>
           update((settings) => setComputerUseEnabled(settings, enabled)),
         ),

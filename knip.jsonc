@@ -92,6 +92,7 @@
       "ignoreDependencies": [".*"],
     },
     "apps/desktop": {
+      "ignore": ["resources/chrome-extension/**"],
       // Electron loads these bundles by filename rather than importing them.
       "entry": [
         "gnome-extension/extension.js!",

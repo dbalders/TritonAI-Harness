@@ -1202,6 +1202,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("allow disable enable open drive preview tools sessions project override")],
   },
   {
+    id: "chrome-background-browser",
+    title: msg("Chrome background browser"),
+    to: "/settings/browser",
+    searchTerms: [msg("chrome extension background signed-in browser bridge pairing tabs")],
+  },
+  {
     id: "device-sources",
     title: msg("Device sources"),
     to: "/settings/devices",

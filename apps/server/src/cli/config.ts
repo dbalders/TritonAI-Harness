@@ -577,6 +577,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
   const desktopBrowserControlFd = bootstrap?.desktopBrowserControlFd;
   const resourceMonitorPath = bootstrap?.resourceMonitorPath;
   const computerUseMcp = bootstrap?.computerUseMcp;
+  const chromeBrowserBridgeFile = bootstrap?.chromeBrowserBridgeFile;
   const autoBootstrapProjectFromCwd = Option.getOrElse(
     resolveOptionPrecedence(
       Option.fromUndefinedOr(options?.forceAutoBootstrapProjectFromCwd),
@@ -736,6 +737,7 @@ export const resolveServerConfig = Effect.fn("config.resolveServerConfig")(funct
     resourceMonitorPath,
     computerUseMcp,
     computerUseState: bootstrap?.computerUseState,
+    ...(chromeBrowserBridgeFile === undefined ? {} : { chromeBrowserBridgeFile }),
     autoBootstrapProjectFromCwd,
     logWebSocketEvents,
     tailscaleServeEnabled,

@@ -108,6 +108,13 @@ import { ToolSearchToolkit } from "./toolkits/toolSearch/tools.ts";
 import { PullRequestsToolkit } from "./toolkits/pullRequests/tools.ts";
 import * as IssuesHandlers from "./toolkits/issues/handlers.ts";
 import { IssuesToolkit } from "./toolkits/issues/tools.ts";
+import * as ChromeBrowserService from "../chromeBrowser/ChromeBrowserService.ts";
+import * as ChromeHandlers from "./toolkits/chrome/handlers.ts";
+import {
+  ChromeScreenshotTool,
+  ChromeScreenshotToolkit,
+  ChromeStandardToolkit,
+} from "./toolkits/chrome/tools.ts";
 import * as DeviceHandlers from "./toolkits/device/handlers.ts";
 import {
   DeviceScreenshotTool,
@@ -1000,6 +1007,33 @@ const registerImageTool = Effect.fn("McpHttpServer.registerImageTool")(function*
   });
 });
 
+const registerChromeScreenshot = Effect.fn("McpHttpServer.registerChromeScreenshot")(function* () {
+  const chromeBrowser = yield* ChromeBrowserService.ChromeBrowserService;
+  const threads = yield* ThreadManagementService.ThreadManagementService;
+  const built = yield* decodeAsAdvertised(ChromeScreenshotToolkit);
+  yield* registerImageTool(
+    ChromeScreenshotTool,
+    (payload) =>
+      built
+        .handle("chrome_screenshot", payload)
+        .pipe(Stream.unwrap, Stream.run(Sink.last()), Effect.flatMap(Effect.fromOption)),
+    (effect) =>
+      effect.pipe(
+        Effect.provideService(ChromeBrowserService.ChromeBrowserService, chromeBrowser),
+        Effect.provideService(ThreadManagementService.ThreadManagementService, threads),
+      ),
+    "screenshot",
+    (error) => {
+      if (isOrchestratorMcpFailure(error)) return error.message;
+      if (typeof error === "object" && error !== null && "message" in error) {
+        const message = (error as { readonly message?: unknown }).message;
+        if (typeof message === "string" && message.length > 0) return message;
+      }
+      return parameterValidationMessage(error) ?? "Chrome screenshot failed.";
+    },
+  );
+});
+
 const registerDeviceScreenshot = Effect.fn("McpHttpServer.registerDeviceScreenshot")(function* () {
   const devices = yield* DeviceService.DeviceService;
   const threads = yield* ThreadManagementService.ThreadManagementService;
@@ -1513,6 +1547,11 @@ const layerProjectBriefRegistration = toolkitRegistration(
   ProjectBriefHandlers.layer,
 );
 
+const layerChromeBrowserRegistration = Layer.mergeAll(
+  toolkitRegistration(ChromeStandardToolkit, ChromeHandlers.layerStandard),
+  imageToolRegistration(registerChromeScreenshot(), ChromeHandlers.layerScreenshot),
+);
+
 // Reports may name any tool this server advertises, read when a report arrives.
 const layerFeedbackToolkit = toolkitRegistration(FeedbackToolkit, FeedbackHandlers.layer).pipe(
   Layer.provide(
@@ -1806,6 +1845,8 @@ export const makeLayer = (
       AttachmentToolkit,
       ProjectToolkit,
       ProjectBriefToolkit,
+      ChromeStandardToolkit,
+      ChromeScreenshotToolkit,
       FeedbackToolkit,
       EnvironmentToolkit,
       ThemeToolkit,
@@ -1831,6 +1872,7 @@ export const makeLayer = (
       layerToolSearch,
       layerMilestoneEvents,
       layerProjectBriefRegistration,
+      layerChromeBrowserRegistration,
       integrations,
     ),
   );

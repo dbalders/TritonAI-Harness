@@ -1553,6 +1553,10 @@ export const DESKTOP_EXTRA_RESOURCES = [
     from: "apps/desktop/prod-resources/cua-driver",
     to: "cua-driver",
   },
+  {
+    from: "apps/desktop/resources/chrome-extension",
+    to: "chrome-extension",
+  },
 ] as const;
 export const LINUX_CAPTURE_EXTRA_RESOURCES = [
   {

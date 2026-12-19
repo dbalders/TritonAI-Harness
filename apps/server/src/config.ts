@@ -121,6 +121,7 @@ export class ServerConfig extends Context.Service<
     readonly resourceMonitorPath?: string | undefined;
     readonly computerUseMcp?: DesktopMcpServerConfiguration | undefined;
     readonly computerUseState?: DesktopComputerUseState | undefined;
+    readonly chromeBrowserBridgeFile?: string | undefined;
     readonly autoBootstrapProjectFromCwd: boolean;
     readonly logWebSocketEvents: boolean;
     readonly tailscaleServeEnabled: boolean;

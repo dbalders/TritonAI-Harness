@@ -83,7 +83,11 @@ const DEFAULT_LIVENESS_WINDOW_MS = 24 * 60 * 60 * 1_000;
 // plugin, connection, manifest capability, and provider credential. Keep it stable so
 // activating a plugin works in existing sessions. issue() also adds baseline grants.
 export const providerSessionCapabilities = (
-  access: { readonly browser?: boolean; readonly device?: boolean } = {},
+  access: {
+    readonly browser?: boolean;
+    readonly device?: boolean;
+    readonly chrome?: boolean;
+  } = {},
 ): ReadonlySet<McpInvocationContext.McpCapability> => {
   const capabilities = new Set<McpInvocationContext.McpCapability>([
     "orchestration",
@@ -93,6 +97,7 @@ export const providerSessionCapabilities = (
   ]);
   if (access.browser ?? true) capabilities.add("preview");
   if (access.device === true) capabilities.add("device");
+  if (access.chrome === true) capabilities.add("chrome");
   return capabilities;
 };
 
