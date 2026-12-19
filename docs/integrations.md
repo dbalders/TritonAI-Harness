@@ -148,7 +148,10 @@ omit the transport scope entirely.
 
 A tool declares one executable Effect input schema. Harness derives the MCP and Codex JSON Schema
 from it, requires an object-shaped contract, and decodes with exact-property checking before calling
-provider code. The advertised and enforced contracts therefore cannot drift.
+provider code, so the enforced contract cannot drift from the declared one. The schema advertised to
+Codex differs in one case: Codex cannot express `patternProperties`, so an object that is closed
+except for its key patterns is advertised with those values under `additionalProperties` and the
+allowed patterns in its description.
 
 Those metadata fields and skill instructions are not the provider's authorization boundary. The
 real boundary is the combination of:
