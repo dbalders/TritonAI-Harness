@@ -2315,7 +2315,11 @@ export const layer: Layer.Layer<
         const { message: _message, ...resumeInput } = turnInput;
         const startTurn =
           input.resume === true
-            ? (input.session.resumeTurn?.({ ...resumeInput, messageId: input.message.messageId }) ??
+            ? (input.session.resumeTurn?.({
+                ...resumeInput,
+                messageId: input.message.messageId,
+                createdBy: input.message.createdBy,
+              }) ??
               Effect.fail(
                 new ProviderAdapter.ProviderAdapterTurnStartError({
                   driver: input.session.driver,

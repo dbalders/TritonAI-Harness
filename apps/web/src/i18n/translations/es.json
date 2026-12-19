@@ -2794,6 +2794,7 @@
   "b36376b3bbee0d2b": "This Mac has Apple Silicon, but TritonAI Harness is still running the Intel build under Rosetta. Download the available update to switch to the native Apple Silicon build.",
   "4419c2d1b051c0db": "This Mac has Apple Silicon, but TritonAI Harness is still running the Intel build under Rosetta. Restart to install the downloaded Apple Silicon build.",
   "c6604b8bd08e57d0": "This Mac has Apple Silicon, but TritonAI Harness is still running the Intel build under Rosetta. The next app update will replace it with the native Apple Silicon build.",
+  "8167b68bf93f3b81": "Harness no pudo verificar esta actualización, por lo que no se instaló. Haz clic para reinstalar desde el sitio de TritonAI; tus hilos y ajustes se conservan.",
   "52f309fc7a21cc9d": "No se aplicó la actualización {version}. Haz clic para reintentarlo.",
   "8d78d07244f8b4a1": "Falló la descarga de {version}. Haz clic para reintentarlo.",
   "2dafe72242295047": "Actualización disponible lista para descargar",
@@ -2812,8 +2813,12 @@
   "c8c23435e780a60c": "Actualizaciones no disponibles",
   "1af5f9767371ffd7": "Buscar actualizaciones",
   "3834ad66deeb40f0": "No se pueden abrir las notas de la versión",
+  "4bd478156b82d478": "No se pudo abrir la página de descargas de TritonAI",
+  "0fee0106ca62ae96": "Reinstalación necesaria",
   "179817bafafe263b": "Actualización descargada",
   "cfd874b32f0c1855": "Más información",
+  "c1db85b395bcbdcf": "Harness no pudo verificar esta actualización, por lo que no se instaló. Tus hilos y ajustes se conservan.",
+  "c738bf390d7a5062": "Reinstalar Harness",
   "9592253e7bd2bc04": "Reinicia la app desde el botón de actualización para instalarla.",
   "2172bc45e188ef06": "Reproducir",
   "5ed80fd96269f7e4": "Probar",
@@ -8216,6 +8221,89 @@
       "v": "v"
     }
   ],
+  "b98fdb02fdc2a63d": "No se pudo comprobar el estado del navegador Chrome.",
+  "670826ec8659bf4f": "No se pudo actualizar la configuración del navegador Chrome.",
+  "89a1b3e8c6cd8569": "Activa el navegador Chrome en segundo plano antes de copiar un código de conexión.",
+  "6145e886cec62622": "No se pudo copiar el código de conexión.",
+  "7adba77ba6b4ca7d": "No se pudo copiar la ruta de la carpeta de la extensión.",
+  "c40f4f64cd4d2110": "No se pudo abrir la carpeta de la extensión TritonAI Browser.",
+  "c89c7d13daef04f7": "No se pudo abrir la carpeta de la extensión.",
+  "1a3b926e089887bf": "Falló la prueba de conexión de Chrome.",
+  "22138ab5e2422011": "No se pudieron detener las tareas del navegador Chrome.",
+  "048b187e6c53e5c5": "Actualizando el puente de Chrome…",
+  "521da74dec1490b2": "Comprobando estado…",
+  "90a258fff61fd77e": "Desactivado",
+  "69d96b835de031c8": "Conectado a {browser}",
+  "8445d6e9effe3503": "Esperando a la extensión de Chrome en el puerto {port}",
+  "0e1021f1cc9b5e8d": "El puente no está en ejecución",
+  "81e6484a8dc7b9ae": "Permite que los agentes trabajen discretamente en pestañas en segundo plano en tu Chrome con sesión iniciada sin interrumpir tu pantalla ni tu pestaña activa. Funciona con todos los proveedores.",
+  "551c318bdc4f482f": "Navegador Chrome en segundo plano",
+  "ad2959492887bf33": "{count} activas",
+  "5311c78c61f0cf7e": "{count} aprobación de sitio pendiente en Chrome",
+  "c7ba9f1e0878cbe4": "Abrir carpeta de extensión",
+  "10e7eda01c119acc": "Ruta copiada",
+  "e80d4bf3e5752965": "Copiar ruta de extensión",
+  "8f9872a214729d9f": "Código copiado",
+  "b4b89d2e31ebd2a6": "Copiar código de conexión",
+  "ab6b806a25a8c6bf": "Probando…",
+  "572af69aabb3da72": "Probar conexión",
+  "972ff8b30b63409e": "Detener todas las tareas",
+  "533458271df1c2a4": [
+    "Abre ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": "chrome://extensions"
+    },
+    " en Chrome y activa el ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": "Modo de desarrollador"
+    },
+    "."
+  ],
+  "ebae5fc85180a9cf": [
+    "Haz clic en ",
+    {
+      "t": "strong",
+      "i": 1,
+      "c": "Cargar extensión sin empaquetar"
+    },
+    " y selecciona la carpeta ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": "TritonAI Browser"
+    },
+    "."
+  ],
+  "aaed2783128272f6": [
+    "Abre la ventana emergente de la extensión ",
+    {
+      "t": "strong",
+      "i": 1,
+      "c": "TritonAI Browser"
+    },
+    ", introduce el puerto ",
+    {
+      "t": "span",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "k": "_gt_value_3",
+        "v": "v"
+      }
+    },
+    ", pega tu código de conexión y haz clic en ",
+    {
+      "t": "strong",
+      "i": 4,
+      "c": "Conectar"
+    },
+    "."
+  ],
+  "f97909f3e48a5008": "Los agentes usarán primero pestañas en segundo plano de Chrome para tareas web interactivas y con sesión iniciada, sin molestar tu pestaña activa. El acceso a sitios web comienza en modo de preguntar primero dentro de la extensión de Chrome.",
   "d0e747ae0c4f68a5": "No se pudo instalar t3",
   "ba3ac338f36cba74": "No se pudo quitar t3",
   "9c942b53b58119b8": "No se pudo añadir t3 al PATH",
@@ -9269,7 +9357,6 @@
   "d3866ead082d14e5": "Añadir atajo de teclado",
   "d4345c90894a3220": "Abrir keybindings.json",
   "e56a8d51219efaa0": "Ningún atajo de teclado coincide con tu búsqueda.",
-  "90a258fff61fd77e": "Desactivado",
   "4060244a7079a0d2": "Cuando lo pida",
   "e88c9d8769544731": "Automático",
   "f22007199638f354": "Los agentes no envían comentarios al equipo de {upstream}.",
@@ -10538,8 +10625,10 @@
   "132b21b672824737": "No se pudo buscar actualizaciones",
   "d1c62f207937d80b": "Falló la búsqueda de actualizaciones.",
   "5004547dc22a40db": "Descargar",
+  "a25ef497af7e6835": "Reinstalar",
   "7d04c4f0bdb67741": "Actualizado",
   "943047215ad556d5": "Buscar actualizaciones",
+  "1f4e429b52dc4756": "Harness no pudo verificar esta actualización, por lo que no se instaló. Reinstala desde el sitio de TritonAI; tus hilos y ajustes se conservan.",
   "a474bef3f2ff5815": "Actualización disponible.",
   "8bf01d9bb1aee8ad": "Versión actual de la aplicación.",
   "6034b4ac454be7e2": "This installation uses a fixed release channel.",
@@ -12403,6 +12492,7 @@
   "f2b07faba1229ce7": "Intervalo de comprobación de estado",
   "5c9dc9970db79fe2": "actualizar disponibilidad versiones estado de autenticación modelos sondeos en segundo plano segundos desactivado",
   "056ba6a180d114b5": "permitir desactivar activar abrir controlar herramientas de vista previa sesiones proyecto anulación",
+  "52bbc6a55632d2cd": "chrome extensión segundo plano sesión iniciada navegador puente vinculación pestañas",
   "345075be6cacc171": "hosts de dispositivos ssh remoto mac mini identidad clave conexión eas expo nube simlock grupo gateway simuladores locales",
   "a6b742430b05d6cc": "Los agentes pueden usar dispositivos",
   "1d5d7418a83575c2": "permitir simulador emulador ios android controlar herramientas sesiones",
@@ -13354,12 +13444,5 @@
   "27d76249d09eb69f": "Guía de revisión lista",
   "faa3bb26abb39c93": "Falló la guía de revisión",
   "b7df38b7d8792d78": "Abrir guía",
-  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión",
-  "8167b68bf93f3b81": "Harness no pudo verificar esta actualización, por lo que no se instaló. Haz clic para reinstalar desde el sitio de TritonAI; tus hilos y ajustes se conservan.",
-  "4bd478156b82d478": "No se pudo abrir la página de descargas de TritonAI",
-  "0fee0106ca62ae96": "Reinstalación necesaria",
-  "c1db85b395bcbdcf": "Harness no pudo verificar esta actualización, por lo que no se instaló. Tus hilos y ajustes se conservan.",
-  "c738bf390d7a5062": "Reinstalar Harness",
-  "a25ef497af7e6835": "Reinstalar",
-  "1f4e429b52dc4756": "Harness no pudo verificar esta actualización, por lo que no se instaló. Reinstala desde el sitio de TritonAI; tus hilos y ajustes se conservan."
+  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión"
 }

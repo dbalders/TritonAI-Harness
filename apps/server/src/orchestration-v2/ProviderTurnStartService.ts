@@ -2343,7 +2343,11 @@ export const layer: Layer.Layer<
           const text = slashCommand ? userText : withInlineContext(context, requestText);
           const operation =
             turnInput.resume && !prompted
-              ? (session.resumeTurn?.({ ...resumeInput, messageId: resumeMessage.messageId }) ??
+              ? (session.resumeTurn?.({
+                  ...resumeInput,
+                  messageId: resumeMessage.messageId,
+                  createdBy: resumeMessage.createdBy,
+                }) ??
                 Effect.fail(
                   new ProviderAdapter.ProviderResumeUnsupportedError({
                     driver: session.driver,

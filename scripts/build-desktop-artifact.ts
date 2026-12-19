@@ -1511,7 +1511,8 @@ export function resolveWindowsServerAsarIgnoreGlobs(arch: typeof BuildArch.Type)
   ];
 }
 
-export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 80;
+// Includes headroom for the bundled unpacked `resources/chrome-extension` files (~24 files).
+export const WINDOWS_PACKAGED_PAYLOAD_FILE_LIMIT = 110;
 export const WINDOWS_SERVER_RESOURCE_SOURCE_DIR = "apps/desktop/prod-resources/windows-server";
 export const WINDOWS_SERVER_EXTRA_RESOURCES = [
   {
@@ -1552,6 +1553,10 @@ export const DESKTOP_EXTRA_RESOURCES = [
   {
     from: "apps/desktop/prod-resources/cua-driver",
     to: "cua-driver",
+  },
+  {
+    from: "apps/desktop/resources/chrome-extension",
+    to: "chrome-extension",
   },
 ] as const;
 export const LINUX_CAPTURE_EXTRA_RESOURCES = [

@@ -52,6 +52,9 @@ export const DesktopBackendBootstrap = Schema.Struct({
   // This is intentionally omitted for WSL and non-desktop server launches.
   computerUseMcp: Schema.optionalKey(DesktopMcpServerConfiguration),
   computerUseState: Schema.optionalKey(DesktopComputerUseStateSchema),
+  // Path to the private local-only Chrome extension bridge pointer file written by desktop.
+  // Omitted for WSL and non-desktop launches so remote backends never reach local Chrome.
+  chromeBrowserBridgeFile: Schema.optionalKey(TrimmedNonEmptyString),
 });
 
 export type DesktopBackendBootstrap = typeof DesktopBackendBootstrap.Type;

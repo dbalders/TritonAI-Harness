@@ -54,6 +54,7 @@ import {
 } from "../observability/Metrics.ts";
 import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
+import * as ChromeBrowserService from "../chromeBrowser/ChromeBrowserService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as ServerSettings from "../serverSettings.ts";
@@ -485,6 +486,7 @@ export const layerWithOptions = (
       /** Unreadable settings must preserve explicit browser-access opt-outs. */
       const serverSettings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
       const projectService = yield* Effect.serviceOption(ProjectService.ProjectService);
+      const chromeBrowser = yield* Effect.serviceOption(ChromeBrowserService.ChromeBrowserService);
       const eventSink = yield* EventSink.EventSinkV2;
       const commandOutput = yield* CommandOutputHub.CommandOutputHub;
       const promptSuggestionStore = yield* SubscriptionRef.make<
@@ -634,10 +636,15 @@ export const layerWithOptions = (
                 // Live providers build MCP clients once; reuse credentials across workspace handoffs.
                 const { browser: browserToolsAvailable, device: deviceToolsAvailable } =
                   yield* agentAccessSettings(threadId);
+                const chromeToolsAvailable =
+                  browserToolsAvailable &&
+                  Option.isSome(chromeBrowser) &&
+                  (yield* chromeBrowser.value.isConfigured.pipe(Effect.orElseSucceed(() => false)));
                 const capabilities = new Set(
                   McpSessionRegistry.providerSessionCapabilities({
                     browser: browserToolsAvailable,
                     device: deviceToolsAvailable,
+                    chrome: chromeToolsAvailable,
                   }),
                 );
                 capabilities.add("issues");
@@ -680,6 +687,7 @@ export const layerWithOptions = (
                     resolved.capabilities.has("integrations.invoke") &&
                     resolved.capabilities.has("preview") === browserToolsAvailable &&
                     resolved.capabilities.has("device") === deviceToolsAvailable &&
+                    resolved.capabilities.has("chrome") === chromeToolsAvailable &&
                     // A failed capability read cannot tell that the live credential is wrong.
                     (Option.isNone(backgroundWait) ||
                       resolved.capabilities.has("background-wait") === backgroundWait.value) &&
@@ -2766,7 +2774,13 @@ export const layerWithOptions = (
             ),
           startTurn: (input) =>
             busyTurn(input, () =>
-              agentFeedbackMode.pipe(
+              (input.message.createdBy === "user" &&
+              input.restartContinuationOfRunId === undefined &&
+              Option.isSome(chromeBrowser)
+                ? chromeBrowser.value.clearUserStop(input.threadId)
+                : Effect.void
+              ).pipe(
+                Effect.andThen(agentFeedbackMode),
                 Effect.flatMap((agentFeedback) => runtime.startTurn({ ...input, agentFeedback })),
                 turnMetrics("send", input.modelSelection.model),
               ),
@@ -2776,7 +2790,13 @@ export const layerWithOptions = (
             : {
                 resumeTurn: (input: ProviderAdapter.ProviderAdapterV2ResumeTurnInput) =>
                   busyTurn(input, () =>
-                    runtime.resumeTurn!(input).pipe(
+                    (input.createdBy === "user" &&
+                    input.restartContinuationOfRunId === undefined &&
+                    Option.isSome(chromeBrowser)
+                      ? chromeBrowser.value.clearUserStop(input.threadId)
+                      : Effect.void
+                    ).pipe(
+                      Effect.andThen(runtime.resumeTurn!(input)),
                       turnMetrics("resume", input.modelSelection.model),
                     ),
                   ),
@@ -2793,6 +2813,11 @@ export const layerWithOptions = (
               }),
           steerTurn: (input) =>
             observeActivity(providerSessionId, touchActivity(providerSessionId)).pipe(
+              Effect.andThen(
+                input.message.createdBy === "user" && Option.isSome(chromeBrowser)
+                  ? chromeBrowser.value.clearUserStop(input.threadId)
+                  : Effect.void,
+              ),
               Effect.andThen(runtime.steerTurn(input).pipe(turnMetrics("steer"))),
             ),
           // A provider starved of memory can stop answering, so no caller may wait on it unbounded.

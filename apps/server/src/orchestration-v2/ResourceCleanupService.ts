@@ -7,6 +7,7 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 
 import { resolveAttachmentPathById, parseAttachmentFileExtension } from "../attachmentStore.ts";
+import * as ChromeBrowserService from "../chromeBrowser/ChromeBrowserService.ts";
 import * as ServerConfig from "../config.ts";
 import * as DeviceService from "../device/DeviceService.ts";
 import * as PreviewManager from "../preview/Manager.ts";
@@ -16,7 +17,14 @@ import * as TerminalManager from "../terminal/Manager.ts";
 export class ResourceCleanupError extends Schema.TaggedError<ResourceCleanupError>()(
   "ResourceCleanupError",
   {
-    operation: Schema.Literals(["terminal", "preview", "device", "attachment", "scheduled-tasks"]),
+    operation: Schema.Literals([
+      "terminal",
+      "preview",
+      "device",
+      "chrome",
+      "attachment",
+      "scheduled-tasks",
+    ]),
     threadId: Schema.optional(Schema.String),
     attachmentId: Schema.optional(Schema.String),
     cause: Schema.Defect(),
@@ -29,6 +37,8 @@ export class ResourceCleanupService extends Context.Reference<{
   readonly cleanupPreviews: (threadId: string) => Effect.Effect<void, ResourceCleanupError>;
   /** Releases the thread's device claims, as `device_close` does; the devices stay booted. */
   readonly cleanupDevices: (threadId: ThreadId) => Effect.Effect<void, ResourceCleanupError>;
+  /** Ends the thread's Chrome background browser task, closing temporary scratch tabs. */
+  readonly cleanupChromeBrowser: (threadId: ThreadId) => Effect.Effect<void, ResourceCleanupError>;
   readonly cleanupAttachments: (
     attachmentIds: ReadonlyArray<string>,
   ) => Effect.Effect<void, ResourceCleanupError>;
@@ -38,6 +48,7 @@ export class ResourceCleanupService extends Context.Reference<{
     cleanupTerminals: () => Effect.void,
     cleanupPreviews: () => Effect.void,
     cleanupDevices: () => Effect.void,
+    cleanupChromeBrowser: () => Effect.void,
     cleanupAttachments: () => Effect.void,
   }),
 }) {}
@@ -48,6 +59,7 @@ export const layer = Layer.effect(
     const terminals = yield* TerminalManager.TerminalManager;
     const previews = yield* PreviewManager.PreviewManager;
     const devices = yield* DeviceService.DeviceService;
+    const chromeBrowser = yield* Effect.serviceOption(ChromeBrowserService.ChromeBrowserService);
     const fileSystem = yield* FileSystem.FileSystem;
     const config = yield* ServerConfig.ServerConfig;
     const scheduledTasks = yield* ScheduledTaskService.ScheduledTaskService;
@@ -100,6 +112,12 @@ export const layer = Layer.effect(
         const [failure] = failures;
         if (failure !== undefined)
           return yield* new ResourceCleanupError({ operation: "device", threadId, cause: failure });
+      }),
+      cleanupChromeBrowser: Effect.fn("ResourceCleanupService.cleanupChromeBrowser")(function* (
+        threadId: ThreadId,
+      ) {
+        if (chromeBrowser._tag === "None") return;
+        yield* chromeBrowser.value.cleanupThread(threadId);
       }),
       cleanupAttachments: Effect.fn("ResourceCleanupService.cleanupAttachments")(function (
         attachmentIds: ReadonlyArray<string>,

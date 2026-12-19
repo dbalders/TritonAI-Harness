@@ -89,6 +89,13 @@ export const SET_TAILSCALE_SERVE_ENABLED_CHANNEL = "desktop:set-tailscale-serve-
 export const GET_ADVERTISED_ENDPOINTS_CHANNEL = "desktop:get-advertised-endpoints";
 export const GET_COMPUTER_USE_STATE_CHANNEL = "desktop:get-computer-use-state";
 export const SET_COMPUTER_USE_ENABLED_CHANNEL = "desktop:set-computer-use-enabled";
+export const GET_CHROME_BROWSER_STATE_CHANNEL = "desktop:get-chrome-browser-state";
+export const SET_CHROME_BROWSER_ENABLED_CHANNEL = "desktop:set-chrome-browser-enabled";
+export const GET_CHROME_BROWSER_PAIRING_DETAILS_CHANNEL =
+  "desktop:get-chrome-browser-pairing-details";
+export const REVEAL_CHROME_BROWSER_EXTENSION_CHANNEL = "desktop:reveal-chrome-browser-extension";
+export const STOP_CHROME_BROWSER_TASKS_CHANNEL = "desktop:stop-chrome-browser-tasks";
+export const TEST_CHROME_BROWSER_CONNECTION_CHANNEL = "desktop:test-chrome-browser-connection";
 export const GET_WSL_STATE_CHANNEL = "desktop:get-wsl-state";
 export const SET_WSL_BACKEND_ENABLED_CHANNEL = "desktop:set-wsl-backend-enabled";
 export const SET_WSL_DISTRO_CHANNEL = "desktop:set-wsl-distro";

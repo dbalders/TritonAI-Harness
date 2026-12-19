@@ -171,6 +171,7 @@ describe("DesktopSettings", () => {
         });
 
         assert.deepEqual(yield* settings.load, {
+          chromeBrowserEnabled: false,
           computerUseEnabled: true,
           linuxPasswordStore: "gnome-libsecret",
           localEnvironmentEnabled: true,
@@ -285,6 +286,7 @@ describe("DesktopSettings", () => {
         );
 
         assert.deepEqual(yield* settings.load, {
+          chromeBrowserEnabled: false,
           computerUseEnabled: false,
           linuxPasswordStore: "auto",
           localEnvironmentEnabled: true,
@@ -372,6 +374,7 @@ describe("DesktopSettings", () => {
           );
 
           assert.deepEqual(yield* settings.load, {
+            chromeBrowserEnabled: false,
             computerUseEnabled: false,
             linuxPasswordStore: "auto",
             localEnvironmentEnabled: true,
@@ -480,6 +483,7 @@ describe("DesktopSettings", () => {
         });
 
         assert.deepEqual(yield* settings.load, {
+          chromeBrowserEnabled: false,
           computerUseEnabled: false,
           linuxPasswordStore: "auto",
           localEnvironmentEnabled: true,
@@ -510,6 +514,7 @@ describe("DesktopSettings", () => {
         });
 
         assert.deepEqual(yield* settings.load, {
+          chromeBrowserEnabled: false,
           computerUseEnabled: false,
           linuxPasswordStore: "auto",
           localEnvironmentEnabled: true,
@@ -539,6 +544,7 @@ describe("DesktopSettings", () => {
         });
 
         assert.deepEqual(yield* settings.load, {
+          chromeBrowserEnabled: false,
           computerUseEnabled: false,
           linuxPasswordStore: "auto",
           localEnvironmentEnabled: true,

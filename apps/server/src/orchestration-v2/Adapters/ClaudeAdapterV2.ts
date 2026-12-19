@@ -237,8 +237,10 @@ import {
 } from "../../provider/claudeUsageLimits.ts";
 import type { ManagedServerProvider } from "@t3tools/provider-core/server/snapshot";
 import {
+  T3_CODE_CHROME_BROWSER_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
   T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH,
   T3_CODE_ORCHESTRATION_INSTRUCTIONS,
+  T3_CODE_ORCHESTRATION_INSTRUCTIONS_WITH_CHROME,
 } from "@t3tools/provider-core/server/orchestrationInstructions";
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 import {
@@ -2611,6 +2613,8 @@ export function makeClaudeQueryOptions(input: {
   readonly agentFeedback?: AgentFeedbackMode;
   /** The thread's T3 MCP session holds the `device` capability. */
   readonly deviceToolsAvailable?: boolean;
+  /** The thread's T3 MCP session holds the `chrome` capability. */
+  readonly chromeToolsAvailable?: boolean;
   readonly tools?: ClaudeAgentSdkQueryTools;
   readonly allowedTools?: ReadonlyArray<string>;
   readonly disallowedTools?: ReadonlyArray<string>;
@@ -2714,6 +2718,7 @@ export function makeClaudeQueryOptions(input: {
           },
         } as ClaudeSdkSettings);
   const deviceInstructions = input.mcpServers !== undefined && input.deviceToolsAvailable === true;
+  const chromeInstructions = input.mcpServers !== undefined && input.chromeToolsAvailable === true;
   const agentFeedback = input.mcpServers === undefined ? "off" : (input.agentFeedback ?? "off");
   const options: ClaudeAgentSdkQueryOptions = {
     model: compiledSelection.apiModelId,
@@ -2775,9 +2780,14 @@ export function makeClaudeQueryOptions(input: {
         }) +
           (input.mcpServers === undefined
             ? ""
-            : T3_CODE_ORCHESTRATION_INSTRUCTIONS +
+            : (chromeInstructions
+                ? T3_CODE_ORCHESTRATION_INSTRUCTIONS_WITH_CHROME
+                : T3_CODE_ORCHESTRATION_INSTRUCTIONS) +
               CLAUDE_BACKGROUND_WAIT_INSTRUCTIONS +
               CLAUDE_SEND_TO_USER_INSTRUCTIONS +
+              (chromeInstructions
+                ? `\n${T3_CODE_CHROME_BROWSER_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH}\n`
+                : "") +
               (deviceInstructions
                 ? `\n${T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH}\n`
                 : "")),
@@ -2904,6 +2914,30 @@ export function claudeT3McpHostAllowedTools(): ReadonlyArray<string> {
   return HOST_MCP_TOOL_NAMES.map(claudeT3McpToolName);
 }
 
+const CLAUDE_T3_MCP_CHROME_TOOLS: ReadonlyArray<string> = [
+  "chrome_status",
+  "chrome_tabs",
+  "chrome_open",
+  "chrome_use",
+  "chrome_navigate",
+  "chrome_snapshot",
+  "chrome_read",
+  "chrome_act",
+  "chrome_wait",
+  "chrome_screenshot",
+  "chrome_show",
+  "chrome_finish",
+].map(claudeT3McpToolName);
+
+const CLAUDE_T3_MCP_CHROME_APPROVAL_TOOLS: ReadonlyArray<string> = [
+  "chrome_open",
+  "chrome_use",
+  "chrome_navigate",
+  "chrome_act",
+  "chrome_show",
+  "chrome_finish",
+].map(claudeT3McpToolName);
+
 /** The browser tools that load pages; they are left to the permission callback when one exists. */
 export const CLAUDE_T3_MCP_BROWSER_NAVIGATION_TOOLS: ReadonlyArray<string> = [
   claudeT3McpToolName("preview_open"),
@@ -3020,6 +3054,13 @@ export function claudeMcpQueryOverrides(input: {
             input.browserApprovalViaCallback !== true ||
             !CLAUDE_T3_MCP_BROWSER_NAVIGATION_TOOLS.includes(tool),
         ),
+        ...(session.capabilities?.has("chrome") === true
+          ? CLAUDE_T3_MCP_CHROME_TOOLS.filter(
+              (tool) =>
+                input.browserApprovalViaCallback !== true ||
+                !CLAUDE_T3_MCP_CHROME_APPROVAL_TOOLS.includes(tool),
+            )
+          : []),
         ...(input.readOnlyIntegrationTools ?? []).map(claudeT3McpToolName),
       ];
   return {
@@ -14480,6 +14521,7 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               ? {}
               : { mcpServers: mcpOverrides.mcpServers }),
             deviceToolsAvailable: mcpSession?.capabilities?.has("device") === true,
+            chromeToolsAvailable: mcpSession?.capabilities?.has("chrome") === true,
             permissionMode: queryPolicy.permissionMode,
             ...(queryPolicy.allowDangerouslySkipPermissions === undefined
               ? {}

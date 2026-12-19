@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "TritonAI Browser",
+  "version": "0.1.0",
+  "description": "Connect your Chrome tabs to a local TritonAI Browser bridge.",
+  "minimum_chrome_version": "125",
+  "permissions": [
+    "tabs",
+    "tabGroups",
+    "debugger",
+    "storage",
+    "alarms",
+    "downloads",
+    "webNavigation"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "TritonAI Browser",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "options_page": "options.html",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src ws://127.0.0.1:*"
+  }
+}

@@ -20,6 +20,7 @@ import { formatThreadLink, hostedThreadLink } from "@t3tools/shared/threadLinks"
 const ALL_MCP_CAPABILITIES = [
   "integrations.invoke",
   "preview",
+  "chrome",
   "orchestration",
   "worktree",
   "device",
@@ -234,6 +235,13 @@ export const hiddenWithoutBackgroundWait = (): boolean => {
   );
 };
 
+/** `hiddenFromOutsideClients`, and hidden when the thread does not have Chrome browser access. */
+export const hiddenWithoutChrome = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope !== undefined && scope.thread !== undefined && scope.capabilities.has("chrome");
+};
+
 /** `McpSchema.EnabledWhen` for tools only a client outside a thread drives, such as the CLI. */
 export const hiddenFromThreads = (): boolean => {
   const fiber = Fiber.getCurrent();
@@ -303,7 +311,7 @@ export const requireMcpCapability = <const C extends McpCapability>(
     Effect.withSpan("mcp.requireCapability"),
   );
 
-export const requireThreadMcpCapability = <const C extends "preview" | "device">(
+export const requireThreadMcpCapability = <const C extends "preview" | "device" | "chrome">(
   capability: C,
 ): Effect.Effect<McpThreadInvocationScope, McpCapabilityError<C>, McpInvocationContext> =>
   McpInvocationContext.pipe(

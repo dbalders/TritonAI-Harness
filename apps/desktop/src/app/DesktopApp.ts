@@ -43,6 +43,7 @@ import * as DesktopUpdates from "../updates/DesktopUpdates.ts";
 import * as InstallerUpdates from "../updates/InstallerUpdates.ts";
 import * as DesktopSnapShot from "../snapShot/DesktopSnapShot.ts";
 import * as DesktopWslBackend from "../wsl/DesktopWslBackend.ts";
+import * as DesktopChromeBridge from "../chromeBrowser/DesktopChromeBridge.ts";
 import * as DesktopComputerUse from "../computerUse/DesktopComputerUse.ts";
 import * as DesktopRendererHistory from "../telemetry/DesktopRendererHistory.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -270,6 +271,19 @@ const startLocalBackend = Effect.gen(function* () {
   const computerUse = yield* DesktopComputerUse.DesktopComputerUse;
   if (settings.computerUseEnabled) {
     yield* computerUse.acquire;
+  }
+  const chromeBridge = yield* DesktopChromeBridge.DesktopChromeBridge;
+  if (settings.chromeBrowserEnabled) {
+    yield* chromeBridge.start.pipe(
+      Effect.catch((error) =>
+        logBootstrapWarning("could not start Chrome background browser bridge on launch", {
+          error: error.cause instanceof Error ? error.cause.message : String(error.cause),
+        }),
+      ),
+    );
+  } else {
+    // Clear any stale runtime pointer left behind if a previous session crashed while enabled.
+    yield* chromeBridge.stop.pipe(Effect.ignore);
   }
   if (settings.serverExposureMode !== environment.defaultDesktopSettings.serverExposureMode) {
     yield* logBootstrapInfo("bootstrap restoring persisted server exposure mode", {

@@ -244,6 +244,16 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   getComputerUseState: () => ipcRenderer.invoke(IpcChannels.GET_COMPUTER_USE_STATE_CHANNEL),
   setComputerUseEnabled: (enabled) =>
     ipcRenderer.invoke(IpcChannels.SET_COMPUTER_USE_ENABLED_CHANNEL, enabled),
+  getChromeBrowserState: () => ipcRenderer.invoke(IpcChannels.GET_CHROME_BROWSER_STATE_CHANNEL),
+  setChromeBrowserEnabled: (enabled) =>
+    ipcRenderer.invoke(IpcChannels.SET_CHROME_BROWSER_ENABLED_CHANNEL, enabled),
+  getChromeBrowserPairingDetails: () =>
+    ipcRenderer.invoke(IpcChannels.GET_CHROME_BROWSER_PAIRING_DETAILS_CHANNEL),
+  revealChromeBrowserExtension: () =>
+    ipcRenderer.invoke(IpcChannels.REVEAL_CHROME_BROWSER_EXTENSION_CHANNEL),
+  stopChromeBrowserTasks: () => ipcRenderer.invoke(IpcChannels.STOP_CHROME_BROWSER_TASKS_CHANNEL),
+  testChromeBrowserConnection: () =>
+    ipcRenderer.invoke(IpcChannels.TEST_CHROME_BROWSER_CONNECTION_CHANNEL),
   requestSkillRecordingPermission: () =>
     ipcRenderer.invoke(IpcChannels.REQUEST_SKILL_RECORDING_PERMISSION_CHANNEL),
   startSkillRecording: () => ipcRenderer.invoke(IpcChannels.START_SKILL_RECORDING_CHANNEL),

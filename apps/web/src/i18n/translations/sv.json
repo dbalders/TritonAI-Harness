@@ -2794,6 +2794,7 @@
   "b36376b3bbee0d2b": "This Mac has Apple Silicon, but TritonAI Harness is still running the Intel build under Rosetta. Download the available update to switch to the native Apple Silicon build.",
   "4419c2d1b051c0db": "This Mac has Apple Silicon, but TritonAI Harness is still running the Intel build under Rosetta. Restart to install the downloaded Apple Silicon build.",
   "c6604b8bd08e57d0": "This Mac has Apple Silicon, but TritonAI Harness is still running the Intel build under Rosetta. The next app update will replace it with the native Apple Silicon build.",
+  "8167b68bf93f3b81": "Harness kunde inte verifiera den här uppdateringen, så den installerades inte. Klicka för att installera om från TritonAI-webbplatsen; dina trådar och inställningar finns kvar.",
   "52f309fc7a21cc9d": "Uppdateringen {version} tillämpades inte. Klicka för att försöka igen.",
   "8d78d07244f8b4a1": "Nedladdningen av {version} misslyckades. Klicka för att försöka igen.",
   "2dafe72242295047": "En uppdatering är redo att laddas ned",
@@ -2812,8 +2813,12 @@
   "c8c23435e780a60c": "Uppdateringar är inte tillgängliga",
   "1af5f9767371ffd7": "Sök efter uppdateringar",
   "3834ad66deeb40f0": "Det gick inte att öppna versionsinformationen",
+  "4bd478156b82d478": "Kunde inte öppna TritonAI:s nedladdningssida",
+  "0fee0106ca62ae96": "Ominstallation krävs",
   "179817bafafe263b": "Uppdateringen har laddats ned",
   "cfd874b32f0c1855": "Läs mer",
+  "c1db85b395bcbdcf": "Harness kunde inte verifiera den här uppdateringen, så den installerades inte. Dina trådar och inställningar finns kvar.",
+  "c738bf390d7a5062": "Installera om Harness",
   "9592253e7bd2bc04": "Starta om appen från uppdateringsknappen för att installera den.",
   "2172bc45e188ef06": "Spela",
   "5ed80fd96269f7e4": "Testa",
@@ -8223,6 +8228,89 @@
       "v": "v"
     }
   ],
+  "b98fdb02fdc2a63d": "Det gick inte att kontrollera Chrome-webbläsarens status.",
+  "670826ec8659bf4f": "Det gick inte att uppdatera inställningen för Chrome-webbläsaren.",
+  "89a1b3e8c6cd8569": "Aktivera Chrome-bakgrundswebbläsaren innan du kopierar en anslutningskod.",
+  "6145e886cec62622": "Det gick inte att kopiera anslutningskoden.",
+  "7adba77ba6b4ca7d": "Det gick inte att kopiera sökvägen till tilläggsmappen.",
+  "c40f4f64cd4d2110": "Det gick inte att öppna tilläggsmappen för TritonAI Browser.",
+  "c89c7d13daef04f7": "Det gick inte att öppna tilläggsmappen.",
+  "1a3b926e089887bf": "Anslutningstestet för Chrome misslyckades.",
+  "22138ab5e2422011": "Det gick inte att stoppa Chrome-webbläsaruppgifterna.",
+  "048b187e6c53e5c5": "Uppdaterar Chrome-bryggan…",
+  "521da74dec1490b2": "Kontrollerar status…",
+  "90a258fff61fd77e": "Av",
+  "69d96b835de031c8": "Ansluten till {browser}",
+  "8445d6e9effe3503": "Väntar på Chrome-tillägget på port {port}",
+  "0e1021f1cc9b5e8d": "Bryggan körs inte",
+  "81e6484a8dc7b9ae": "Låt agenter arbeta tyst i bakgrundsflikar i din inloggade Chrome utan att ta över skärmen eller den aktiva fliken. Fungerar med alla leverantörer.",
+  "551c318bdc4f482f": "Chrome-bakgrundswebbläsare",
+  "ad2959492887bf33": "{count} aktiva",
+  "5311c78c61f0cf7e": "{count} webbplatsgodkännande väntar i Chrome",
+  "c7ba9f1e0878cbe4": "Öppna tilläggsmapp",
+  "10e7eda01c119acc": "Sökväg kopierad",
+  "e80d4bf3e5752965": "Kopiera tilläggssökväg",
+  "8f9872a214729d9f": "Kod kopierad",
+  "b4b89d2e31ebd2a6": "Kopiera anslutningskod",
+  "ab6b806a25a8c6bf": "Testar…",
+  "572af69aabb3da72": "Testa anslutning",
+  "972ff8b30b63409e": "Stoppa alla uppgifter",
+  "533458271df1c2a4": [
+    "Öppna ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": "chrome://extensions"
+    },
+    " i Chrome och aktivera ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": "Utvecklarläge"
+    },
+    "."
+  ],
+  "ebae5fc85180a9cf": [
+    "Klicka på ",
+    {
+      "t": "strong",
+      "i": 1,
+      "c": "Läs in okomprimerat tillägg"
+    },
+    " och välj mappen ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": "TritonAI Browser"
+    },
+    "."
+  ],
+  "aaed2783128272f6": [
+    "Öppna popup-fönstret för tillägget ",
+    {
+      "t": "strong",
+      "i": 1,
+      "c": "TritonAI Browser"
+    },
+    ", ange port ",
+    {
+      "t": "span",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "k": "_gt_value_3",
+        "v": "v"
+      }
+    },
+    ", klistra in din anslutningskod och klicka på ",
+    {
+      "t": "strong",
+      "i": 4,
+      "c": "Connect"
+    },
+    "."
+  ],
+  "f97909f3e48a5008": "Agenter använder bakgrundsflikar i Chrome först för interaktiva och inloggade webbuppgifter och lämnar din aktiva flik ostörd. Webbplatsåtkomst börjar i läget fråga först i Chrome-tilläggets popup.",
   "d0e747ae0c4f68a5": "Kunde inte installera t3",
   "ba3ac338f36cba74": "Kunde inte ta bort t3",
   "9c942b53b58119b8": "Kunde inte lägga till t3 i PATH",
@@ -9278,7 +9366,6 @@
   "d3866ead082d14e5": "Lägg till kortkommando",
   "d4345c90894a3220": "Öppna keybindings.json",
   "e56a8d51219efaa0": "Inga kortkommandon matchar sökningen.",
-  "90a258fff61fd77e": "Av",
   "4060244a7079a0d2": "När jag ber om det",
   "e88c9d8769544731": "Automatisk",
   "f22007199638f354": "Agenter skickar ingen återkoppling till {upstream}-teamet.",
@@ -10549,8 +10636,10 @@
   "132b21b672824737": "Kunde inte söka efter uppdateringar",
   "d1c62f207937d80b": "Sökningen efter uppdateringar misslyckades.",
   "5004547dc22a40db": "Ladda ned",
+  "a25ef497af7e6835": "Installera om",
   "7d04c4f0bdb67741": "Uppdaterad",
   "943047215ad556d5": "Sök efter uppdateringar",
+  "1f4e429b52dc4756": "Harness kunde inte verifiera den här uppdateringen, så den installerades inte. Installera om från TritonAI-webbplatsen; dina trådar och inställningar finns kvar.",
   "a474bef3f2ff5815": "Uppdatering tillgänglig.",
   "8bf01d9bb1aee8ad": "Programmets aktuella version.",
   "6034b4ac454be7e2": "This installation uses a fixed release channel.",
@@ -12417,6 +12506,7 @@
   "f2b07faba1229ce7": "Intervall för hälsokontroll",
   "5c9dc9970db79fe2": "uppdatera tillgänglighet versioner autentiseringsstatus modeller bakgrundskontroller sekunder av",
   "056ba6a180d114b5": "tillåt inaktivera aktivera öppna styr förhandsvisning verktyg sessioner projekt åsidosätt",
+  "52bbc6a55632d2cd": "chrome tillägg bakgrund inloggad webbläsare brygga parkoppling flikar",
   "345075be6cacc171": "enhetsvärdar ssh fjärr mac mini identitet nyckel anslutning eas expo moln simlock pool gateway lokala simulatorer",
   "a6b742430b05d6cc": "Agenter kan använda enheter",
   "1d5d7418a83575c2": "tillåt simulator emulator ios android styr verktyg sessioner",
@@ -13367,12 +13457,5 @@
   "27d76249d09eb69f": "Granskningsguiden är klar",
   "faa3bb26abb39c93": "Granskningsguiden misslyckades",
   "b7df38b7d8792d78": "Öppna guiden",
-  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide",
-  "8167b68bf93f3b81": "Harness kunde inte verifiera den här uppdateringen, så den installerades inte. Klicka för att installera om från TritonAI-webbplatsen; dina trådar och inställningar finns kvar.",
-  "4bd478156b82d478": "Kunde inte öppna TritonAI:s nedladdningssida",
-  "0fee0106ca62ae96": "Ominstallation krävs",
-  "c1db85b395bcbdcf": "Harness kunde inte verifiera den här uppdateringen, så den installerades inte. Dina trådar och inställningar finns kvar.",
-  "c738bf390d7a5062": "Installera om Harness",
-  "a25ef497af7e6835": "Installera om",
-  "1f4e429b52dc4756": "Harness kunde inte verifiera den här uppdateringen, så den installerades inte. Installera om från TritonAI-webbplatsen; dina trådar och inställningar finns kvar."
+  "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide"
 }
