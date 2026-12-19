@@ -358,16 +358,79 @@ describe("TritonAI managed Harness policy", () => {
     }
 
     const personal = { instanceId: ProviderInstanceId.make("personal"), model: "retired-primary" };
+    const managedProjectId = ProjectId.make("managed-project");
+    const personalProjectId = ProjectId.make("personal-project");
     const personalSettings = applyManagedHarnessPolicy(
       {
         ...DEFAULT_SERVER_SETTINGS,
         textGenerationModelSelection: personal,
         sourceControlWriterModelSelection: personal,
+        reviewGuideModelSelection: personal,
+        projectSettingsOverrides: {
+          [managedProjectId]: {
+            defaultModelSelection: { instanceId: frontierInstanceId, model: "retired-cloud" },
+            textGenerationModelSelection: {
+              instanceId: managedInstanceId,
+              model: "retired-primary",
+            },
+            sourceControlWriterModelSelection: {
+              instanceId: frontierInstanceId,
+              model: "retired-cloud",
+            },
+            reviewGuideModelSelection: {
+              instanceId: frontierInstanceId,
+              model: "retired-cloud",
+            },
+            defaultRuntimeMode: "approval-required",
+          },
+          [personalProjectId]: {
+            defaultModelSelection: personal,
+          },
+        },
       },
       fixtureConfig,
     );
     expect(personalSettings.textGenerationModelSelection).toEqual(personal);
     expect(personalSettings.sourceControlWriterModelSelection).toEqual(personal);
+    expect(personalSettings.reviewGuideModelSelection).toEqual(personal);
+    expect(personalSettings.projectSettingsOverrides[managedProjectId]).toEqual({
+      defaultModelSelection: { instanceId: frontierInstanceId, model: "cloud-primary" },
+      textGenerationModelSelection: {
+        instanceId: managedInstanceId,
+        model: "on-prem-primary",
+        options: [{ id: "reasoningEffort", value: "high" }],
+      },
+      sourceControlWriterModelSelection: {
+        instanceId: frontierInstanceId,
+        model: "cloud-primary",
+      },
+      reviewGuideModelSelection: {
+        instanceId: frontierInstanceId,
+        model: "cloud-primary",
+      },
+      defaultRuntimeMode: "approval-required",
+    });
+    expect(personalSettings.projectSettingsOverrides[personalProjectId]).toEqual({
+      defaultModelSelection: personal,
+    });
+
+    const retiredAstra = applyManagedHarnessPolicy({
+      ...DEFAULT_SERVER_SETTINGS,
+      defaultModelSelection: { instanceId: frontierInstanceId, model: "gpt-6-astra" },
+      projectSettingsOverrides: {
+        [managedProjectId]: {
+          defaultModelSelection: { instanceId: frontierInstanceId, model: "gpt-6-astra" },
+        },
+      },
+    });
+    expect(retiredAstra.defaultModelSelection).toEqual({
+      instanceId: frontierInstanceId,
+      model: "gpt-6.1-sol",
+    });
+    expect(retiredAstra.projectSettingsOverrides[managedProjectId]?.defaultModelSelection).toEqual({
+      instanceId: frontierInstanceId,
+      model: "gpt-6.1-sol",
+    });
 
     const options = [
       { id: "reasoningEffort", value: "xhigh" },
