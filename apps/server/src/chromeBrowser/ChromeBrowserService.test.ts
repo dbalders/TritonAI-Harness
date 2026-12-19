@@ -162,23 +162,28 @@ it.effect(
           const stoppedExit = yield* Effect.exit(
             service.execute({
               threadId: THREAD_ID,
+              runId: "run-1",
               operation: "tabs.open",
               args: { url: "https://stopped.test", background: true },
             }),
           );
           assert.equal(stoppedExit._tag, "Failure");
 
-          // After user stops the session, neither direct execute nor chrome_finish -> execute may auto-restart.
+          // Within the same turn (run-1), neither direct execute nor chrome_finish -> execute may auto-restart.
           const callCountBeforeRetry = bridge.received.length;
           const retryExit = yield* Effect.exit(
             service.execute({
               threadId: THREAD_ID,
+              runId: "run-1",
               operation: "tabs.open",
               args: { url: "https://example.com", background: true },
             }),
           );
           assert.equal(retryExit._tag, "Failure");
-          const finishAfterStop = yield* service.finishThread({ threadId: THREAD_ID });
+          const finishAfterStop = yield* service.finishThread({
+            threadId: THREAD_ID,
+            runId: "run-1",
+          });
           assert.deepEqual(finishAfterStop, {
             finished: true,
             stoppedByUser: true,
@@ -187,6 +192,7 @@ it.effect(
           const retryAfterFinishExit = yield* Effect.exit(
             service.execute({
               threadId: THREAD_ID,
+              runId: "run-1",
               operation: "tabs.open",
               args: { url: "https://example.com", background: true },
             }),
@@ -194,11 +200,11 @@ it.effect(
           assert.equal(retryAfterFinishExit._tag, "Failure");
           assert.equal(bridge.received.length, callCountBeforeRetry);
 
-          // Cleanup clears the stopped state so a subsequent turn can start fresh.
-          yield* service.cleanupThread(THREAD_ID);
+          // A subsequent user turn (run-2) resumes cleanly with a fresh session ID.
           const resumed = yield* service.execute({
             threadId: THREAD_ID,
             threadTitle: "Fresh turn",
+            runId: "run-2",
             operation: "tabs.open",
             args: { url: "https://example.com", background: true },
           });

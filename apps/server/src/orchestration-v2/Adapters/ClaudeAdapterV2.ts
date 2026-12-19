@@ -2931,9 +2931,11 @@ const CLAUDE_T3_MCP_CHROME_TOOLS: ReadonlyArray<string> = [
 
 const CLAUDE_T3_MCP_CHROME_APPROVAL_TOOLS: ReadonlyArray<string> = [
   "chrome_open",
+  "chrome_use",
   "chrome_navigate",
   "chrome_act",
   "chrome_show",
+  "chrome_finish",
 ].map(claudeT3McpToolName);
 
 /** The browser tools that load pages; they are left to the permission callback when one exists. */

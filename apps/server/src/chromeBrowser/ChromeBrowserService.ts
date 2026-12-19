@@ -30,8 +30,10 @@ interface BridgeConnection {
 interface ThreadChromeSession {
   readonly sessionId: string;
   started: boolean;
-  stopped: boolean;
+  stoppedRunId: string | null;
 }
+
+const UNKNOWN_STOPPED_RUN_ID = "__stopped__";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -199,11 +201,15 @@ export class ChromeBrowserService extends Context.Service<
     readonly isConfigured: Effect.Effect<boolean>;
     readonly status: (
       threadId: ThreadId,
-      options?: { readonly includeTabs?: boolean | undefined },
+      options?: {
+        readonly includeTabs?: boolean | undefined;
+        readonly runId?: string | undefined;
+      },
     ) => Effect.Effect<unknown, ChromeBrowserToolError>;
     readonly execute: (input: {
       readonly threadId: ThreadId;
       readonly threadTitle?: string | undefined;
+      readonly runId?: string | undefined;
       readonly operation: string;
       readonly args?: Record<string, unknown>;
       readonly autoStart?: boolean;
@@ -212,12 +218,14 @@ export class ChromeBrowserService extends Context.Service<
     readonly screenshot: (input: {
       readonly threadId: ThreadId;
       readonly threadTitle?: string | undefined;
+      readonly runId?: string | undefined;
       readonly tabId: number;
       readonly format?: "png" | "jpeg" | undefined;
       readonly fullPage?: boolean | undefined;
     }) => Effect.Effect<ChromeBrowserScreenshotResult, ChromeBrowserToolError>;
     readonly finishThread: (input: {
       readonly threadId: ThreadId;
+      readonly runId?: string | undefined;
       readonly keepTabs?: ReadonlyArray<{
         readonly tabId: number;
         readonly disposition: "deliverable" | "handoff" | "temporary";
@@ -256,14 +264,36 @@ const make = Effect.gen(function* () {
     ),
   );
 
-  const getOrCreateSession = (threadId: ThreadId) =>
+  const isStoppedForRun = (
+    session: ThreadChromeSession | undefined,
+    runId?: string | undefined,
+  ): boolean => {
+    if (!session || session.stoppedRunId === null) return false;
+    // Block all retries in the same run (or when no runId is available), while letting a new user turn (different runId) resume cleanly.
+    if (runId === undefined) return true;
+    return session.stoppedRunId === runId || session.stoppedRunId === UNKNOWN_STOPPED_RUN_ID;
+  };
+
+  const getOrCreateSession = (threadId: ThreadId, runId?: string | undefined) =>
     Ref.modify(sessionsRef, (sessions) => {
       const existing = sessions.get(threadId);
-      if (existing) return [existing, sessions] as const;
+      if (existing) {
+        if (existing.stoppedRunId !== null && !isStoppedForRun(existing, runId)) {
+          const fresh: ThreadChromeSession = {
+            sessionId: `t3-${NodeCrypto.randomUUID().slice(0, 16)}`,
+            started: false,
+            stoppedRunId: null,
+          };
+          const next = new Map(sessions);
+          next.set(threadId, fresh);
+          return [fresh, next] as const;
+        }
+        return [existing, sessions] as const;
+      }
       const created: ThreadChromeSession = {
         sessionId: `t3-${NodeCrypto.randomUUID().slice(0, 16)}`,
         started: false,
-        stopped: false,
+        stoppedRunId: null,
       };
       const next = new Map(sessions);
       next.set(threadId, created);
@@ -309,12 +339,12 @@ const make = Effect.gen(function* () {
     );
   });
 
-  const markSessionStopped = (threadId: ThreadId) =>
+  const markSessionStopped = (threadId: ThreadId, runId?: string | undefined) =>
     Ref.update(sessionsRef, (sessions) => {
       const existing = sessions.get(threadId);
       if (!existing) return sessions;
       existing.started = false;
-      existing.stopped = true;
+      existing.stoppedRunId = runId ?? UNKNOWN_STOPPED_RUN_ID;
       return sessions;
     });
 
@@ -322,9 +352,10 @@ const make = Effect.gen(function* () {
     connection: BridgeConnection,
     threadId: ThreadId,
     threadTitle?: string,
+    runId?: string,
   ) {
-    const session = yield* getOrCreateSession(threadId);
-    if (session.stopped) {
+    const session = yield* getOrCreateSession(threadId, runId);
+    if (isStoppedForRun(session, runId)) {
       return yield* new ChromeBrowserToolError({
         code: "SESSION_STOPPED",
         message: SESSION_STOPPED_MESSAGE,
@@ -389,9 +420,9 @@ const make = Effect.gen(function* () {
     yield* drainPendingCleanups(connection).pipe(Effect.ignore);
     const session =
       input.autoStart === false
-        ? yield* getOrCreateSession(input.threadId)
-        : yield* ensureSessionStarted(connection, input.threadId, input.threadTitle);
-    if (session.stopped) {
+        ? yield* getOrCreateSession(input.threadId, input.runId)
+        : yield* ensureSessionStarted(connection, input.threadId, input.threadTitle, input.runId);
+    if (isStoppedForRun(session, input.runId)) {
       return yield* new ChromeBrowserToolError({
         code: "SESSION_STOPPED",
         message: SESSION_STOPPED_MESSAGE,
@@ -406,7 +437,7 @@ const make = Effect.gen(function* () {
     ).pipe(
       Effect.tapError((error) => {
         if (error.code === "SESSION_STOPPED") {
-          return markSessionStopped(input.threadId);
+          return markSessionStopped(input.threadId, input.runId);
         }
         if (error.code === "SESSION_INACTIVE") {
           return resetSession(input.threadId);
@@ -466,7 +497,7 @@ const make = Effect.gen(function* () {
         ? { profile: bridgeStatus.profile }
         : {}),
       taskActive: session?.started === true,
-      ...(session?.stopped === true ? { taskStoppedByUser: true } : {}),
+      ...(isStoppedForRun(session, options?.runId) ? { taskStoppedByUser: true } : {}),
       ...(includeTabs ? { ownedTabs } : {}),
       ...(access !== null ? { access } : {}),
     };
@@ -478,6 +509,7 @@ const make = Effect.gen(function* () {
     const raw = yield* execute({
       threadId: input.threadId,
       threadTitle: input.threadTitle,
+      runId: input.runId,
       operation: "page.screenshot",
       args: {
         tabId: input.tabId,
@@ -546,8 +578,8 @@ const make = Effect.gen(function* () {
   )(function* (input) {
     const sessions = yield* Ref.get(sessionsRef);
     const session = sessions.get(input.threadId);
-    if (session?.stopped) {
-      // Preserve the user-initiated stop state until turn/thread cleanup clears it.
+    if (isStoppedForRun(session, input.runId)) {
+      // Preserve the user-initiated stop state for the rest of this turn; a new user turn (new runId) or thread cleanup can resume.
       return { finished: true, stoppedByUser: true, closedTabs: 0 };
     }
     if (!session?.started) {

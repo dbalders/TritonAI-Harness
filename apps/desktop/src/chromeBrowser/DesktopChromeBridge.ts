@@ -30,6 +30,7 @@ const CHROME_EXTENSION_DIR_ENV = "TRITONAI_CHROME_EXTENSION_PATH";
 const CONNECTION_DIRNAME = "chrome-browser";
 const CONNECTION_FILENAME = "connection.json";
 const RUNTIME_BRIDGE_FILENAME = "chrome-browser-bridge.json";
+const DESKTOP_INTERNAL_SESSION_IDS = new Set(["harness-desktop-status", "harness-desktop-control"]);
 
 const SUPPORTED_OPERATIONS = new Set<string>([
   "status",
@@ -362,6 +363,7 @@ export async function startChromeBridgeServer(
   }
 
   function rememberStopped(sessionId: string): void {
+    if (DESKTOP_INTERNAL_SESSION_IDS.has(sessionId)) return;
     if (stoppedSessions.size >= 256) {
       const oldest = stoppedSessions.values().next().value;
       if (oldest !== undefined) stoppedSessions.delete(oldest);
@@ -730,8 +732,10 @@ export async function startChromeBridgeServer(
         }),
       ),
     stopAllSessions: async () => {
-      // Immediately reject any in-flight commands in the bridge and mark their sessions stopped.
+      // Immediately reject any in-flight agent commands in the bridge and mark their sessions stopped.
+      // Exclude desktop-internal observation requests so Settings status polling keeps working.
       for (const [id, command] of pending) {
+        if (DESKTOP_INTERNAL_SESSION_IDS.has(command.sessionId)) continue;
         rememberStopped(command.sessionId);
         clearTimeout(command.timer);
         pending.delete(id);
@@ -941,9 +945,13 @@ const make = Effect.gen(function* () {
       catch: (cause) => new DesktopChromeBridgeError({ operation: "start", cause }),
     }).pipe(
       Effect.tapError((error) =>
-        Ref.set(
-          lastErrorRef,
-          error.cause instanceof Error ? error.cause.message : "Could not start Chrome bridge.",
+        removeRuntimePointer.pipe(
+          Effect.andThen(
+            Ref.set(
+              lastErrorRef,
+              error.cause instanceof Error ? error.cause.message : "Could not start Chrome bridge.",
+            ),
+          ),
         ),
       ),
     );

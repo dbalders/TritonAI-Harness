@@ -281,6 +281,9 @@ const startLocalBackend = Effect.gen(function* () {
         }),
       ),
     );
+  } else {
+    // Clear any stale runtime pointer left behind if a previous session crashed while enabled.
+    yield* chromeBridge.stop.pipe(Effect.ignore);
   }
   if (settings.serverExposureMode !== environment.defaultDesktopSettings.serverExposureMode) {
     yield* logBootstrapInfo("bootstrap restoring persisted server exposure mode", {
