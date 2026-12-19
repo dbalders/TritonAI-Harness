@@ -40,12 +40,13 @@ interface ThreadStopResumeState {
 }
 
 interface ThreadChromeSessionSnapshot {
+  readonly listed: boolean;
   readonly activeIds: ReadonlyArray<string>;
   readonly stoppedIds: ReadonlyArray<string>;
 }
 
 const MAX_ACKNOWLEDGED_STOP_THREADS = 256;
-const MAX_ACKNOWLEDGED_STOPS_PER_THREAD = 64;
+const MAX_ACKNOWLEDGED_STOPS_PER_THREAD = 256;
 
 function hasUnacknowledgedStoppedSession(
   stoppedIds: ReadonlyArray<string>,
@@ -69,7 +70,7 @@ async function readStopAcksFile(
     );
     try {
       const stat = await handle.stat();
-      if (!stat.isFile() || stat.size > 65536) return result;
+      if (!stat.isFile() || stat.size > 262144) return result;
       if (platform !== "win32" && (stat.mode & 0o077) !== 0) return result;
       const parsed: unknown = JSON.parse(await handle.readFile("utf8"));
       if (!isRecord(parsed)) return result;
@@ -521,35 +522,46 @@ const make = Effect.gen(function* () {
   });
 
   const acknowledgeStoppedSessions = Effect.fn("ChromeBrowserService.acknowledgeStoppedSessions")(
-    function* (threadId: ThreadId, stoppedIds: ReadonlyArray<string>) {
+    function* (threadId: ThreadId, stoppedIds: ReadonlyArray<string>, listed: boolean) {
       const changed = yield* Ref.modify(stopResumeStateRef, (states) => {
         const existing = states.get(threadId);
         if (!existing?.pendingAcknowledge) return [false, states] as const;
-        const acknowledged = new Set(existing.acknowledgedStoppedIds);
-        let added = false;
+        const acknowledged = listed ? new Set<string>() : new Set(existing.acknowledgedStoppedIds);
         for (const id of stoppedIds) {
-          if (!acknowledged.has(id)) {
-            acknowledged.add(id);
-            added = true;
-          }
+          acknowledged.add(id);
         }
         while (acknowledged.size > MAX_ACKNOWLEDGED_STOPS_PER_THREAD) {
           const oldest = acknowledged.values().next().value;
           if (oldest === undefined) break;
           acknowledged.delete(oldest);
         }
+        const persistedChanged =
+          acknowledged.size !== existing.acknowledgedStoppedIds.size ||
+          Array.from(acknowledged).some((id) => !existing.acknowledgedStoppedIds.has(id));
         const next = new Map(states);
         next.set(threadId, {
           acknowledgedStoppedIds: acknowledged,
           pendingAcknowledge: false,
         });
-        return [added, next] as const;
+        return [persistedChanged, next] as const;
       });
       if (changed) {
         yield* persistStopAcks;
       }
     },
   );
+
+  const clearPendingAcknowledge = (threadId: ThreadId) =>
+    Ref.update(stopResumeStateRef, (states) => {
+      const existing = states.get(threadId);
+      if (!existing?.pendingAcknowledge) return states;
+      const next = new Map(states);
+      next.set(threadId, {
+        acknowledgedStoppedIds: existing.acknowledgedStoppedIds,
+        pendingAcknowledge: false,
+      });
+      return next;
+    });
 
   const inspectThreadSessions = Effect.fn("ChromeBrowserService.inspectThreadSessions")(function* (
     connection: BridgeConnection,
@@ -563,10 +575,12 @@ const make = Effect.gen(function* () {
       5_000,
     ).pipe(Effect.orElseSucceed(() => null));
     if (!Array.isArray(listed)) {
-      return {
+      const empty: ThreadChromeSessionSnapshot = {
+        listed: false,
         activeIds: [],
         stoppedIds: [],
-      } satisfies ThreadChromeSessionSnapshot;
+      };
+      return empty;
     }
     const activeIds: string[] = [];
     const stoppedIds: string[] = [];
@@ -584,7 +598,7 @@ const make = Effect.gen(function* () {
         activeIds.push(entry.sessionId);
       }
     }
-    return { activeIds, stoppedIds } satisfies ThreadChromeSessionSnapshot;
+    return { listed: true, activeIds, stoppedIds } satisfies ThreadChromeSessionSnapshot;
   });
 
   const ensureSessionStarted = Effect.fn("ChromeBrowserService.ensureSessionStarted")(function* (
@@ -604,7 +618,7 @@ const make = Effect.gen(function* () {
     const threadSessions = yield* inspectThreadSessions(connection, threadId);
     const existingActiveId = threadSessions.activeIds[0];
     if (existingActiveId !== undefined) {
-      yield* acknowledgeStoppedSessions(threadId, threadSessions.stoppedIds);
+      yield* acknowledgeStoppedSessions(threadId, threadSessions.stoppedIds, threadSessions.listed);
       return yield* setActiveSession(threadId, existingActiveId);
     }
     const resumeState = (yield* Ref.get(stopResumeStateRef)).get(threadId);
@@ -615,7 +629,7 @@ const make = Effect.gen(function* () {
         message: SESSION_STOPPED_MESSAGE,
       });
     }
-    yield* acknowledgeStoppedSessions(threadId, threadSessions.stoppedIds);
+    yield* acknowledgeStoppedSessions(threadId, threadSessions.stoppedIds, threadSessions.listed);
     const taskName = (threadTitle?.trim() || "Harness task").slice(0, 80);
     yield* runCommand(
       connection,
@@ -698,6 +712,7 @@ const make = Effect.gen(function* () {
       input.args ?? {},
       input.timeoutMs,
     ).pipe(
+      Effect.tap(() => clearPendingAcknowledge(input.threadId)),
       Effect.tapError((error) => {
         if (error.code === "SESSION_STOPPED") {
           return markSessionStopped(input.threadId);
@@ -845,22 +860,29 @@ const make = Effect.gen(function* () {
       return { finished: true, stoppedByUser: true, closedTabs: 0 };
     }
     const connection = yield* requireConnection;
-    const threadSessions =
-      session?.started === true ? null : yield* inspectThreadSessions(connection, input.threadId);
+    const threadSessions = yield* inspectThreadSessions(connection, input.threadId);
+    if (session?.started === true && threadSessions.stoppedIds.includes(session.sessionId)) {
+      yield* markSessionStopped(input.threadId);
+      return { finished: true, stoppedByUser: true, closedTabs: 0 };
+    }
     const targetSessionId =
-      session?.started === true ? session.sessionId : threadSessions?.activeIds[0];
+      session?.started === true ? session.sessionId : threadSessions.activeIds[0];
     if (!targetSessionId) {
       const resumeState = (yield* Ref.get(stopResumeStateRef)).get(input.threadId);
-      if (
-        threadSessions &&
-        hasUnacknowledgedStoppedSession(threadSessions.stoppedIds, resumeState)
-      ) {
+      if (hasUnacknowledgedStoppedSession(threadSessions.stoppedIds, resumeState)) {
         yield* markSessionStopped(input.threadId);
         return { finished: true, stoppedByUser: true, closedTabs: 0 };
       }
+      yield* acknowledgeStoppedSessions(
+        input.threadId,
+        threadSessions.stoppedIds,
+        threadSessions.listed,
+      );
       yield* resetSession(input.threadId);
       return { finished: true, closedTabs: 0 };
     }
+    const handleFinishStop = (error: ChromeBrowserToolError) =>
+      error.code === "SESSION_STOPPED" ? markSessionStopped(input.threadId) : Effect.void;
     for (const keep of input.keepTabs ?? []) {
       yield* runCommand(
         connection,
@@ -868,15 +890,24 @@ const make = Effect.gen(function* () {
         "tabs.mark",
         { tabId: keep.tabId, disposition: keep.disposition },
         10_000,
-      );
+      ).pipe(Effect.tapError(handleFinishStop));
     }
     for (const tabId of input.releaseTabIds ?? []) {
-      yield* runCommand(connection, targetSessionId, "tabs.release", { tabId }, 10_000);
+      yield* runCommand(connection, targetSessionId, "tabs.release", { tabId }, 10_000).pipe(
+        Effect.tapError(handleFinishStop),
+      );
     }
     for (const tabId of input.closeTabIds ?? []) {
-      yield* runCommand(connection, targetSessionId, "tabs.close", { tabId }, 10_000);
+      yield* runCommand(connection, targetSessionId, "tabs.close", { tabId }, 10_000).pipe(
+        Effect.tapError(handleFinishStop),
+      );
     }
     const result = yield* runCommand(connection, targetSessionId, "session.end", {}, 15_000);
+    yield* acknowledgeStoppedSessions(
+      input.threadId,
+      threadSessions.stoppedIds,
+      threadSessions.listed,
+    );
     yield* resetSession(input.threadId);
     return result;
   });

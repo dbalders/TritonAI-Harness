@@ -407,14 +407,47 @@ it.effect(
             }),
           );
           assert.equal(blockedAgainExit._tag, "Failure");
+
+          // User resumes and starts a new active session, then sends a follow-up turn (`clearUserStop`),
+          // then stops the active session before `chrome_finish`. `chrome_finish` must detect the stop
+          // and block any automatic restart afterwards.
+          yield* service.clearUserStop(THREAD_ID);
+          yield* service.execute({
+            threadId: THREAD_ID,
+            threadTitle: "Active before follow-up stop",
+            operation: "tabs.open",
+            args: { url: "https://example.com", background: true },
+          });
+          yield* service.clearUserStop(THREAD_ID);
+          const activeBeforeFinish = Array.from(sessions.values()).find((entry) => !entry.stopped);
+          assert.isDefined(activeBeforeFinish);
+          activeBeforeFinish.stopped = true;
+          activeBeforeFinish.ended = true;
+
+          const finishOnStoppedActive = yield* service.finishThread({ threadId: THREAD_ID });
+          assert.deepEqual(finishOnStoppedActive, {
+            finished: true,
+            stoppedByUser: true,
+            closedTabs: 0,
+          });
+
+          const restartAfterFinishExit = yield* Effect.exit(
+            service.execute({
+              threadId: THREAD_ID,
+              threadTitle: "Must not bypass stop via chrome_finish",
+              operation: "tabs.open",
+              args: { url: "https://example.com", background: true },
+            }),
+          );
+          assert.equal(restartAfterFinishExit._tag, "Failure");
           yield* service.cleanupThread(THREAD_ID);
         }).pipe(Effect.provide(makeLayer()));
 
         const startIds = received
           .filter((entry) => entry.operation === "session.start")
           .map((entry) => entry.sessionId);
-        assert.equal(startIds.length, 3);
-        assert.equal(new Set(startIds).size, 3);
+        assert.equal(startIds.length, 4);
+        assert.equal(new Set(startIds).size, 4);
       } finally {
         yield* Effect.promise(() => new Promise<void>((resolve) => server.close(() => resolve())));
         yield* Effect.promise(() => NodeFSP.rm(dir, { recursive: true, force: true }));
