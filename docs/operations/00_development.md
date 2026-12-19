@@ -72,14 +72,13 @@ Restart `vp run dev --share` and open its printed pairing URL once per browser p
 - `apps/web` uses real Chromium (`*.browser.test.{ts,tsx}`) for DOM/React tests (no jsdom) and Node for `*.test.ts`.
 - Typechecking uses `effect-tsgo tsrs --noEmit` (`@effect/tsgo`), not `typescript` (except `apps/marketing` for Astro). On Windows, open the workspace through WSL for VS Code's `.vscode/tsdk/tsgo`.
 
-Before handoff, run `vp run preflight`: the shared CI checks (including unused code),
-then the workspace test suites. It uses the same commands as CI so each package keeps its
-test setup, including the server's serial execution and longer timeout budget. Running
-`vp test` at the repository root bypasses that configuration. Run `vp check --fix` to apply
-formatting/lint fixes and rerun preflight. `vp run preflight:checks` runs only the shared
-checks; `preflight:tests` and `preflight:server` run the non-server and server suites separately.
-Desktop build changes also need `vp run preflight:desktop`. CI retains additional release, Rust,
-and platform lanes; see [ci.yml](../../.github/workflows/ci.yml) for their setup and prerequisites.
+Before pushing, run `vp run check:changed` and focused `vp test run <files>` for the behavior you
+changed. Desktop build or preload changes also need `vp run preflight:desktop`, and native mobile
+changes need `vp run lint:mobile`. Do not run the full monorepo suites (`vp run preflight`,
+`vp run preflight:tests`, `vp run preflight:server`, or `vp run -r test`) locally unless explicitly
+asked: sharded GitHub CI runs the full workspace, web, mobile, server, Rust, and platform lanes
+(see [ci.yml](../../.github/workflows/ci.yml)). `vp run preflight:checks` remains available for the
+shared static checks, and `preflight:tests` / `preflight:server` remain CI and opt-in targets.
 
 The [Windows lane](../../.github/workflows/windows-tests.yml) automatically runs focused shared
 path/shell, server filesystem/process/terminal, and desktop Windows/WSL tests when those

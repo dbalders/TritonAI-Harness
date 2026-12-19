@@ -91,13 +91,13 @@ See [00_development.md](docs/operations/00_development.md) for setup, ports, see
 
 ## Verifying
 
-- Smallest proof that the change works. `vp test run <files>` for the tests you touched, targeted lint and typecheck for the scope you changed.
-- **TritonAI completion gate.** Before considering a change complete, run `vp run preflight`. It runs the same unused-code, formatting/lint, type checks, and workspace test commands as CI. It preserves each package's test setup and the server's serial execution and timeout budget; a root `vp test` invocation does not. If fixes are needed, run `vp check --fix` and rerun preflight. Start with focused checks, but do not substitute CI for this local gate. Desktop build changes also need `vp run preflight:desktop`.
-- If native mobile code changes, also run `vp run lint:mobile`.
-- For release or packaging changes, run the relevant release smoke checks and record the exact source commit used.
+- Before you push, run `vp run check:changed` and focused `vp test run <files>` for the behavior you changed. **Do not run repo-wide test or preflight suites locally** (`vp run preflight`, `vp run preflight:tests`, `vp run preflight:server`, `vp run -r test`, or `vp run -r typecheck`) unless explicitly asked—sharded GitHub CI owns the full suite.
+- Targeted TritonAI gates when those surfaces change:
+  - Desktop build, preload, or Electron packaging changes: `vp run preflight:desktop`.
+  - Native mobile code changes: `vp run lint:mobile`.
+  - Release or packaging workflow changes: run the relevant release smoke checks (`vp run release:smoke` / `vp run test:release-inputs`) and record the exact source commit used.
 - Report checks that were not run and why; never imply that skipped checks passed.
-- Before you push, run `vp run check:changed`. **Do not run additional recursive repo-wide commands.** Beyond the TritonAI completion gate above, do not run `vp run -r test` or `vp run -r typecheck` unless asked.
-- Iterate with `vp test run <files>` (add `-t "<name>"` for large files) and `vp run typecheck` (`effect-tsgo tsrs --noEmit`). Run `node -e` snippets from the owning package (`effect` does not resolve from repo root).
+- Iterate with `vp test run <files>` (add `-t "<name>"` for large files) and targeted lint/typecheck (`vp lint <files>`, `vp run --filter <pkg> typecheck`). Run `node -e` snippets from the owning package (`effect` does not resolve from repo root).
 - Follow [15_testing.md](docs/internals/15_testing.md) for what to test, bug-fix proof, draining async work (no sleeps/polling), web browser tests (`await using screen = await render(...)`), and real-app [Scenarios](docs/internals/15_testing.md#scenarios) (`vp run scenarios:prove`).
 - Give user-visible frontend changes one integrated pass in a real client: `test-t3-app` for web, `test-t3-mobile` for mobile (primary agent only; subagents do not launch dev servers). Inspect the rendered result and walk the flow as a user using the feature—checking layout, visual hierarchy, and ergonomics—and fix anything rough until you are satisfied before handing back. Use the free `Replay (dev)` provider unless the change depends on a real provider (then pick its cheapest model, e.g. Haiku or Luna). On mobile, run `vp run mobile:install <ios|android> [device-id]` before Metro rather than rebuilding from scratch.
 
