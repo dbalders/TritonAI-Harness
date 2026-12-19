@@ -249,6 +249,11 @@ it.effect(
           res.end(JSON.stringify({ error: { code: "UNAUTHORIZED", message: "Bad token" } }));
           return;
         }
+        if (req.method === "GET" && req.url === "/status") {
+          res.writeHead(200, { "content-type": "application/json" });
+          res.end(JSON.stringify({ result: { connected: true, version: 1, browser: "Chrome" } }));
+          return;
+        }
         if (req.method === "POST" && req.url === "/command") {
           const chunks: Buffer[] = [];
           req.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -293,6 +298,15 @@ it.effect(
               }
               res.writeHead(200, { "content-type": "application/json" });
               res.end(JSON.stringify({ result: { closed: [], released: [], retained: [] } }));
+              return;
+            }
+            if (sessions.get(body.sessionId)?.stopped) {
+              res.writeHead(502, { "content-type": "application/json" });
+              res.end(
+                JSON.stringify({
+                  error: { code: "SESSION_STOPPED", message: "Stopped" },
+                }),
+              );
               return;
             }
             res.writeHead(200, { "content-type": "application/json" });
@@ -439,9 +453,7 @@ it.effect(
           );
           assert.equal(restartAfterFinishExit._tag, "Failure");
 
-          // If the user stops an active session in Chrome and immediately sends a new user turn
-          // (`clearUserStop`) before the server observes `SESSION_STOPPED`, the very next Chrome
-          // call in that turn must resume immediately with a fresh session ID.
+          // Follow-up user turn on a live session must keep `chrome_status` showing `taskActive: true`.
           yield* service.clearUserStop(THREAD_ID);
           yield* service.execute({
             threadId: THREAD_ID,
@@ -449,6 +461,13 @@ it.effect(
             operation: "tabs.open",
             args: { url: "https://example.com", background: true },
           });
+          yield* service.clearUserStop(THREAD_ID);
+          const liveStatusAfterFollowUp = yield* service.status(THREAD_ID, { includeTabs: false });
+          assert.equal((liveStatusAfterFollowUp as { taskActive?: boolean }).taskActive, true);
+
+          // If the user stops an active session in Chrome and immediately sends a new user turn
+          // (`clearUserStop`) before the server observes `SESSION_STOPPED`, the very next Chrome
+          // call in that turn must resume immediately with a fresh session ID.
           const unobservedStopped = Array.from(sessions.values()).find((entry) => !entry.stopped);
           assert.isDefined(unobservedStopped);
           unobservedStopped.stopped = true;
