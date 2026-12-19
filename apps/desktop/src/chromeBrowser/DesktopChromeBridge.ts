@@ -70,7 +70,6 @@ const SUPPORTED_OPERATIONS = new Set<string>([
   "page.evaluate",
   "page.screenshot",
   "page.wait",
-  "page.upload",
   "page.dialog",
   "downloads.list",
   "downloads.wait",

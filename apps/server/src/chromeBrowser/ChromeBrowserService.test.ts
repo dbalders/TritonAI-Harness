@@ -162,19 +162,17 @@ it.effect(
           const stoppedExit = yield* Effect.exit(
             service.execute({
               threadId: THREAD_ID,
-              runId: "run-1",
               operation: "tabs.open",
               args: { url: "https://stopped.test", background: true },
             }),
           );
           assert.equal(stoppedExit._tag, "Failure");
 
-          // Within the same turn (run-1), neither direct execute nor chrome_finish -> execute may auto-restart.
+          // After user stops the session, neither direct execute nor chrome_finish -> execute may auto-restart.
           const callCountBeforeRetry = bridge.received.length;
           const retryExit = yield* Effect.exit(
             service.execute({
               threadId: THREAD_ID,
-              runId: "run-1",
               operation: "tabs.open",
               args: { url: "https://example.com", background: true },
             }),
@@ -182,7 +180,6 @@ it.effect(
           assert.equal(retryExit._tag, "Failure");
           const finishAfterStop = yield* service.finishThread({
             threadId: THREAD_ID,
-            runId: "run-1",
           });
           assert.deepEqual(finishAfterStop, {
             finished: true,
@@ -192,7 +189,6 @@ it.effect(
           const retryAfterFinishExit = yield* Effect.exit(
             service.execute({
               threadId: THREAD_ID,
-              runId: "run-1",
               operation: "tabs.open",
               args: { url: "https://example.com", background: true },
             }),
@@ -200,11 +196,11 @@ it.effect(
           assert.equal(retryAfterFinishExit._tag, "Failure");
           assert.equal(bridge.received.length, callCountBeforeRetry);
 
-          // A subsequent user turn (run-2) resumes cleanly with a fresh session ID.
+          // An explicit user-initiated resume (`clearUserStop`, called only on `createdBy === "user"` turns) resumes cleanly.
+          yield* service.clearUserStop(THREAD_ID);
           const resumed = yield* service.execute({
             threadId: THREAD_ID,
-            threadTitle: "Fresh turn",
-            runId: "run-2",
+            threadTitle: "Fresh user turn",
             operation: "tabs.open",
             args: { url: "https://example.com", background: true },
           });

@@ -2774,7 +2774,11 @@ export const layerWithOptions = (
             ),
           startTurn: (input) =>
             busyTurn(input, () =>
-              agentFeedbackMode.pipe(
+              (input.message.createdBy === "user" && Option.isSome(chromeBrowser)
+                ? chromeBrowser.value.clearUserStop(input.threadId)
+                : Effect.void
+              ).pipe(
+                Effect.andThen(agentFeedbackMode),
                 Effect.flatMap((agentFeedback) => runtime.startTurn({ ...input, agentFeedback })),
                 turnMetrics("send", input.modelSelection.model),
               ),
@@ -2801,6 +2805,11 @@ export const layerWithOptions = (
               }),
           steerTurn: (input) =>
             observeActivity(providerSessionId, touchActivity(providerSessionId)).pipe(
+              Effect.andThen(
+                input.message.createdBy === "user" && Option.isSome(chromeBrowser)
+                  ? chromeBrowser.value.clearUserStop(input.threadId)
+                  : Effect.void,
+              ),
               Effect.andThen(runtime.steerTurn(input).pipe(turnMetrics("steer"))),
             ),
           // A provider starved of memory can stop answering, so no caller may wait on it unbounded.

@@ -207,7 +207,7 @@ const ChromeReadTool = chromeTool(
 const ChromeActTool = chromeTool(
   Tool.make("chrome_act", {
     description:
-      "Interact with a claimed Chrome tab in the background without stealing focus. Pass action plus a unique target (ref from chrome_snapshot, semantic locator, CSS selector, or viewport CSS x/y from chrome_screenshot). Actions: click, fill, type, press, select, check, hover, scroll, drag, upload, dialog.",
+      "Interact with a claimed Chrome tab in the background without stealing focus. Pass action plus a unique target (ref from chrome_snapshot, semantic locator, CSS selector, or viewport CSS x/y from chrome_screenshot). Actions: click, fill, type, press, select, check, hover, scroll, drag, dialog. For file uploads, call chrome_show and ask the user to attach the file.",
     parameters: Schema.Struct({
       tabId: TabIdField,
       action: Schema.Literals([
@@ -220,7 +220,6 @@ const ChromeActTool = chromeTool(
         "hover",
         "scroll",
         "drag",
-        "upload",
         "dialog",
       ]),
       frameId: FrameIdField,
@@ -237,7 +236,6 @@ const ChromeActTool = chromeTool(
       checked: Schema.optional(Schema.Boolean),
       from: Schema.optional(PointSchema),
       to: Schema.optional(PointSchema),
-      files: Schema.optional(Schema.Array(Schema.String)),
       accept: Schema.optional(Schema.Boolean),
       promptText: Schema.optional(Schema.String),
     }),

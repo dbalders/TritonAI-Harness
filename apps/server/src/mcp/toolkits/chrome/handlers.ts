@@ -18,14 +18,11 @@ const requireChromeAccess = McpInvocationContext.requireThreadMcpCapability("chr
   ),
 );
 
-const readThreadMeta = (threadId: ThreadId) =>
+const readThreadTitle = (threadId: ThreadId) =>
   ThreadManagementService.ThreadManagementService.pipe(
     Effect.flatMap((threads) => threads.getThreadShell(threadId)),
-    Effect.map((thread) => ({
-      title: thread?.title,
-      runId: thread?.activeRunId ?? undefined,
-    })),
-    Effect.orElseSucceed(() => ({ title: undefined, runId: undefined })),
+    Effect.map((thread) => thread?.title),
+    Effect.orElseSucceed(() => undefined),
   );
 
 function stripUndefined(record: Record<string, unknown>): Record<string, unknown> {
@@ -37,22 +34,17 @@ export const layerStandard = McpToolAccess.toLayer(ChromeStandardToolkit, {
     Effect.gen(function* () {
       const scope = yield* requireChromeAccess;
       const chrome = yield* ChromeBrowserService.ChromeBrowserService;
-      const meta = yield* readThreadMeta(scope.thread.threadId);
-      return yield* chrome.status(scope.thread.threadId, {
-        includeTabs: input.includeTabs,
-        runId: meta.runId,
-      });
+      return yield* chrome.status(scope.thread.threadId, { includeTabs: input.includeTabs });
     }),
   ),
   chrome_tabs: McpToolAccess.readsAsCaller((input) =>
     Effect.gen(function* () {
       const scope = yield* requireChromeAccess;
       const chrome = yield* ChromeBrowserService.ChromeBrowserService;
-      const meta = yield* readThreadMeta(scope.thread.threadId);
+      const threadTitle = yield* readThreadTitle(scope.thread.threadId);
       return yield* chrome.execute({
         threadId: scope.thread.threadId,
-        threadTitle: meta.title,
-        runId: meta.runId,
+        threadTitle,
         operation: "tabs.list",
         args: stripUndefined({ query: input.query, limit: input.limit }),
       });
@@ -62,11 +54,10 @@ export const layerStandard = McpToolAccess.toLayer(ChromeStandardToolkit, {
     Effect.gen(function* () {
       const scope = yield* requireChromeAccess;
       const chrome = yield* ChromeBrowserService.ChromeBrowserService;
-      const meta = yield* readThreadMeta(scope.thread.threadId);
+      const threadTitle = yield* readThreadTitle(scope.thread.threadId);
       return yield* chrome.execute({
         threadId: scope.thread.threadId,
-        threadTitle: meta.title,
-        runId: meta.runId,
+        threadTitle,
         operation: "tabs.open",
         args: {
           url: input.url,
@@ -79,11 +70,10 @@ export const layerStandard = McpToolAccess.toLayer(ChromeStandardToolkit, {
     Effect.gen(function* () {
       const scope = yield* requireChromeAccess;
       const chrome = yield* ChromeBrowserService.ChromeBrowserService;
-      const meta = yield* readThreadMeta(scope.thread.threadId);
+      const threadTitle = yield* readThreadTitle(scope.thread.threadId);
       return yield* chrome.execute({
         threadId: scope.thread.threadId,
-        threadTitle: meta.title,
-        runId: meta.runId,
+        threadTitle,
         operation: "tabs.claim",
         args: { tabId: input.tabId },
       });
@@ -93,7 +83,7 @@ export const layerStandard = McpToolAccess.toLayer(ChromeStandardToolkit, {
     Effect.gen(function* () {
       const scope = yield* requireChromeAccess;
       const chrome = yield* ChromeBrowserService.ChromeBrowserService;
-      const meta = yield* readThreadMeta(scope.thread.threadId);
+      const threadTitle = yield* readThreadTitle(scope.thread.threadId);
       if (input.url !== undefined && input.history !== undefined) {
         return yield* new ChromeBrowserToolError({
           code: "INVALID_ARGUMENT",
@@ -103,8 +93,7 @@ export const layerStandard = McpToolAccess.toLayer(ChromeStandardToolkit, {
       if (input.history !== undefined) {
         return yield* chrome.execute({
           threadId: scope.thread.threadId,
-          threadTitle: meta.title,
-          runId: meta.runId,
+          threadTitle,
           operation: "page.history",
           args: { tabId: input.tabId, direction: input.history },
         });
@@ -117,8 +106,7 @@ export const layerStandard = McpToolAccess.toLayer(ChromeStandardToolkit, {
       }
       return yield* chrome.execute({
         threadId: scope.thread.threadId,
-        threadTitle: meta.title,
-        runId: meta.runId,
+        threadTitle,
         operation: "tabs.navigate",
         args: { tabId: input.tabId, url: input.url },
       });
@@ -128,11 +116,10 @@ export const layerStandard = McpToolAccess.toLayer(ChromeStandardToolkit, {
     Effect.gen(function* () {
       const scope = yield* requireChromeAccess;
       const chrome = yield* ChromeBrowserService.ChromeBrowserService;
-      const meta = yield* readThreadMeta(scope.thread.threadId);
+      const threadTitle = yield* readThreadTitle(scope.thread.threadId);
       const snapshot = yield* chrome.execute({
         threadId: scope.thread.threadId,
-        threadTitle: meta.title,
-        runId: meta.runId,
+        threadTitle,
         operation: "page.snapshot",
         args: stripUndefined({ tabId: input.tabId, frameId: input.frameId }),
       });
@@ -140,8 +127,7 @@ export const layerStandard = McpToolAccess.toLayer(ChromeStandardToolkit, {
       const frames = yield* chrome
         .execute({
           threadId: scope.thread.threadId,
-          threadTitle: meta.title,
-          runId: meta.runId,
+          threadTitle,
           operation: "page.frames",
           args: { tabId: input.tabId },
         })
@@ -156,11 +142,10 @@ export const layerStandard = McpToolAccess.toLayer(ChromeStandardToolkit, {
     Effect.gen(function* () {
       const scope = yield* requireChromeAccess;
       const chrome = yield* ChromeBrowserService.ChromeBrowserService;
-      const meta = yield* readThreadMeta(scope.thread.threadId);
+      const threadTitle = yield* readThreadTitle(scope.thread.threadId);
       return yield* chrome.execute({
         threadId: scope.thread.threadId,
-        threadTitle: meta.title,
-        runId: meta.runId,
+        threadTitle,
         operation: "page.read",
         args: stripUndefined({
           tabId: input.tabId,
@@ -177,7 +162,7 @@ export const layerStandard = McpToolAccess.toLayer(ChromeStandardToolkit, {
     Effect.gen(function* () {
       const scope = yield* requireChromeAccess;
       const chrome = yield* ChromeBrowserService.ChromeBrowserService;
-      const meta = yield* readThreadMeta(scope.thread.threadId);
+      const threadTitle = yield* readThreadTitle(scope.thread.threadId);
       const baseTarget = stripUndefined({
         tabId: input.tabId,
         frameId: input.frameId,
@@ -224,10 +209,6 @@ export const layerStandard = McpToolAccess.toLayer(ChromeStandardToolkit, {
             to: input.to,
           }),
         },
-        upload: {
-          op: "page.upload",
-          args: stripUndefined({ ...baseTarget, files: input.files }),
-        },
         dialog: {
           op: "page.dialog",
           args: stripUndefined({
@@ -240,8 +221,7 @@ export const layerStandard = McpToolAccess.toLayer(ChromeStandardToolkit, {
       const selected = operationMap[input.action];
       return yield* chrome.execute({
         threadId: scope.thread.threadId,
-        threadTitle: meta.title,
-        runId: meta.runId,
+        threadTitle,
         operation: selected.op,
         args: selected.args,
       });
@@ -251,11 +231,10 @@ export const layerStandard = McpToolAccess.toLayer(ChromeStandardToolkit, {
     Effect.gen(function* () {
       const scope = yield* requireChromeAccess;
       const chrome = yield* ChromeBrowserService.ChromeBrowserService;
-      const meta = yield* readThreadMeta(scope.thread.threadId);
+      const threadTitle = yield* readThreadTitle(scope.thread.threadId);
       return yield* chrome.execute({
         threadId: scope.thread.threadId,
-        threadTitle: meta.title,
-        runId: meta.runId,
+        threadTitle,
         operation: "page.wait",
         args: stripUndefined({
           tabId: input.tabId,
@@ -278,11 +257,10 @@ export const layerStandard = McpToolAccess.toLayer(ChromeStandardToolkit, {
     Effect.gen(function* () {
       const scope = yield* requireChromeAccess;
       const chrome = yield* ChromeBrowserService.ChromeBrowserService;
-      const meta = yield* readThreadMeta(scope.thread.threadId);
+      const threadTitle = yield* readThreadTitle(scope.thread.threadId);
       return yield* chrome.execute({
         threadId: scope.thread.threadId,
-        threadTitle: meta.title,
-        runId: meta.runId,
+        threadTitle,
         operation: "tabs.show",
         args: { tabId: input.tabId },
       });
@@ -292,10 +270,8 @@ export const layerStandard = McpToolAccess.toLayer(ChromeStandardToolkit, {
     Effect.gen(function* () {
       const scope = yield* requireChromeAccess;
       const chrome = yield* ChromeBrowserService.ChromeBrowserService;
-      const meta = yield* readThreadMeta(scope.thread.threadId);
       return yield* chrome.finishThread({
         threadId: scope.thread.threadId,
-        runId: meta.runId,
         ...(input.keepTabs ? { keepTabs: input.keepTabs } : {}),
         ...(input.releaseTabIds ? { releaseTabIds: input.releaseTabIds } : {}),
         ...(input.closeTabIds ? { closeTabIds: input.closeTabIds } : {}),
@@ -309,11 +285,10 @@ export const layerScreenshot = McpToolAccess.toLayer(ChromeScreenshotToolkit, {
     Effect.gen(function* () {
       const scope = yield* requireChromeAccess;
       const chrome = yield* ChromeBrowserService.ChromeBrowserService;
-      const meta = yield* readThreadMeta(scope.thread.threadId);
+      const threadTitle = yield* readThreadTitle(scope.thread.threadId);
       return yield* chrome.screenshot({
         threadId: scope.thread.threadId,
-        threadTitle: meta.title,
-        runId: meta.runId,
+        threadTitle,
         tabId: input.tabId,
         format: input.format,
         fullPage: input.fullPage,
