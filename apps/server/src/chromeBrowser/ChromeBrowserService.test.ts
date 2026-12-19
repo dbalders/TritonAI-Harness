@@ -368,7 +368,7 @@ it.effect(
           ).length;
           assert.equal(startsBeforeUserResume, 1);
 
-          // Explicit user-initiated turn resumes with a fresh session ID, and later tasks keep working after chrome_finish.
+          // Explicit user-initiated turn resumes with a fresh session ID, finishes cleanly, and persists the acknowledgment.
           yield* service.clearUserStop(THREAD_ID);
           yield* service.execute({
             threadId: THREAD_ID,
@@ -377,12 +377,36 @@ it.effect(
             args: { url: "https://example.com", background: true },
           });
           yield* service.finishThread({ threadId: THREAD_ID });
+        }).pipe(Effect.provide(makeLayer()));
+
+        // Third server instance after restart: the already-acknowledged first Stop must NOT re-block browsing.
+        yield* Effect.gen(function* () {
+          const service = yield* ChromeBrowserService.ChromeBrowserService;
           yield* service.execute({
             threadId: THREAD_ID,
-            threadTitle: "Follow-up task",
+            threadTitle: "Post-restart follow-up task",
             operation: "tabs.open",
             args: { url: "https://example.com", background: true },
           });
+        }).pipe(Effect.provide(makeLayer()));
+
+        // Stopping the newly started session must block again across another server restart.
+        const activeAfterThird = Array.from(sessions.values()).find((entry) => !entry.stopped);
+        assert.isDefined(activeAfterThird);
+        activeAfterThird.stopped = true;
+        activeAfterThird.ended = true;
+
+        yield* Effect.gen(function* () {
+          const service = yield* ChromeBrowserService.ChromeBrowserService;
+          const blockedAgainExit = yield* Effect.exit(
+            service.execute({
+              threadId: THREAD_ID,
+              threadTitle: "Blocked after second stop",
+              operation: "tabs.open",
+              args: { url: "https://example.com", background: true },
+            }),
+          );
+          assert.equal(blockedAgainExit._tag, "Failure");
           yield* service.cleanupThread(THREAD_ID);
         }).pipe(Effect.provide(makeLayer()));
 

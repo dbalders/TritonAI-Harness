@@ -2,7 +2,7 @@
 import {
   ChromeBrowserToolError,
   type ChromeBrowserScreenshotResult,
-  type ThreadId,
+  ThreadId,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Clock from "effect/Clock";
@@ -11,6 +11,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import * as Semaphore from "effect/Semaphore";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
@@ -43,6 +44,9 @@ interface ThreadChromeSessionSnapshot {
   readonly stoppedIds: ReadonlyArray<string>;
 }
 
+const MAX_ACKNOWLEDGED_STOP_THREADS = 256;
+const MAX_ACKNOWLEDGED_STOPS_PER_THREAD = 64;
+
 function hasUnacknowledgedStoppedSession(
   stoppedIds: ReadonlyArray<string>,
   state: ThreadStopResumeState | undefined,
@@ -51,6 +55,84 @@ function hasUnacknowledgedStoppedSession(
   if (!state) return true;
   if (state.pendingAcknowledge) return false;
   return stoppedIds.some((sessionId) => !state.acknowledgedStoppedIds.has(sessionId));
+}
+
+async function readStopAcksFile(
+  filePath: string,
+  platform: NodeJS.Platform,
+): Promise<Map<ThreadId, ThreadStopResumeState>> {
+  const result = new Map<ThreadId, ThreadStopResumeState>();
+  try {
+    const handle = await NodeFSP.open(
+      filePath,
+      NodeFS.constants.O_RDONLY | NodeFS.constants.O_NOFOLLOW,
+    );
+    try {
+      const stat = await handle.stat();
+      if (!stat.isFile() || stat.size > 65536) return result;
+      if (platform !== "win32" && (stat.mode & 0o077) !== 0) return result;
+      const parsed: unknown = JSON.parse(await handle.readFile("utf8"));
+      if (!isRecord(parsed)) return result;
+      for (const [rawThreadId, rawIds] of Object.entries(parsed)) {
+        if (result.size >= MAX_ACKNOWLEDGED_STOP_THREADS) break;
+        if (!rawThreadId || !Array.isArray(rawIds)) continue;
+        const ids = new Set<string>();
+        for (const entry of rawIds) {
+          if (ids.size >= MAX_ACKNOWLEDGED_STOPS_PER_THREAD) break;
+          if (typeof entry === "string" && entry.length > 0 && entry.length <= 160) {
+            ids.add(entry);
+          }
+        }
+        if (ids.size > 0) {
+          result.set(ThreadId.make(rawThreadId), {
+            acknowledgedStoppedIds: ids,
+            pendingAcknowledge: false,
+          });
+        }
+      }
+      return result;
+    } finally {
+      await handle.close();
+    }
+  } catch {
+    return result;
+  }
+}
+
+async function writeStopAcksFile(
+  filePath: string,
+  states: ReadonlyMap<ThreadId, ThreadStopResumeState>,
+): Promise<void> {
+  const payload: Record<string, string[]> = {};
+  let threadCount = 0;
+  for (const [threadId, state] of states) {
+    if (threadCount >= MAX_ACKNOWLEDGED_STOP_THREADS) break;
+    if (state.acknowledgedStoppedIds.size === 0) continue;
+    payload[threadId] = Array.from(state.acknowledgedStoppedIds).slice(
+      -MAX_ACKNOWLEDGED_STOPS_PER_THREAD,
+    );
+    threadCount += 1;
+  }
+  const directory = NodePath.dirname(filePath);
+  await NodeFSP.mkdir(directory, { recursive: true });
+  const temporary = NodePath.join(
+    directory,
+    `.tmp-chrome-stop-acks-${NodeCrypto.randomUUID()}.json`,
+  );
+  try {
+    const handle = await NodeFSP.open(temporary, "wx", 0o600);
+    try {
+      await handle.writeFile(`${JSON.stringify(payload)}\n`, "utf8");
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await NodeFSP.rename(temporary, filePath);
+  } finally {
+    await NodeFSP.unlink(temporary).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+    });
+  }
 }
 
 function threadSessionPrefix(threadId: ThreadId): string {
@@ -269,9 +351,25 @@ export class ChromeBrowserService extends Context.Service<
 const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const platform = yield* HostProcess.Platform;
+  const stopAcksPath = NodePath.join(config.stateDir, "chrome-browser-stop-acks.json");
+  const initialStopStates = yield* Effect.tryPromise({
+    try: () => readStopAcksFile(stopAcksPath, platform),
+    catch: () => new Map<ThreadId, ThreadStopResumeState>(),
+  }).pipe(Effect.orElseSucceed(() => new Map<ThreadId, ThreadStopResumeState>()));
   const sessionsRef = yield* Ref.make(new Map<ThreadId, ThreadChromeSession>());
-  const stopResumeStateRef = yield* Ref.make(new Map<ThreadId, ThreadStopResumeState>());
+  const stopResumeStateRef = yield* Ref.make(initialStopStates);
+  const persistSemaphore = yield* Semaphore.make(1);
   const pendingCleanupRef = yield* Ref.make(new Set<string>());
+
+  const persistStopAcks = persistSemaphore.withPermits(1)(
+    Effect.gen(function* () {
+      const states = yield* Ref.get(stopResumeStateRef);
+      yield* Effect.tryPromise({
+        try: () => writeStopAcksFile(stopAcksPath, states),
+        catch: () => undefined,
+      }).pipe(Effect.ignore);
+    }),
+  );
 
   const readConnection = Effect.gen(function* () {
     const filePath = config.chromeBrowserBridgeFile;
@@ -386,43 +484,72 @@ const make = Effect.gen(function* () {
   const clearUserStop: ChromeBrowserService["Service"]["clearUserStop"] = Effect.fn(
     "ChromeBrowserService.clearUserStop",
   )(function* (threadId) {
-    yield* Ref.update(sessionsRef, (sessions) => {
+    const clearedStoppedSessionId = yield* Ref.modify(sessionsRef, (sessions) => {
       const existing = sessions.get(threadId);
-      if (!existing?.stopped) return sessions;
+      if (!existing?.stopped) return [null, sessions] as const;
       const next = new Map(sessions);
       next.delete(threadId);
-      return next;
+      return [existing.sessionId, next] as const;
     });
-    yield* Ref.update(stopResumeStateRef, (states) => {
+    const changed = yield* Ref.modify(stopResumeStateRef, (states) => {
       const existing = states.get(threadId);
+      const acknowledged = new Set(existing?.acknowledgedStoppedIds);
+      let added = false;
+      if (clearedStoppedSessionId !== null && !acknowledged.has(clearedStoppedSessionId)) {
+        acknowledged.add(clearedStoppedSessionId);
+        added = true;
+      }
+      while (acknowledged.size > MAX_ACKNOWLEDGED_STOPS_PER_THREAD) {
+        const oldest = acknowledged.values().next().value;
+        if (oldest === undefined) break;
+        acknowledged.delete(oldest);
+      }
       const next = new Map(states);
-      if (!next.has(threadId) && next.size >= 256) {
+      if (!next.has(threadId) && next.size >= MAX_ACKNOWLEDGED_STOP_THREADS) {
         const oldest = next.keys().next().value;
         if (oldest !== undefined) next.delete(oldest);
       }
       next.set(threadId, {
-        acknowledgedStoppedIds: existing?.acknowledgedStoppedIds ?? new Set<string>(),
+        acknowledgedStoppedIds: acknowledged,
         pendingAcknowledge: true,
       });
-      return next;
+      return [added, next] as const;
     });
+    if (changed) {
+      yield* persistStopAcks;
+    }
   });
 
-  const acknowledgeStoppedSessions = (threadId: ThreadId, stoppedIds: ReadonlyArray<string>) =>
-    Ref.update(stopResumeStateRef, (states) => {
-      const existing = states.get(threadId);
-      if (!existing?.pendingAcknowledge) return states;
-      const acknowledged = new Set(existing.acknowledgedStoppedIds);
-      for (const id of stoppedIds) {
-        acknowledged.add(id);
-      }
-      const next = new Map(states);
-      next.set(threadId, {
-        acknowledgedStoppedIds: acknowledged,
-        pendingAcknowledge: false,
+  const acknowledgeStoppedSessions = Effect.fn("ChromeBrowserService.acknowledgeStoppedSessions")(
+    function* (threadId: ThreadId, stoppedIds: ReadonlyArray<string>) {
+      const changed = yield* Ref.modify(stopResumeStateRef, (states) => {
+        const existing = states.get(threadId);
+        if (!existing?.pendingAcknowledge) return [false, states] as const;
+        const acknowledged = new Set(existing.acknowledgedStoppedIds);
+        let added = false;
+        for (const id of stoppedIds) {
+          if (!acknowledged.has(id)) {
+            acknowledged.add(id);
+            added = true;
+          }
+        }
+        while (acknowledged.size > MAX_ACKNOWLEDGED_STOPS_PER_THREAD) {
+          const oldest = acknowledged.values().next().value;
+          if (oldest === undefined) break;
+          acknowledged.delete(oldest);
+        }
+        const next = new Map(states);
+        next.set(threadId, {
+          acknowledgedStoppedIds: acknowledged,
+          pendingAcknowledge: false,
+        });
+        return [added, next] as const;
       });
-      return next;
-    });
+      if (changed) {
+        yield* persistStopAcks;
+      }
+    },
+  );
 
   const inspectThreadSessions = Effect.fn("ChromeBrowserService.inspectThreadSessions")(function* (
     connection: BridgeConnection,
@@ -760,17 +887,27 @@ const make = Effect.gen(function* () {
     const sessions = yield* Ref.get(sessionsRef);
     const session = sessions.get(threadId);
     const connection = yield* readConnection;
+    const clearPersistedStopAcks = Effect.fn("ChromeBrowserService.clearPersistedStopAcks")(
+      function* (targetThreadId: ThreadId) {
+        const removedPersisted = yield* Ref.modify(stopResumeStateRef, (states) => {
+          const existing = states.get(targetThreadId);
+          if (!existing) return [false, states] as const;
+          const next = new Map(states);
+          next.delete(targetThreadId);
+          return [existing.acknowledgedStoppedIds.size > 0, next] as const;
+        });
+        if (removedPersisted) {
+          yield* persistStopAcks;
+        }
+      },
+    );
+
     if (!connection) {
       if (session?.started) {
         yield* enqueuePendingCleanup(session.sessionId);
       }
       yield* resetSession(threadId);
-      yield* Ref.update(stopResumeStateRef, (states) => {
-        if (!states.has(threadId)) return states;
-        const next = new Map(states);
-        next.delete(threadId);
-        return next;
-      });
+      yield* clearPersistedStopAcks(threadId);
       return;
     }
     const idsToEnd = new Set<string>();
@@ -800,12 +937,7 @@ const make = Effect.gen(function* () {
       }
     }
     yield* resetSession(threadId);
-    yield* Ref.update(stopResumeStateRef, (states) => {
-      if (!states.has(threadId)) return states;
-      const next = new Map(states);
-      next.delete(threadId);
-      return next;
-    });
+    yield* clearPersistedStopAcks(threadId);
   });
 
   return ChromeBrowserService.of({

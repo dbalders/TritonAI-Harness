@@ -16,7 +16,7 @@ const ready = Promise.all([
   chrome.storage.session.get(STATE_KEY).then(saved => controller.restore(saved[STATE_KEY])),
   chrome.storage.local.get(ACCESS_KEY).then(saved => access.restore(saved[ACCESS_KEY])),
 ]);
-let socket; let reconnectTimer; let heartbeat; let connectionState = 'disconnected'; let lastError = ''; let configuredPort = 43187; let connectionGeneration = 0;
+let socket; let reconnectTimer; let heartbeat; let connectionState = 'disconnected'; let lastError = ''; let configuredPort = 43188; let connectionGeneration = 0;
 
 function connectionInfo() {
   return { state: connectionState, port: configuredPort, error: lastError, access: access.snapshot(), sessions: Object.entries(controller.state.sessions).filter(([, session]) => !session.ended).map(([sessionId, session]) => ({ sessionId, name: session.name, stopped: !!session.stopped, tabs: Object.entries(controller.state.tabs).filter(([, tab]) => tab.sessionId === sessionId).map(([tabId, tab]) => ({ tabId: Number(tabId), created: tab.created, disposition: tab.disposition })) })) };
@@ -35,7 +35,7 @@ async function connect() {
   const { bridgeSettings: settings } = await chrome.storage.local.get(SETTINGS_KEY);
   if (generation !== connectionGeneration || (socket && [WebSocket.OPEN, WebSocket.CONNECTING].includes(socket.readyState))) return;
   if (!settings?.enabled || !settings.token) { connectionState = 'disconnected'; return; }
-  configuredPort = settings.port || 43187; connectionState = 'connecting';
+  configuredPort = settings.port || 43188; connectionState = 'connecting';
   const candidate = new WebSocket(`ws://127.0.0.1:${configuredPort}/extension?token=${encodeURIComponent(settings.token)}`);
   socket = candidate;
   candidate.onopen = () => {
@@ -80,7 +80,7 @@ async function handleMessage(message) {
   if (message?.type === 'status') return connectionInfo();
   if (message?.type === 'settings') {
     const { bridgeSettings: settings } = await chrome.storage.local.get(SETTINGS_KEY);
-    return { port: settings?.port || 43187, enabled: !!settings?.enabled, paired: !!settings?.token };
+    return { port: settings?.port || 43188, enabled: !!settings?.enabled, paired: !!settings?.token };
   }
   if (message?.type === 'access.grant') {
     if (message.scope === 'once') {
